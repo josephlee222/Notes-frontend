@@ -1,7 +1,7 @@
 // What isn't right in an answer, to go back to the same chat: each thing with the file and the line that it is about. The frame is in English, as the request is; what is wrong is said in
 // the language of the person, who reads it, too.
 import { codeOf } from '../model/logic.js';
-import { END, HEAD, WORDS } from './format.js';
+import { END, HEAD, mark, WORDS } from './format.js';
 
 const MOST = 30; // things: whoever put these right has put the rest right as well
 
@@ -39,7 +39,7 @@ export function toldOf({ project, files, notes = [], problems = [], called = { s
 export function wrongFor(all) {
   const told = toldOf(all);
   if (!told.length) return '';
-  return ['These things are wrong in your last answer:', ...told, `Put them right. Answer only with the files that change, each of them whole, in one code block as before, with ${END} at the end.`].join('\n');
+  return ['These things are wrong in your last answer:', ...told, `Put them right. Answer only with the files that change, each of them whole, in one code block as before, with ${END} at the end. To delete a file: ${mark('delete NAME.js')}`].join('\n');
 }
 
 /** What to ask for when an answer was cut off in this file. */

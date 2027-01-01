@@ -18,6 +18,7 @@ import { withGoodNames } from './names.js';
 import { placesFrom, placesNamed, withCopies } from './places.js';
 import { screenFrom } from './screen.js';
 import { shared } from './share.js';
+import { withoutStrays } from './strays.js';
 
 export { filesIn } from './filesIn.js';
 
@@ -90,7 +91,8 @@ export function projectFrom(given, { base = null, gone = [], icons = [], languag
   now.screens = { ...(base && base.screens), ...screens };
   now.places = placesFrom(places, { screens: Object.keys(now.screens), was: base?.places, asked });
 
-  for (const [file, text] of Object.entries(files)) {
+  const all = withoutStrays(files, { project: now, before, say });
+  for (const [file, text] of Object.entries(all)) {
     const name = nameOf(file);
     if (/\.json$/i.test(file)) continue;
     if (file === SHARED || now.screens[name]) now = setLogic(now, name, { use: 'code', text: codeFrom(text) });
@@ -103,7 +105,7 @@ export function projectFrom(given, { base = null, gone = [], icons = [], languag
   if (files[WORDS]) now = withWords(now, files[WORDS], sayIn(WORDS));
 
   const { project: named, names, parts } = withGoodNames(now, { fresh, say });
-  now = withImports(named, Object.keys(files).filter(isCode).map((file) => (named.files[file] == null ? (names.get(nameOf(file)) ?? nameOf(file)) : file)));
+  now = withImports(named, Object.keys(all).filter(isCode).map((file) => (named.files[file] == null ? (names.get(nameOf(file)) ?? nameOf(file)) : file)));
   now = gone.reduce(withoutFile, now);
   const project = tidy(base ? withUsed(now, base.data) : now);
   return { project: base ? shared(project, base) : project, notes, called: { screens: Object.fromEntries([...names].filter(([from, to]) => from !== to).map(([from, to]) => [to, from])), parts } };

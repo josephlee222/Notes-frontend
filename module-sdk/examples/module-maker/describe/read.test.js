@@ -214,7 +214,7 @@ describe('nobody is harmed by an answer', () => {
     expect(projectFrom({ 'main.json': deep }, {}).project.screens.main).toBeTruthy();
     expect(projectFrom({ 'main.json': `{"parts":${'[{"type":"row","parts":'.repeat(2000)}[]${'}]'.repeat(2000)}}` }, {}).project.screens.main).toBeTruthy();
     expect(projectFrom({ 'main.json': '{"title":"x"}', 'main.js': `${'('.repeat(20000)}` }, {}).project.logic.main.use).toBe('code');
-    expect(notes(projectFrom({ 'kit.js': 'export const when = 1;', 'page.js': 'x', 'app.css': 'b{}', 'week.js': 'const week = 1;', 'gone.js': "when.opens(() => {});" }, {}))).toEqual(['kit.js : Left out: the module makes this file itself', 'page.js : Left out: the module makes this file itself', 'gone.js : There is no screen called “gone”']);
+    expect(notes(projectFrom({ 'kit.js': 'export const when = 1;', 'page.js': 'x', 'app.css': 'b{}', 'week.js': 'const week = 1;', 'gone.js': "when.opens(() => {" }, {}))).toEqual(['kit.js : Left out: the module makes this file itself', 'page.js : Left out: the module makes this file itself', 'gone.js : There is no screen called “gone”']);
   });
   it('that stops in the middle', () => {
     for (let at = 100; at < WATER.length; at += 97) {

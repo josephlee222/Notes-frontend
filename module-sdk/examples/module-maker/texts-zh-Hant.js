@@ -1197,6 +1197,7 @@ export default {
   'There is no “{name}” here': '這裡沒有「{name}」',
   'There is no part called “{name}”': '沒有名為「{name}」的元件',
   'There is no screen called “{name}”': '沒有名為「{name}」的畫面',
+  'Has the code of {file}': '含有 {file} 的程式碼',
   'There is no data called “{name}”': '沒有名為「{name}」的資料',
   'Add it to the data': '加入資料',
   "“{name}” can't be pressed, so this never runs": '「{name}」不能按下，所以這不會執行',

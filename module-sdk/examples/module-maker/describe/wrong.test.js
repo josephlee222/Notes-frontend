@@ -23,7 +23,7 @@ describe('what is wrong', () => {
 - main.json, "${notes.find(({ text }) => /compass/.test(text)).where}": No kind of part “compass”
 - main.json, "weekChart": Numbers: There is no data called “weeks”
 - main.js, line ${line}, \`data.cheerd = true;\`: There is no data called “cheerd”
-Put them right. Answer only with the files that change, each of them whole, in one code block as before, with === end === at the end.`);
+Put them right. Answer only with the files that change, each of them whole, in one code block as before, with === end === at the end. To delete a file: === delete NAME.js ===`);
     expect(problems.map(({ level }) => level)).toEqual([...problems.map(({ level }) => level)].sort((a, b) => ['error', 'warning', 'hint'].indexOf(a) - ['error', 'warning', 'hint'].indexOf(b)));
     // (The file that it wrote is called panel.js, whatever it is here.)
     const panel = { 'module.json': '{"name":"x","places":{"panel":["panel"]}}', 'panel.json': '{"parts":[{"type":"button","name":"go","text":"Go"}]}', 'panel.js': "\n\nwhen.opens(() => part('gone').hide());" };

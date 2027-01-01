@@ -28,12 +28,12 @@ home, layout, blocks, code, words, details
   block of its own, and the rest becomes blocks. `blocksFrom()` does it for a file, `withBlocks()` for a project. `logic/turnToBlocks.jsx` asks before anything stays code, and says why when all of it does.
 - **An AI app can write one.** Nothing is sent from here: the person copies a request, and pastes the answer. `describe/ask.js` makes the request, out of the catalogue and the guide. The answer is files, each after a line
   with its name (`describe/format.js`), and `describe/files.js` writes a project in the same way, for a change of it. `describe/read.js` makes a project of them with a kind eye: names, looks and icons that only
-  nearly fit are put right, and what has to be left out is told. `describe/result.js` has all that there is to know of an answer, in one call, `describe/wrong.js` the text to send back when something
+  nearly fit are put right, code under a wrong name goes to its screen (`describe/strays.js`), and what has to be left out is told. `describe/result.js` has all that there is to know of an answer, in one call, `describe/wrong.js` the text to send back when something
   isn't right, and `describe/changes.js` what is different from before.
   Its windows are `describe/DescribeSheet.jsx` for a new module and `describe/ChangeSheet.jsx` for an open one. Both only say what is asked for and what becomes of the answer: the steps, the field and the
   preview beside it are `describe/TalkSheet.jsx`. What goes on between the two apps is a talk (`describe/talk.js`). It outlives its window, and one is kept in the storage under `describe`, as phones throw a page
-  away while somebody is in another app. `describe/answer.js` makes of a talk what the window shows, with what came laid over what came before (`describe/laid.js`), and `describe/requests.js` the texts for the clipboard. It is fetched as the window opens: between the press and the
-  clipboard nothing may be waited for.
+  away while somebody is in another app. `describe/answer.js` makes of a talk what the window shows, with each answer laid over those before it (`describe/laid.js`), and `describe/requests.js` the texts for the
+  clipboard. It is fetched as the window opens: between the press and the clipboard nothing may be waited for.
 - **What made modules run on** is `made/`: data, the parts on a screen, sums in texts, messages, translations. It is plain JavaScript on the kit, joined into one `kit.js`
   (`standalone/made.js`), which goes into every package. The preview runs the very same file. A module with one of the large parts gets `standalone/made-all.js` instead, which has
   those too, so that no other module is larger for them (`pack/kitFiles.js`).
