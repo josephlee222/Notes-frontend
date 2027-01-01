@@ -6,10 +6,10 @@ import { allParts } from '../model/project.js';
 import { screenTitle } from '../ui/screenTitle.js';
 
 const MOST = 40; // letters of a name
-/** What a part would be called: by its own words, by the first heading in it, or by what it is. */
+/** What a part would be called: by its own words, by the first heading in it, or by what it is. (Words with data in them are only half of what one reads there.) */
 export function titleFor(part) {
   const kind = t(tileOf(part).name);
-  const says = ({ props: { text, label, words, hint } }) => [text, label, words, hint].map((one) => (typeof one === 'string' ? one.replace(/\{[^{}]*\}/g, ' ').replace(/\s+/g, ' ').trim() : '')).find((one) => /\p{L}/u.test(one));
+  const says = ({ props: { text, label, words, hint } }) => [text, label, words, hint].map((one) => (typeof one === 'string' ? one.replace(/\s+/g, ' ').trim() : '')).find((one) => /\p{L}/u.test(one) && !/\{[^{}]*\}/.test(one));
   const words = says(part) || allParts(part.parts).filter(({ type }) => type === 'heading' || type === 'text').map(says).find(Boolean) || kind;
   const letters = [...words];
   return letters.length > MOST ? `${letters.slice(0, MOST - 1).join('').trimEnd()}…` : words;

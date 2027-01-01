@@ -11,7 +11,8 @@ const rows = (project, name, options = CHOSEN) => goesAlong(project, findPart(pr
 describe('what goes along with a part', () => {
   it('is called by its words', () => {
     expect(titleFor(part('button', { label: 'Add a glass' }))).toBe('Add a glass');
-    expect(titleFor(part('heading', { text: 'Left: {goal - glasses}' }))).toBe('Left:');
+    expect(titleFor(part('heading', { text: '{glasses} of {goal}' }))).toBe('Heading');
+    expect(titleFor(part('card', {}, [part('heading', { text: '{left} left today' }), part('button', { label: 'Go' }), part('text', { text: 'This week' })]))).toBe('This week');
     expect(titleFor(part('text', { text: '{glasses} / {goal}' }))).toBe('Text');
     expect(titleFor(part('card', {}, [part('row', {}, [part('button', { label: 'Go' }), part('heading', { text: 'This week' })])]))).toBe('This week');
     expect(titleFor(part('divider'))).toBe('Divider');
