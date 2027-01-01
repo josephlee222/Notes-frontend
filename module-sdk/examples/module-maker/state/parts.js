@@ -4,7 +4,8 @@
 // What a card says counts: another name or icon is only changed there.
 import { storage } from 'notes-sdk';
 import { kept } from 'notes-kit';
-import { mergeCards, newKey, shrink, unpack, useCards } from './store.js';
+import { shrink, unpack } from './packed.js';
+import { mergeCards, newKey, useCards } from './store.js';
 
 export const parts = kept('parts', {}, { merge: mergeCards, store: storage });
 /** They are read along with the project, so that the list of parts has them as it shows. */

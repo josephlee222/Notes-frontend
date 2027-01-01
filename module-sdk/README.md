@@ -356,7 +356,7 @@ start(() => <Pages lists={Lists} list={OneList} />, { texts });
 | --- | --- |
 | `<TopBar title actions menu search …>` | The [app bar](#the-app-bar), for as long as this is on the page. Takes what `bar.set()` takes, and MUI's icons |
 | `<Page width fab>` | Room around what is in it, no wider than one can read (720 px). `fab`: a button that floats over it |
-| `<Pages first={First} other={Other} />` | The pages of your module by name, the first one to start with. `openPage('other', props)` opens one over it, `goBack()` and the back button go back. The page under it stays as it was: what was typed, opened and scrolled |
+| `<Pages first={First} other={Other} />` | The pages of your module by name, the first one to start with. `openPage('other', props)` opens one over it, `goBack()` and the back button go back. The page under it stays as it was: what was typed, opened and scrolled. With `{ alone: true }` after the props only the first page stays under it |
 | `<Load from={…} empty={…}>` | A spinner until what a hook fetches is there, what went wrong with a button to try again, `empty` instead of an empty list, and then what is in it. `from` takes one or an array. An object without fields isn't a list: show your `<Empty>` yourself then, as `examples/reading-list` does |
 | `<Empty icon title action>` | A page with nothing on it, and what to do about that |
 | `<Icon of={…}>` | An icon from MUI's component, an outline or an element |

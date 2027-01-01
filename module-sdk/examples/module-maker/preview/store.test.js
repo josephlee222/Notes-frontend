@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { freshNotes, madeUpServer } from '../../../preview/made-up.js';
 import { withFrom } from '../model/from.js';
 import { newProject, setData, setLogic } from '../model/project.js';
-import { previewOf } from './store.js';
+import { makePreview, previewOf } from './store.js';
 
 let n = 0;
 const fresh = () => previewOf(`project ${++n}`);
@@ -13,6 +13,11 @@ it('is the same one for the same project', () => {
   expect(previewOf(`project ${n}`)).toBe(store);
   store.set({ dark: true });
   expect(fresh().state.dark).toBe(null);
+});
+it('can be one that nobody else has', () => {
+  const [one, other] = [makePreview(), makePreview()];
+  one.server.answer('storage.set', { key: '$data', value: { glasses: 5 } });
+  expect([one.server.data.storage.$data.value, other.server.data.storage.$data]).toEqual([{ glasses: 5 }, undefined]);
 });
 it('has a note to show, also when there are none to try it with', () => {
   const store = fresh();
