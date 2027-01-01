@@ -2,12 +2,13 @@
 import { useMemo } from 'react';
 import { Box, Typography } from '@mui/material';
 import PublicOutlined from '@mui/icons-material/PublicOutlined';
-import { commas, dateText, Icon, t } from 'notes-kit/react';
+import { commas, dateText, t } from 'notes-kit/react';
 import { permissionOf } from '../details/permissions.js';
 import { startedFrom } from '../model/from.js';
 import { permissionsOf } from '../model/uses.js';
 import { GroupName } from '../ui/controls.jsx';
 import { Note } from '../ui/Note.jsx';
+import { Row, Rows } from '../ui/Row.jsx';
 import { languageName, written } from '../words/languages.js';
 import { wordsOf } from './words.js';
 
@@ -31,10 +32,10 @@ export function About({ item, project, isLess, children }) {
       {asks.length + sites.length > 0 && (
         <>
           <GroupName sx={{ mt: 3, mb: 0.5 }}>{t('What it asks for')}</GroupName>
-          <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-            {asks.map(({ id, icon, name, about: note }) => <Ask key={id} {...{ icon, name, note }} />)}
-            {sites.length > 0 && <Ask isWarning icon={PublicOutlined} name={t('Websites')} note={commas(sites)} />}
-          </Box>
+          <Rows>
+            {asks.map(({ id, icon, name, about: text }) => <Row key={id} title={name} {...{ icon, text }} />)}
+            {sites.length > 0 && <Row icon={PublicOutlined} color="warning.main" strong="warning.main" title={t('Websites')} text={commas(sites)} />}
+          </Rows>
         </>
       )}
       <GroupName sx={{ mt: 2.5, mb: 0.5 }}>{t('About it')}</GroupName>
@@ -42,13 +43,3 @@ export function About({ item, project, isLess, children }) {
     </>
   );
 }
-
-const Ask = ({ icon, name, note, isWarning }) => (
-  <Box component="li" sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1 }}>
-    <Icon of={icon} sx={{ fontSize: 24, color: isWarning ? 'warning.main' : 'text.secondary', flex: 'none' }} />
-    <Box sx={{ minWidth: 0 }}>
-      <Typography variant="body2" sx={{ fontWeight: 600, ...(isWarning && { color: 'warning.main' }) }}>{name}</Typography>
-      <Typography variant="caption" component="div" color="textSecondary" sx={{ overflowWrap: 'anywhere' }}>{note}</Typography>
-    </Box>
-  </Box>
-);

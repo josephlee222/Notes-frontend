@@ -7,9 +7,11 @@ import CheckRounded from '@mui/icons-material/CheckRounded';
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import FlagOutlined from '@mui/icons-material/FlagOutlined';
+import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import LinkOffRounded from '@mui/icons-material/LinkOffRounded';
 import MoreVert from '@mui/icons-material/MoreVert';
 import RefreshRounded from '@mui/icons-material/RefreshRounded';
+import RemoveCircleOutlineRounded from '@mui/icons-material/RemoveCircleOutlineRounded';
 import UpdateRounded from '@mui/icons-material/UpdateRounded';
 import { gallery } from 'notes-sdk';
 import { Empty, goBack, Load, snack, t, TopBar, trouble, useLoad } from 'notes-kit/react';
@@ -22,6 +24,8 @@ import { ItemTile } from './GalleryCard.jsx';
 import { NoGallery } from './GalleryPage.jsx';
 import { useMissing } from './here.js';
 import { openShared } from './opened.js';
+import { useOriginal } from './original.js';
+import { stop } from './share.js';
 import { addToYours, startWith } from './take.js';
 import { aboutText, titleOf } from './words.js';
 
@@ -36,7 +40,11 @@ export default function LookPage({ id, title }) {
     return (had.current = { item, ...(await openShared(item)) });
   }, [id]);
   const isMissing = useMissing(from.error);
-  if (from.data?.project) return <Look {...from.data} />;
+  const again = () => {
+    had.current = null;
+    from.reload();
+  };
+  if (from.data?.project) return <Look key={from.data.item.revision} {...from.data} again={again} />;
   return (
     <Page>
       <TopBar title={from.data ? titleOf(from.data.item) : title || t('From others here')} />
@@ -48,14 +56,18 @@ const Page = ({ children }) => <Box component="main">{children}</Box>;
 const Cant = ({ icon = ErrorOutlineRounded, title, children }) => <Empty icon={icon} title={title} action={<Button variant="contained" onClick={goBack}>{t('Back')}</Button>}>{children}</Empty>;
 const Why = ({ why }) => (why === 'newer' ? <Cant icon={UpdateRounded} title={t('This needs a newer module maker')}>{t('Reload the app.')}</Cant> : <Cant title={t("This can't be shown")} />);
 
-function Look({ item, project, isLess }) {
+/** again(): it is another one now. */
+function Look({ item, project, isLess, again }) {
+  const original = useOriginal(item);
   const title = titleOf(item);
   const [of] = useState(() => ({ project: item.kind === 'part' ? { ...project, name: title } : project, store: makePreview() })); // (a part is called as it was where it is from)
   const preview = usePreview({ of, alone: true });
   const wide = useWide();
   const dark = preview.look.palette.mode === 'dark';
   const report = () => gallery.report({ id: item.id, title }).catch((e) => snack(trouble(e)));
-  const menu = item.mine ? [] : [{ label: t('Report…'), icon: FlagOutlined, onPick: report }];
+  const shareAgain = async () => (await original.share()) && again();
+  const end = async () => (await stop({ name: title, note: original?.note }, item.id)) && goBack();
+  const menu = item.mine ? [original && { label: t('Share again…'), icon: GroupsOutlined, onPick: shareAgain }, { label: t('Stop sharing'), icon: RemoveCircleOutlineRounded, onPick: end }] : [{ label: t('Report…'), icon: FlagOutlined, onPick: report }];
 
   const head = (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -81,7 +93,7 @@ function Look({ item, project, isLess }) {
         actions={[
           { id: 'dark', icon: DarkModeOutlined, label: t('Dark'), on: dark, stay: true, onPress: () => preview.set({ dark: !dark }) },
           { id: 'again', icon: RefreshRounded, label: t('Start again'), stay: true, onPress: () => preview.player.again({ fresh: true }) },
-          menu.length && { id: 'more', icon: MoreVert, label: t('More'), menu },
+          { id: 'more', icon: MoreVert, label: t('More'), menu },
         ]}
       />
       {wide ? (
