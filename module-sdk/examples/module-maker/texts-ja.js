@@ -1563,6 +1563,8 @@ export default {
   'Be told which notes change while it is open': 'モジュールを開いている間、どのノートが変わったかの通知を受け取ります',
   'Hand over modules': 'モジュールを提供',
   'Offer modules that it made': '作成したモジュールを提示します',
+  'Use the gallery': 'ギャラリーを利用',
+  'Show what others shared, and share too': 'ほかの人が共有したものを表示し、自分でも共有できるようにします',
   'what “{screen}” does': '「{screen}」の動作',
   'Small fix': '小さな修正',
   'Something works now that did not': '動かなかったところが動くようになりました',

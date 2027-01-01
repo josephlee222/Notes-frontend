@@ -1,7 +1,7 @@
 // Notes module SDK, host API 2 (hostApi in module.json; modules made for 1 keep working). Copy this file into your
 // module (module-sdk/pack.mjs does it for you) and import it from your page:
 //
-//   import { connect, notes, labels, storage, uploads, packages, permissions, block, bar, ui, onContext, onTheme } from './notes-sdk.js';
+//   import { connect, notes, labels, storage, uploads, packages, gallery, permissions, block, bar, ui, onContext, onTheme } from './notes-sdk.js';
 //   const { slot, context } = await connect();   // applies the app's theme as CSS variables
 //   const { notes: list } = await notes.list({ label: 'Board/To do' });
 //
@@ -371,6 +371,39 @@ export const packages = {
    * looked at again, not on a timer. Rejects with "unknown_method" where the app is older: show nothing of it then.
    */
   asked: () => request('packages.asked').then((r) => r.asked),
+};
+
+/**
+ * What people on this server share in your module, for others who use it to take a copy of: a board, a deck, a design. Needs the "gallery"
+ * permission. Only your module sees it. An item is { id, kind, title, description, languages, card, author, mine, takes, revision, size,
+ * made_with, created_at, updated_at }, and its content once you get() it: kind is a word of yours, card and content are JSON of yours that
+ * nobody else looks into (up to 6 KB and 300 KB), languages starts with that of the title, title_localized and description_localized have
+ * them in others, author is a name, mine says that the person shared it, takes how many took a copy, and made_with the version of your
+ * module that it was shared with. hidden: an admin hid it, and only who shared it still sees it in `mine`.
+ * All of it rejects with "gone" when it isn't shared any more, and with "unknown_method" where the app is older.
+ */
+export const gallery = {
+  /** { kind?, query?, mine? (false), sort? ('popular', or 'new'), limit? (24, up to 60), offset? } -> { items, total }, without their
+   *  content. query: words in titles and descriptions, in any language. */
+  list: (query = {}) => request('gallery.list', query),
+  /** id -> the item with its content. It was made by somebody else, perhaps with another version of your module: check it before you use it. */
+  get: (id) => request('gallery.get', { id }).then((r) => r.item),
+  /** id -> how many took it. Call it once the person has their copy; what is theirs isn't counted. */
+  take: (id) => request('gallery.take', { id }).then((r) => r.takes),
+  /** id -> true. Takes one of the person's own out of the gallery. Ask them first. What others made from it stays with them. Only right
+   *  after a click or a key press ("no_click"). */
+  remove: (id) => request('gallery.remove', { id }).then((r) => r.removed),
+  /**
+   * { id?, kind, title, title_localized?, description, description_localized?, languages, card?, content } -> { id, revision }, or null when the
+   * person changed their mind. The app asks them in a window of its own, where they can change the title and the description, and says who will
+   * see it: nothing is shared without that. With the id of one of their own it takes the place of that one, and its revision goes up. Who took
+   * a copy before keeps it: keep { id, revision } with the copy, and you can say that there is a newer one. Only a page can share
+   * ("not_here"), and only right after a click or a key press ("no_click"). "busy" while a window that you opened is there. What is wrong with
+   * it otherwise is said in the window.
+   */
+  share: (what) => inWindow('gallery.share', what),
+  /** { id, title } -> whether the person told the admins what is wrong with it, in a window of the app. As for share(). */
+  report: ({ id, title }) => inWindow('gallery.report', { id, title }),
 };
 
 export const labels = {

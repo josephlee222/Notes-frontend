@@ -1538,6 +1538,8 @@ export default {
   'Be told which notes change while it is open': '在它打开期间，获知哪些笔记有变化',
   'Hand over modules': '提供模块',
   'Offer modules that it made': '提供它制作的模块',
+  'Use the gallery': '使用作品库',
+  'Show what others shared, and share too': '显示其他人分享的内容，也可以分享',
   'what “{screen}” does': '“{screen}”的操作',
   'Small fix': '小修复',
   'Something works now that did not': '修好了之前不能用的地方',

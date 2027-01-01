@@ -206,12 +206,13 @@ function Page({ user, slot, shown, toast }) {
     toast(t('Not while you are trying it.'));
     return null;
   };
+  const ui = { bar: setBar, offer: notHere, share: notHere, report: notHere };
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       {/* (Out of sight it takes no step Back for itself.) */}
       <ModuleBar name={slot.title || info.name} bar={shown ? bar : null} onLeave={quiet} />
       <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
-        <ModuleView module={module} ui={{ bar: setBar, offer: notHere }} onCancel={quiet} />
+        <ModuleView module={module} ui={ui} onCancel={quiet} />
       </Box>
     </Box>
   );

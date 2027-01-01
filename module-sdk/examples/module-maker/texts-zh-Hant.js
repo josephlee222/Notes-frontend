@@ -1567,6 +1567,8 @@ export default {
   'Be told which notes change while it is open': '在開啟期間得知哪些筆記有變更',
   'Hand over modules': '提供模組',
   'Offer modules that it made': '提供它製作的模組',
+  'Use the gallery': '使用作品庫',
+  'Show what others shared, and share too': '顯示其他人分享的內容，也可以分享',
   'what “{screen}” does': '「{screen}」的動作',
   'Small fix': '小修正',
   'Something works now that did not': '修正了先前無法運作的地方',

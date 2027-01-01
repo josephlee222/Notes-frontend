@@ -150,6 +150,9 @@ storage or sign-in.
   package that a page made and offers (`packages.offer` in the SDK, with the `packages` permission). The server says what is in the zip (`POST /api/ext/<id>/packages`) and the app shows that, so a module
   can't save or install anything by itself. Everyone can save the zip; admins can install it, and have it switched on for
   themselves in one go. Everybody else can ask an admin for it, see "Asking an admin" below.
+- `../GalleryShare.jsx` (lazy): the window before something goes into a module's gallery (`gallery.share` in the SDK, with the `gallery` permission): what it is called, who
+  will see it and how large it is. Only this window and that for reporting (`components/ReportTemplate.jsx`, the one of the template marketplace) send such things to the
+  server (`../gallery.js`); what a module may call itself (`gallery.list`, `get`, `take`, and `remove` after a press) goes through the bridge. `gallery.js` there checks what the module wants to share.
 - `../PermissionQuestion.jsx` (lazy): the window for what a module can do without (`permissions.ask` in the SDK, `optionalPermissions` in `module.json`).
   `useModuleFrame.js` opens it for any slot and gives it back as `question`; the page, block, panel or action draws it. The module hears the
   answer after `host.granted`, so what it asked for works at once. `../PackageParts.jsx` has the lines, permissions and chips that the windows share.
@@ -170,7 +173,7 @@ storage or sign-in.
   this device's copy which notes were created, changed or deleted. One socket serves every frame, only while one
   listens and the page is visible; without it the app syncs every 15 seconds. The module hears `notes.changed`.
 - `bridge.js`: JSON-RPC 2.0 over postMessage, only from that frame's window. `host.hello` (with the slot and what
-  it shows, and whether there is an app bar for it), `bar.set`, `bar.search`, `ui.toast`, `ui.openNote`, `ui.navigate` (app paths only, and `/new` only with `notes.write`), `ui.resize`, `ui.close`, `packages.offer` and `permissions.ask` are answered here (the last two open one window at a time); `notes.*`, `labels.*`, `storage.*` and `packages.asked` are checked
+  it shows, and whether there is an app bar for it), `bar.set`, `bar.search`, `ui.toast`, `ui.openNote`, `ui.navigate` (app paths only, and `/new` only with `notes.write`), `ui.resize`, `ui.close`, `packages.offer`, `gallery.share`, `gallery.report` and `permissions.ask` are answered here (the last four open one window at a time); `notes.*`, `labels.*`, `storage.*`, `packages.asked` and the rest of `gallery.*` are checked
   against `granted` and sent to `POST /api/ext/<id>/rpc`, which checks everything again. Theme changes are
   sent as `host.theme`, changes of the block's code or the open note as `host.context`, what the person allowed or took back as `host.granted`. `ui.openNote` and `ui.navigate`
   work only shortly after the person did something, inside a note only after a click or key in the module itself.
