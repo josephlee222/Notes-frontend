@@ -269,6 +269,178 @@
     outline-offset: -2px;
   }
 
+  /* ---- Board ---- */
+  /* (Each column is its pile and half of the gap on both sides, as tall as the board: so there is no place in it that belongs to none. What is wider than the room scrolls out to the edges of the page.) */
+  .board {
+    --side: 0px;
+    width: 100%;
+  }
+  .screen > .board {
+    --side: 16px;
+  }
+  body[data-slot='codeblock'] .screen > .board {
+    --side: 12px;
+  }
+  .lanes {
+    position: relative;
+    display: flex;
+    margin-inline: calc(-1 * max(var(--side), 6px));
+    padding-inline: calc(max(var(--side), 6px) - 6px);
+    scroll-padding-inline: calc(max(var(--side), 6px) - 6px);
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+  }
+  /* (On a phone the next one peeks out. Where there is more room they share it.) */
+  .lane {
+    flex: 1 0 clamp(200px, (480px - 100%) * 999, 80%);
+    min-width: 0;
+    padding-inline: 6px;
+    scroll-snap-align: start;
+  }
+  .look-under > .lanes {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .look-under > .lanes > .lane {
+    flex: none;
+  }
+  .pile {
+    min-height: 7.75rem;
+    padding: 8px;
+    border-radius: var(--notes-radius);
+    background: var(--fill);
+    transition: background-color var(--notes-short) linear;
+  }
+  .lane.drop > .pile {
+    background: color-mix(in srgb, var(--notes-accent) 18%, transparent);
+  }
+  .lane-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 2px 6px 8px;
+  }
+  .lane-head h3 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .lane-head h3:empty + small {
+    margin-inline-start: auto;
+  }
+  .lane-head small {
+    color: var(--notes-text-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .lane-cards {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: var(--less, 0);
+    padding-bottom: var(--room, 0);
+  }
+  /* (Where it will land.) */
+  .lane.drop > .pile > .lane-cards::after {
+    content: '';
+    position: absolute;
+    inset: var(--at, 0) 0 auto;
+    box-sizing: border-box;
+    height: var(--size, 0);
+    border: 2px dashed var(--notes-accent);
+    border-radius: 12px;
+    transition: top var(--notes-short) var(--notes-ease);
+  }
+  .lane.drop > .pile > .nothing {
+    display: none;
+  }
+  .ticket {
+    display: flex;
+    align-items: flex-start;
+    border-radius: 12px;
+    background: var(--notes-paper);
+    box-shadow: inset 0 0 0 1px var(--notes-divider);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .ticket:focus-visible,
+  .ticket > :focus-visible {
+    outline: 2px solid var(--notes-primary);
+    outline-offset: -2px;
+  }
+  .ticket > .column {
+    flex: 1;
+    min-height: 2.75rem;
+    justify-content: center;
+    padding: 12px;
+    border-radius: inherit;
+  }
+  .ticket > .button:not([hidden]) {
+    margin-inline-start: -14px;
+  }
+  @media (hover: hover) {
+    .ticket > .pressable:hover {
+      background-image: linear-gradient(var(--notes-hover), var(--notes-hover));
+    }
+    .lanes:not(.dragging) > .lane .ticket:not([data-copy]) {
+      cursor: grab;
+    }
+  }
+  .ticket > .pressable:active {
+    background-image: linear-gradient(var(--notes-divider), var(--notes-divider));
+  }
+  .ticket.ghost {
+    cursor: grabbing;
+    rotate: 2deg;
+    animation: lift var(--notes-short) var(--notes-ease);
+  }
+  @keyframes lift {
+    from {
+      rotate: 0deg;
+    }
+  }
+  .lane-dots {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    padding-top: 14px;
+  }
+  .lane-dots[hidden] {
+    display: none;
+  }
+  .lane-dots i {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--notes-divider);
+    transition: width var(--notes-short) var(--notes-ease), background-color var(--notes-short) linear;
+  }
+  .lane-dots .on {
+    width: 22px;
+    background: var(--notes-accent);
+  }
+  /* (With a mouse there is a bar to pull.) */
+  @media (hover: hover) {
+    .lane-dots {
+      display: none;
+    }
+  }
+  @media (hover: none) {
+    .lanes {
+      scrollbar-width: none;
+    }
+    .lanes::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
   @media (forced-colors: active) {
     .week [aria-current] > span,
     .look-filled .week .has > span {
@@ -295,6 +467,15 @@
     }
     .stars .on .icon {
       fill: Highlight;
+    }
+    .pile,
+    .ticket {
+      outline: 1px solid;
+      outline-offset: -1px;
+    }
+    .lane-dots .on {
+      forced-color-adjust: none;
+      background: Highlight;
     }
   }
 }

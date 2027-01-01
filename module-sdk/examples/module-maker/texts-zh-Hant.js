@@ -1527,6 +1527,8 @@ export default {
   'It can do more, and what was there stays': '增加了功能，原有的部分不變',
   'Big change': '重大變更',
   'People have to get used to it': '使用者需要重新適應',
+  'Started from “{name}” by {by}': '以 {by} 的「{name}」為基礎製作',
+  'Started from “{name}”': '以「{name}」為基礎製作',
 
   // The preview
   '{n} mistakes': '{n} 個錯誤',
@@ -1628,6 +1630,8 @@ export default {
   'Other code ran': '其他程式碼已執行',
   'The time of “{name}” was up': '「{name}」的時間到了',
   'A card in “{name}” was moved': '「{name}」中的卡片已移動',
+  'It runs in “{name}”': '正在「{name}」中執行',
+  'It runs further away': '在看不到的位置執行',
 
   // The preview: made-up notes
   Groceries: '採買清單',
@@ -2263,6 +2267,25 @@ export default {
   '“{name}” has no cards to move, so this never runs': '「{name}」沒有可以移動的卡片，所以這不會執行',
   "“{name}” isn't a tab, so it can't be opened": '「{name}」不是分頁，所以無法開啟',
   "“{name}” isn't a timer, so this does nothing": '「{name}」不是計時器，所以這沒有任何作用',
+  Board: '看板',
+  'Cards in columns, to be dragged from one to the other.': '依欄排列的卡片，可以在各欄之間拖曳。',
+  'When a card is pressed': '按下卡片時',
+  'The cards': '卡片',
+  'A list of things. Each is a card.': '由項目組成的清單，每個項目是一張卡片。',
+  'Field with the column': '存放欄名的欄位',
+  'A card that is dragged gets the name of its new column there.': '拖曳卡片後，新欄的名稱會寫入這裡。',
+  Columns: '欄',
+  'To do': '待辦',
+  Doing: '進行中',
+  'Columns stand': '欄的排列',
+  'In an empty column': '空欄中的文字',
+  'Nothing here': '這裡沒有內容',
+  'Columns from data': '從資料產生欄',
+  'Button to move a card': '移動卡片的按鈕',
+  "For people who can't drag.": '供無法拖曳的人使用。',
+  "It doesn't say where a card keeps its column": '沒有指定卡片的欄存放在哪裡',
+  'Make a field for it': '為它新增欄位',
+  'Two columns are called “{name}”': '有兩欄都叫「{name}」',
 
   // More parts: charts, a slider, stars, a calendar, a timer and photos
   Chart: '圖表',

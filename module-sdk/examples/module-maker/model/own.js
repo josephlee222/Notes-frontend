@@ -10,6 +10,7 @@ import { picturesIn, renameCode } from '../details/files.js';
 import { namesIn } from '../made/expr.js';
 import { factsOf } from '../problems/codeFacts.js';
 import { EVENTS, KINDS, kindOf, propsOf } from './catalogue.js';
+import { hasOwnCode } from './from.js';
 import { codeOf, does, functionsIn, isCode } from './logic.js';
 import { blockPieces } from './pieces.js';
 import { allParts, emptyScreen, fieldsOf, findPart, freeName, partNames, renameScreen, tidy } from './project.js';
@@ -183,7 +184,8 @@ export function takePart(project, name, { screens = true, start = true, also, co
 
   const texts = new Set(textsOf({ ...small, name: '-' }).map(({ text }) => text)); // (its name is no text in it)
   small.words = Object.fromEntries(Object.entries(project.words).map(([l, words]) => [l, only(words, (text) => texts.has(text))]));
-  small = tidy({ ...small, name: part.name });
+  // (Where its code came from goes along with that, see from.js, and nothing else of where the project did.)
+  small = tidy({ ...small, name: part.name, from: hasOwnCode(small) ? project.from?.filter((one) => one.code) : null });
   const { main } = small.logic;
   return {
     own: small,

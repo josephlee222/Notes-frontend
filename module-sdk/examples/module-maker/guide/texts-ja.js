@@ -1601,4 +1601,23 @@ export default {
   // What else there is to know of a part
   'It is worked out from the clock, so it is right again after the phone slept or the module was closed.': '時計をもとに計算しているので、スマートフォンがスリープした後や、モジュールを閉じた後でも、正しい時間になります。',
   'Nothing can be heard while the module is closed. For what must not be missed there are the reminders of a note.': 'モジュールを閉じている間は、音は鳴りません。逃したくないことには、ノートのリマインダーをお使いください。',
+  // Dragging, a board and tabs
+  Drag: 'ドラッグ',
+  'Lets people drag things to another place in a list, or into another list. With a finger they hold them first, so that the page still scrolls.': 'リストの別の位置や別のリストへ、ものをドラッグできるようにします。指の場合は、先に長押しします。そのため、ページのスクロールはそのまま使えます。',
+  'What the lists are in. It is listened to once, so this is called once.': 'リストが入っている要素。一度呼べば、その後もずっと有効です。',
+  'CSS for what can be dragged, such as `li`.': 'ドラッグできるもののCSSセレクター。例：`li`。',
+  'CSS for the lists that these are in.': 'それらが入っているリストのCSSセレクター。',
+  'Runs when it is let go, with `(node, { list, at })`: what was dragged, the list it is in now, and its place there. `list` is `null` when it was let go somewhere else. Then draw it all again.': '放したときに、`(node, { list, at })`を受け取って実行されます。ドラッグした要素、移動先のリスト、その中での位置です。ほかの場所で放したときは、`list`が`null`になります。その後、全体を描き直してください。',
+  'CSS for what is around each list and counts for it, too, such as its heading.': '見出しなど、リストのまわりで同じリストとして扱う範囲のCSSセレクター。',
+  "CSS for what doesn't start dragging.": '押してもドラッグが始まらない部分のCSSセレクター。',
+  'How far the things are from each other, in px.': '項目どうしの間隔（px）。',
+  '`x` when they stand in one row.': '横一列に並んでいるときは`x`。',
+  'What scrolls sideways near its edges.': '端に近づいたときに横にスクロールする要素。',
+  'Gives whether this one can be dragged: `(node)`.': 'その要素をドラッグできるかどうかを返します：`(node)`。',
+  'It was only pressed: `(node, event)`.': '押されただけのとき：`(node, event)`。',
+  'It was held and not moved: `(node, { x, y })`.': '長押しされ、動かされなかったとき：`(node, { x, y })`。',
+  'What is dragged has the class `placeholder` where it was and `ghost` where it is. What it is over has `drop`.': 'ドラッグ中は、元の位置に`placeholder`、今の位置に`ghost`というクラスが付きます。下にあるリストには`drop`が付きます。',
+  'Not everybody can drag. Give them another way, such as a button that moves it up. [A board](parts.board) has one.': 'ドラッグできない人もいます。上へ動かすボタンなど、ほかの方法も用意してください。[ボード](parts.board)にはその方法があります。',
+  'Whether something is being dragged now.': '今、何かがドラッグされているかどうか。',
+  "Don't draw its list again meanwhile: what is dragged would be gone from under the finger.": 'その間は、リストを描き直さないでください。ドラッグしているものが指の下から消えてしまいます。',
 };

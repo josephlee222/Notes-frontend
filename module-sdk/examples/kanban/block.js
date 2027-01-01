@@ -1,14 +1,13 @@
 // A ```kanban code block drawn as a small board (lanes.js reads its text). Where the note can be edited, cards can be
 // dragged, ticked, typed in and added, and each change goes back into the block's text. Someone else may change that text
 // at any moment, so every change here says which card and column it is about, not where they are (changes.js).
-import { button, changesTo, dayText, el, grow, historyOf, isEnter, isEscape, isTyping, keepFocus, place, reduced, start, t, undoKey } from 'notes-kit';
+import { button, changesTo, dayText, dragging, el, grow, historyOf, isEnter, isEscape, isTyping, keepFocus, place, reduced, sortable, start, t, undoKey } from 'notes-kit';
+import { measure, slide } from 'notes-kit/slide';
 import ADD from 'notes-kit/icons/Add';
 import { block, context, onContext, ui } from 'notes-sdk';
 import { isLate } from './board.js';
 import { plain } from './checklist.js';
-import { dragging, sortable } from './drag.js';
 import { addCard, cardNow, laneNow, moveCard, namesIn, parse, setDone, setText, setTextOf } from './lanes.js';
-import { measure, slide } from './motion.js';
 import { texts } from './texts.js';
 import './colours.css';
 import './block.css';

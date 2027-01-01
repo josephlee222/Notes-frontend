@@ -1,6 +1,7 @@
 // What blocks and everything around them look like: the colours of the categories as a theme of Blockly, and the styles of what it draws. The colours of the app come in as
 // CSS variables (lookVars), so that this can be told once for light and dark.
 import * as Blockly from 'blockly/core';
+import { runs, runsPaper, runsText } from '../../ui/runs.js';
 import { CATEGORIES } from '../catalogue.js';
 
 /** #rrggbb with so much black in it. */
@@ -39,6 +40,9 @@ export const lookVars = ({ palette, typography }) => ({
   '--b-soft': palette.primaryContainer.main,
   '--b-on-soft': palette.primaryContainer.contrastText,
   '--b-font': typography.fontFamily,
+  '--b-run': runs(palette),
+  '--b-ran': runsPaper(palette),
+  '--b-on-ran': runsText(palette),
   '--b-focus': palette.mode === 'dark' ? '#ffcf4d' : '#b26a00',
 });
 
@@ -92,6 +96,14 @@ export const STYLES = `
 .maker .blocklyBlockCanvas > .loose:not(.blocklyDisabledPattern) { opacity: .62; }
 .maker .blocklyBlockCanvas > .loose:is(.blocklySelected, .blocklyDragging, :hover) { opacity: 1; }
 .maker .blocklyBlockCanvas > .flash, .maker .blocklyBlockCanvas .flash { animation: maker-flash 1.5s ease-out; }
+/* (There and gone at once: to fade it takes a third of its frames from WebKit. Under the line of what is selected it is wider, so that both show.) */
+.maker .runs > .blocklyPath:not(.blocklyPathSelected) { stroke: var(--b-run); stroke-width: 6; paint-order: stroke; }
+.maker .runs.blocklySelected > .blocklyPath:not(.blocklyPathSelected) { stroke-width: 10; }
+.maker .ran { pointer-events: none; }
+.maker .ran rect { fill: var(--b-ran); }
+.maker .ran text { fill: var(--b-on-ran); font: 600 10pt var(--b-font); text-autospace: no-autospace; }
+.maker .blocklyDragging .ran { display: none; }
+@media (forced-colors: active) { .maker .runs > .blocklyPath:not(.blocklyPathSelected) { stroke: Highlight; } }
 @keyframes maker-flash { 0%, 50% { filter: drop-shadow(0 0 3px var(--b-accent)) drop-shadow(0 0 9px var(--b-accent)); } 100% { filter: none; } }
 
 .maker .blocklyToolbox { background: var(--b-side); color: var(--b-ink); z-index: 20; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none; outline: none; }

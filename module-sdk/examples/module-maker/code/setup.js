@@ -11,6 +11,7 @@ import { t } from 'notes-kit/react';
 import { checking, completing, explaining } from './assist.js';
 import { cssLanguage } from './css.js';
 import { phrases } from './phrases.js';
+import { runs } from './runs.js';
 
 // ---- A line that lights up for a moment: where something led to
 const flash = StateEffect.define({ map: (pos, changes) => changes.mapPos(pos) });
@@ -61,6 +62,7 @@ export function extensionsFor({ world, kind, readOnly, touch, slots, panel, onUp
     kind === 'css' ? cssLanguage() : new LanguageSupport(javascriptLanguage),
     search({ top: true, createPanel: panel, scrollToMatch: (range) => EditorView.scrollIntoView(range, { y: 'center' }) }),
     flashes,
+    runs,
     // (What opens stays off the edges of the window.)
     tooltips({ tooltipSpace: () => ({ left: 8, top: 8, right: innerWidth - 8, bottom: innerHeight - 8 }) }),
     slots,

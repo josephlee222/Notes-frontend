@@ -1602,4 +1602,23 @@ export default {
   // What else there is to know of a part
   'It is worked out from the clock, so it is right again after the phone slept or the module was closed.': '時間是依時鐘計算的，所以手機休眠或模組關閉之後，仍然是準確的。',
   'Nothing can be heard while the module is closed. For what must not be missed there are the reminders of a note.': '模組關閉時不會發出聲音。不能錯過的事，請使用筆記的提醒。',
+  // Dragging, a board and tabs
+  Drag: '拖曳',
+  'Lets people drag things to another place in a list, or into another list. With a finger they hold them first, so that the page still scrolls.': '讓人可以把內容拖曳到清單裡的其他位置，或拖曳到另一個清單。用手指時要先按住，所以頁面仍然可以捲動。',
+  'What the lists are in. It is listened to once, so this is called once.': '清單所在的元素。只需呼叫一次，之後一直有效。',
+  'CSS for what can be dragged, such as `li`.': '可以拖曳的內容的 CSS 選擇器，例如 `li`。',
+  'CSS for the lists that these are in.': '這些內容所在清單的 CSS 選擇器。',
+  'Runs when it is let go, with `(node, { list, at })`: what was dragged, the list it is in now, and its place there. `list` is `null` when it was let go somewhere else. Then draw it all again.': '放開時執行，得到 `(node, { list, at })`：被拖曳的元素、現在所在的清單，以及在其中的位置。在別處放開時，`list` 是 `null`。之後請全部重新繪製。',
+  'CSS for what is around each list and counts for it, too, such as its heading.': '每個清單周圍也算作該清單的範圍的 CSS 選擇器，例如包含標題的部分。',
+  "CSS for what doesn't start dragging.": '按下時不會開始拖曳的部分的 CSS 選擇器。',
+  'How far the things are from each other, in px.': '各項之間的間距，單位為 px。',
+  '`x` when they stand in one row.': '排成一列橫排時用 `x`。',
+  'What scrolls sideways near its edges.': '靠近邊緣時左右捲動的元素。',
+  'Gives whether this one can be dragged: `(node)`.': '傳回這一個是否可以拖曳：`(node)`。',
+  'It was only pressed: `(node, event)`.': '只是被按了一下時：`(node, event)`。',
+  'It was held and not moved: `(node, { x, y })`.': '被按住但沒有移動時：`(node, { x, y })`。',
+  'What is dragged has the class `placeholder` where it was and `ghost` where it is. What it is over has `drop`.': '拖曳時，原來的位置帶有類別名稱 `placeholder`，現在的位置帶有 `ghost`。下方的清單帶有 `drop`。',
+  'Not everybody can drag. Give them another way, such as a button that moves it up. [A board](parts.board) has one.': '不是每個人都能拖曳。請提供其他方式，例如一個向上移動的按鈕。[看板](parts.board)裡就有。',
+  'Whether something is being dragged now.': '現在是否正在拖曳某項內容。',
+  "Don't draw its list again meanwhile: what is dragged would be gone from under the finger.": '這期間不要重新繪製它的清單，否則正在拖曳的內容會從手指下消失。',
 };
