@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import * as guide from '../guide/data/index.js';
 import { setFile } from '../model/project.js';
+import { putMadeUp, withMadeUp } from '../model/testing.js';
 import { checkCode } from './check.js';
 import { GUIDE, sample } from './sample.js';
 import { applyChanges } from './text.js';
@@ -139,5 +141,20 @@ export class Thing { a = 1; b() { return this.a; } }
     expect(said("toast = 1;")[0]).toContain('comes from another file');
     expect(fixed('if (data.goal = 1) go("book");')).toBe('if (data.goal === 1) go("book");');
     expect(said('let m; while ((m = data.week.pop())) toast(m);')).toEqual([]);
+  });
+});
+
+describe('what only some parts can do', () => {
+  withMadeUp();
+  const all = (code) => checkCode(KIT + code, { project: putMadeUp(project), name: 'main', guide }).filter(({ message }) => !EARLY.test(message)).map(({ severity, message }) => `${severity} ${message}`);
+  it('is fine with those', () => {
+    expect(all("when.done('rest', () => {}); when.moved('board', () => {}); when.pressed('board', () => {}); part('rest').start(); part('rest').pause(); part('rest').reset(); part('second').open();")).toEqual([]);
+  });
+  it('is said about the others', () => {
+    expect(all("when.done('add', () => {}); when.moved('rest', () => {}); when.done('about', () => {});")).toEqual(['warning “add” isn\'t a timer, so this never runs', 'warning “rest” has no cards to move, so this never runs', 'warning “about” isn\'t a timer, so this never runs']);
+    expect(all("part('add').start(); part('about').reset(); part('rest').open(); part('boxes').open();")).toEqual(['error “add” isn\'t a timer, so this does nothing', 'error “about” isn\'t a timer, so this does nothing', 'error “rest” isn\'t a tab, so it can\'t be opened', 'error “boxes” isn\'t a tab, so it can\'t be opened']);
+    const code = `${KIT}when.moved('add', () => {});`;
+    expect(applyChanges(code, checkCode(code, { project, name: 'main', guide })[0].fix.changes)).toBe(`${KIT}when.pressed('add', () => {});`);
+    expect(all("when.done('ret', () => {});")).toEqual(['error There is no part called “ret”']);
   });
 });

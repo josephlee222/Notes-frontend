@@ -5,7 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('notes-sdk', () => ({ notes: {}, context: () => ({}), connect: async () => ({}), block: {}, storage: {}, bar: {}, ui: {} }));
 const { begin, canChange, data } = await import('./data.js');
 const { makeScreen } = await import('./screen.js');
+const { now } = await import('./now.js');
 const { WORDS } = await import('./words.js');
+const { PARTS } = await import('./parts/index.js');
 const { speak } = await import('notes-kit');
 
 const FIELDS = {
@@ -13,13 +15,15 @@ const FIELDS = {
   books: { kind: 'records', fields: { title: { kind: 'text' }, done: { kind: 'yesno' } }, start: [{ id: 'a', title: 'Momo' }] },
 };
 const part = (type, name, props = {}, parts) => ({ type, name, props, ...(parts && { parts }) });
-/** A screen with these parts: { el, text(name), views, update() }. */
+/** A screen with these parts: { el, text(name), views, update() }. The last may be { around: what else the world of the parts has }. */
 function screen(...parts) {
   const views = new Map();
+  const { around = {} } = parts.at(-1).type ? {} : parts.pop();
   const world = {
-    data, canChange, file: (path) => path, listens: () => false, press: vi.fn(), edited: vi.fn(), open: vi.fn(), set: new Map(),
+    data, canChange, file: (path) => path, listens: () => false, press: vi.fn(), edited: vi.fn(), happened: vi.fn(), open: vi.fn(), set: new Map(),
     changed: (name) => world.set.get(name),
     made: (name, one) => views.set(name, one.view),
+    ...around,
   };
   const it = makeScreen(parts, world);
   document.body.replaceChildren(it.el);
@@ -101,5 +105,70 @@ describe('a screen', () => {
     update();
     expect([text('one'), rowsOf(views.get('four').el).length, error.mock.calls.length]).toEqual(['7', 0, 0]);
     error.mockRestore();
+  });
+});
+describe('what a part gets to work with', () => {
+  /** A part that only keeps what it was given. It draws those of its parts that `picked` says. */
+  const got = new Map();
+  let picked = (parts) => parts;
+  beforeEach(() => {
+    got.clear();
+    picked = (parts) => parts;
+    PARTS.probe = {
+      make(p) {
+        const el = document.createElement('section');
+        got.set(p.name, p);
+        return { el, update: () => void (p.parts.length && p.children(el, undefined, picked(p.parts))) };
+      },
+    };
+    return () => delete PARTS.probe;
+  });
+  const names = (el) => [...el.children].map((one) => one.textContent);
+
+  it('writes what is still on its way without the code for it', () => {
+    const { world } = screen(part('probe', 'one', { data: 'glasses' }), part('probe', 'free'));
+    got.get('one').write(5, { quiet: true });
+    got.get('free').write(1, { quiet: true });
+    expect([data.glasses, world.edited.mock.calls.length]).toEqual([5, 0]);
+    got.get('one').write(6);
+    got.get('free').write(2);
+    expect([data.glasses, world.edited.mock.calls.map(([one, value]) => [one.name, value])]).toEqual([6, [['one', 6], ['free', 2]]]);
+  });
+  it('tells what happened, with the thing it is about', () => {
+    const { world } = screen(part('list', 'list', { items: 'books' }, [part('probe', 'timer')]));
+    got.get('timer').happened('moved', 'Done', 'To do');
+    const [[one, ...rest]] = world.happened.mock.calls;
+    expect([one.name, ...rest]).toEqual(['timer', 'moved', ['Done', 'To do'], { item: data.books[0], index: 0 }]);
+  });
+  it('knows what can be changed: data, a thing in a list or what was given, also in a sum', () => {
+    begin({ ...FIELDS, books: { ...FIELDS.books, start: [{ id: 'a', title: 'Momo' }, { id: 'b', title: 'Kitchen', isTheirs: true }] } });
+    screen(part('probe', 'one', { data: 'goal' }), part('list', 'list', { items: 'books' }, [part('probe', 'each', { data: 'item.title' })]), { around: { canChange: (what) => what !== 'goal' && !what.isTheirs } });
+    const [one, each] = [got.get('one'), got.get('each')]; // (the second is the last one that was made: Kitchen)
+    expect(['glasses', 'goal', "where(goal, 'done', true)", ' goal ', '', undefined, '1 + 2'].map(one.canChange)).toEqual([true, false, false, false, true, true, true]);
+    expect([one.locked, each.locked, each.canChange('title'), each.canChange('item'), each.canChange('glasses')]).toEqual([true, true, false, false, true]);
+    now.given = { title: 'x', isTheirs: true };
+    expect(one.canChange('given.title')).toBe(false);
+    now.given = undefined;
+  });
+  it('draws only those of its parts that it wants, and knows which are away', () => {
+    picked = (parts) => parts.filter((one) => one.name === 'b');
+    const { el, world, update, views } = screen(part('probe', 'pages', {}, [part('text', 'a', { text: 'A' }), part('text', 'b', { text: 'B' }), part('text', 'c', { text: 'C', showWhen: 'glasses > 5' })]));
+    expect([names(el.firstElementChild), [...views.keys()]]).toEqual([['B'], ['pages', 'b']]);
+    const p = got.get('pages');
+    const away = () => p.parts.map((one) => p.isHidden(one));
+    expect(away()).toEqual([false, false, true]);
+    data.glasses = 6;
+    world.set.set('a', { hidden: true }).set('b', { hidden: false });
+    expect(away()).toEqual([true, false, false]);
+    picked = (parts) => parts.filter((one) => one.name === 'c');
+    update();
+    expect(names(el.firstElementChild)).toEqual(['C']);
+    expect(el.firstElementChild.dataset.room).toBeUndefined();
+  });
+  it('says on the canvas whose room an element is, and which part shows there', () => {
+    picked = (parts) => parts.slice(1);
+    const { el } = screen(part('probe', 'pages', {}, [part('text', 'a', { text: 'A' })]), { around: { design: true, paneOf: (name) => `${name}: a` } });
+    const room = el.querySelector('[data-room]');
+    expect([room.dataset.room, room.hasAttribute('data-empty'), got.get('pages').pane]).toEqual(['pages', true, 'pages: a']);
   });
 });

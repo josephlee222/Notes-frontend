@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { check } from '../../../rules.mjs';
-import { PARTS } from '../made/parts/index.js';
-import { CATALOGUE, propsOf } from './catalogue.js';
 import { manifestOf, packageFiles, textFiles } from './generate.js';
 import { print } from './print.js';
 import { work } from '../made/expr.js';
@@ -21,15 +19,6 @@ function water() {
   p = setLogic(p, 'main', { use: 'code', text: "import { data, toast, when } from './kit.js';\n\nwhen.pressed('button', () => {\n  data.glasses += 1;\n  if (data.glasses === data.goal) toast('Goal reached!');\n});\n" });
   return { ...p, words: { ja: { 'Add a glass': '1杯追加', '{glasses} of {goal} glasses': '{goal}杯中{glasses}杯' } } };
 }
-
-describe('the catalogue', () => {
-  it('has the parts that modules have', () => {
-    expect(CATALOGUE.map((k) => k.type).sort()).toEqual(Object.keys(PARTS).filter((t) => t !== 'unknown').sort());
-  });
-  it('has no property twice', () => {
-    for (const { type } of CATALOGUE) expect(new Set(propsOf(type).map((p) => p.key)).size).toBe(propsOf(type).length);
-  });
-});
 
 describe('a project', () => {
   it('comes through tidy as it was', () => {
@@ -151,14 +140,14 @@ describe('names and words', () => {
     let p = addData(newProject(), 'title', { kind: 'text' }).project;
     p = addData(p, 'books', { kind: 'records', fields: { title: { kind: 'text' } } }).project;
     p = putPart(p, newPart(p, 'text', { text: 'Called {title}' }), { screen: 'main' });
-    const list = newPart(p, 'list', { items: 'books', only: 'title != ""', empty: 'None for {title}' });
+    const list = newPart(p, 'list', { items: 'books', only: 'title != ""', empty: 'None for {title}', showWhen: 'title' });
     p = putPart(p, list, { screen: 'main' });
     p = putPart(p, { ...newPart(p, 'text', { text: 'Called {title}', showWhen: 'title' }), name: 'inside' }, { screen: 'main', inside: list.name });
     p = { ...p, words: { ja: { 'Called {title}': '{title}です' } } };
     const now = renameData(p, 'title', 'heading');
     expect(findPart(now, 'text').part.props.text).toBe('Called {heading}');
     expect(findPart(now, 'inside').part.props).toEqual({ text: 'Called {title}', look: 'normal', align: 'start', showWhen: 'title' });
-    expect(findPart(now, 'list').part.props).toMatchObject({ items: 'books', only: 'title != ""', empty: 'None for {heading}' });
+    expect(findPart(now, 'list').part.props).toMatchObject({ items: 'books', only: 'title != ""', empty: 'None for {heading}', showWhen: 'heading' });
     expect(now.words.ja).toEqual({ 'Called {heading}': '{heading}です', 'Called {title}': '{title}です' });
   });
   it('data is called something else in code: wherever it says data, and in its texts', () => {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import * as guide from '../guide/data/index.js';
 import { setFile, setLogic } from '../model/project.js';
+import { putMadeUp, withMadeUp } from '../model/testing.js';
 import { completionsAt } from './complete.js';
 import { chainBefore, objectAt } from './known.js';
 import { GUIDE, sample } from './sample.js';
@@ -116,5 +118,23 @@ describe('the chain before a dot', () => {
     expect(objectAt(code, code.length)).toMatchObject({ callee: 'a.b', place: 1, keys: ['one', 'two'] });
     expect(objectAt('if (x) { ', 9)).toBe(null);
     expect(objectAt('a({ b: ', 7)).toBe(null);
+  });
+});
+
+describe('with parts that can do more', () => {
+  withMadeUp();
+  const all = (marked) => labels(marked, { project: putMadeUp(project), guide });
+  it('offers those that something can happen to', () => {
+    expect([all("when.done('|')"), all("when.moved('|')")]).toEqual([['rest'], ['board']]);
+    expect(option('when.|', 'pressed').insert).not.toContain('moved');
+    expect(at('when.|', { guide }).options.find((o) => o.label === 'moved').insert).toContain("moved('${}', (item, column, before) => {");
+  });
+  it('offers what each can be told', () => {
+    const more = (name) => all(`part('${name}').|`).filter((label) => ['start', 'pause', 'reset', 'open', 'value'].includes(label)).sort();
+    expect([more('rest'), more('second'), more('add'), more('title'), more('boxes')]).toEqual([['pause', 'reset', 'start', 'value'], ['open'], [], ['value'], []]);
+  });
+  it('knows the thing on a card', () => {
+    const fields = ['title', 'pages', 'done'];
+    expect([all("when.moved('board', (item, column) => {\n  item.|"), all("when.pressed('board', (one) => one.|")]).toEqual([fields, fields]);
   });
 });

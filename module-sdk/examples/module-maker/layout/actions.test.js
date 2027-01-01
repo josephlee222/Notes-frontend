@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 import { allParts, newProject } from '../model/project.js';
-import { addNew, canStep, giveList, moveIn, moveOut, neighbour, paste, placeFor, remove, step } from './actions.js';
+import { withMadeUp } from '../model/testing.js';
+import { addNew, canStep, giveList, moveIn, moveOut, neighbour, paste, pasteAt, placeFor, remove, step } from './actions.js';
 
 const part = (type, name, parts) => ({ type, name, props: {}, ...(parts && { parts }) });
 const project = newProject({ screens: { main: { title: '', bar: [], parts: [part('heading', 'title'), part('card', 'card', [part('text', 'text'), part('row', 'row', [part('button', 'add'), part('button', 'undo')])]), part('text', 'end')] } } });
@@ -36,6 +37,12 @@ test('copied parts get names of their own', () => {
   expect(tree(made.project)).toBe('title card[text row[add undo]] end card2[text2 row2[add2 undo2]]');
   expect(made.name).toBe('card2');
 });
+test('where a copied one goes', () => {
+  const at = (name) => pasteAt(project, 'main', name, 'card');
+  expect([at(null), at('add'), at('card'), at('title')]).toEqual([{ screen: 'main' }, { screen: 'main', inside: 'row', at: 1 }, { screen: 'main', inside: undefined, at: 2 }, { screen: 'main', inside: undefined, at: 1 }]);
+  const empty = { ...project, screens: { main: { title: '', bar: [], parts: [part('card', 'card', [])] } } };
+  expect(pasteAt(empty, 'main', 'card', 'text')).toEqual({ screen: 'main', inside: 'card' });
+});
 test('what is selected after one is gone', () => {
   expect(remove(project, 'add').name).toBe('undo');
   expect(remove(project, 'undo').name).toBe('add');
@@ -58,4 +65,40 @@ test('the arrows', () => {
   expect([go(null, 'down'), go(null, 'up')]).toEqual(['title', 'end']);
   expect([go('title', 'down'), go('card', 'in'), go('add', 'out'), go('title', 'out'), go('title', 'in')]).toEqual(['card', 'text', 'row', null, 'title']);
   expect([go('undo', 'down'), go('add', 'up'), go('end', 'down')]).toEqual(['end', 'row', 'end']);
+});
+
+describe('parts that are only in some', () => {
+  withMadeUp();
+  let boxes;
+  beforeAll(() => (boxes = newProject({ screens: { main: { title: '', bar: [], parts: [part('heading', 'title'), part('boxes', 'boxes', [part('box', 'a', [part('text', 'text')]), part('box', 'b', [])])] } } })));
+  const added = (type, name, panes) => tree(addNew(boxes, { type }, placeFor(boxes, 'main', name, type, panes)).project);
+  test('a new one goes beside the one that is selected, and others into that which shows', () => {
+    expect(added('box', 'text')).toBe('title boxes[a[text] box[] b[]]');
+    expect(added('box', 'boxes')).toBe('title boxes[a[text] b[] box[]]');
+    expect(added('box', 'title')).toBe('title box[] boxes[a[text] b[]]');
+    expect(added('button', 'boxes')).toBe('title boxes[a[text button] b[]]');
+    expect(added('button', 'boxes', { boxes: 'b' })).toBe('title boxes[a[text] b[button]]');
+    expect(added('button', 'b')).toBe('title boxes[a[text] b[button]]');
+    expect(added('boxes', 'title')).toBe('title boxes2[box[] box2[]] boxes[a[text] b[]]');
+  });
+  test('what they begin with is in the words of the language', () => {
+    const made = addNew(boxes, { type: 'boxes', props: {} }, { screen: 'main' }, (text) => `${text}!`);
+    expect(allParts(made.project.screens.main.parts).filter((p) => p.props.title).map((p) => p.props.title)).toEqual(['One!', 'Two!']);
+  });
+  test('a copied one goes beside one of its kind', () => {
+    const copied = (name, type, panes) => tree(paste(boxes, part(type, 'copy', []), pasteAt(boxes, 'main', name, type, panes)).project);
+    expect(copied('text', 'box')).toBe('title boxes[a[text] copy[] b[]]');
+    expect(copied('boxes', 'box')).toBe('title boxes[a[text] b[] copy[]]');
+    expect(copied('b', 'card')).toBe('title boxes[a[text] b[copy[]]]');
+    expect(copied('a', 'card', { boxes: 'b' })).toBe('title boxes[a[text] b[copy[]]]');
+  });
+  test('the last one stays, and the steps of each', () => {
+    const one = remove(boxes, 'a');
+    expect([one.name, remove(one.project, 'b')]).toEqual(['b', null]);
+    expect([canStep(boxes, 'a', -1), canStep(boxes, 'a', 1), canStep(boxes, 'b', 1), canStep(boxes, 'text', 1)]).toEqual([false, true, false, true]);
+    expect(tree(moveOut(boxes, 'text').project)).toBe('title boxes[a[] b[]] text');
+    expect(moveOut(boxes, 'a').project).toBe(boxes);
+    expect(tree(moveIn(boxes, 'title', { boxes: 'b' }).project)).toBe('boxes[a[text] b[title]]');
+    expect(tree(moveIn(boxes, 'b').project)).toBe('title boxes[a[text] b[]]');
+  });
 });

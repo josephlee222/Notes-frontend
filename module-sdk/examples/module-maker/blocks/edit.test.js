@@ -14,6 +14,7 @@ describe('from elsewhere', () => {
     const tops = topBlocks(two.project.logic.main.blocks);
     expect(tops.map(({ type, fields }) => [type, fields])).toEqual([['when_pressed', { PART: 'add' }], ['when_edited', { PART: 'title' }]]);
     expect(tops[1].y).toBeGreaterThan(tops[0].y + 40);
+    expect(topBlocks(addHandler(P, { kind: 'done', part: 'rest', screen: 'main' }).project.logic.main.blocks)[0]).toMatchObject({ type: 'when_done', fields: { PART: 'rest' } });
     expect(topBlocks(addHandler(P, { kind: 'opens', screen: 'book' }).project.logic.book.blocks)[0].type).toBe('when_opens');
   });
   it('there is none where a screen is written in code', () => {

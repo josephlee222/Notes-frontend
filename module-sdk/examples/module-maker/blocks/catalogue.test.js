@@ -4,6 +4,7 @@ import { argsOf, blockOf, BLOCKS, blocksFor, blockWords, CATEGORIES, CHOSEN } fr
 import { contentsOf, newBlock, searched } from './toolbox.js';
 import { allBlocks } from './edit.js';
 import { newProject } from '../model/project.js';
+import { putMadeUp, withMadeUp } from '../model/testing.js';
 import { project } from './testing.js';
 
 const at = { project: project(), name: 'main' };
@@ -72,5 +73,16 @@ describe('the toolbox', () => {
     expect(types('glasses')[0]).toBe('data');
     expect(types('loop').length).toBeGreaterThan(3);
     expect(types('xyzzy')).toEqual([]);
+  });
+});
+
+describe('the toolbox of a module with a timer, tabs and a board', () => {
+  withMadeUp();
+  it('has the blocks about them, each with one that fits', () => {
+    const where = { project: putMadeUp(project()), name: 'main' };
+    const types = ['when_done', 'when_moved', 'timer_do', 'open_tab'];
+    const there = CATEGORIES.flatMap(({ id }) => contentsOf(id, where)).filter((one) => types.includes(one.type));
+    expect(there.map(({ type, fields }) => [type, fields.PART])).toEqual([['when_done', 'rest'], ['when_moved', 'board'], ['timer_do', 'rest'], ['open_tab', 'first']]);
+    expect([blocksFor('part.start'), blocksFor('part.pause'), blocksFor('part.reset'), blocksFor('part.open'), blocksFor('when.done'), blocksFor('when.moved')]).toEqual([['timer_do'], ['timer_do'], ['timer_do'], ['open_tab'], ['when_done'], ['when_moved']]);
   });
 });
