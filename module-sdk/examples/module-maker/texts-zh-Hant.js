@@ -2439,6 +2439,7 @@ export default {
   'Reload the app.': '請重新載入應用程式。',
   "This can't be shown": '無法顯示',
   'Report…': '檢舉…',
+  'It may have got stuck last time.': '上次可能卡住了。',
   'Made-up notes. Nothing is saved.': '使用範例筆記，不儲存。',
   Added: '已新增',
   'Add to yours': '加到我的',

@@ -2441,6 +2441,7 @@ export default {
   'Reload the app.': 'アプリを再読み込みしてください。',
   "This can't be shown": '表示できません',
   'Report…': '報告…',
+  'It may have got stuck last time.': '前回、途中で止まった可能性があります。',
   'Made-up notes. Nothing is saved.': 'サンプルのノートです。保存されません。',
   Added: '追加しました',
   'Add to yours': '自分のパーツに追加',

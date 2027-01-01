@@ -2410,6 +2410,7 @@ export default {
   'Reload the app.': '请重新加载应用。',
   "This can't be shown": '无法显示',
   'Report…': '举报…',
+  'It may have got stuck last time.': '上次可能卡住了。',
   'Made-up notes. Nothing is saved.': '使用示例笔记，不保存。',
   Added: '已添加',
   'Add to yours': '添加到我的',
