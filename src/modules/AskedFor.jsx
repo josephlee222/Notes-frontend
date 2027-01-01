@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { Alert, Box, Button, Card, Chip, Collapse, Skeleton, Typography } from '@mui/material';
+import PlayArrowRounded from '@mui/icons-material/PlayArrowRounded';
 import { TransitionGroup } from 'react-transition-group';
 import { useAuth } from '../AuthContext';
 import { useShell } from '../components/shell';
@@ -16,6 +17,7 @@ import { permissionShort, slotText } from './custom/words';
 
 const InstallAsked = lazyDialog(() => import('./AskQuestions').then((m) => ({ default: m.InstallAsked })));
 const DeclineAsked = lazyDialog(() => import('./AskQuestions').then((m) => ({ default: m.DeclineAsked })));
+const TryModule = lazyDialog(() => import('../trying/TryModule'));
 
 // They were answered by another admin, taken back or asked for anew, or their zip is gone.
 const PASSED = ['gone', 'no_file'];
@@ -30,6 +32,7 @@ export default function AskedFor({ modules, online, change }) {
   const { toast } = useShell();
   const id = useId();
   const [asking, setAsking] = useState(null); // the question that is open, or was: { kind: 'install' | 'decline', asked, open }
+  const [trying, setTrying] = useState(null); // the one that is tried, or was: { asked, open }
   const expected = user?.asks_waiting || 0;
   const [list, setList] = useState(null);
   const latest = useLatest(list);
@@ -39,18 +42,28 @@ export default function AskedFor({ modules, online, change }) {
   };
   const { error, reload } = useLoad(online, () => Asks.waiting().then(show), []);
 
-  const close = () => setAsking((a) => ({ ...a, open: false }));
+  const close = () => setAsking((a) => a && { ...a, open: false });
+  const stop = () => setTrying((a) => a && { ...a, open: false });
+  const closeAll = () => {
+    close();
+    stop();
+  };
+  /** Whether that is what was wrong: then the list as it is now says the rest. */
+  const passed = (e, { by }) => {
+    if (!PASSED.includes(e.code)) return false;
+    toast(e.code === 'gone' ? t('{name} changed this request. Here is the list as it is now.', { name: by.name }) : e.message);
+    closeAll();
+    reload();
+    return true;
+  };
   const answer = async (send, said) => {
     try {
       const left = await send();
       toast(said(left));
-      close();
+      closeAll();
       show(left.asked);
     } catch (e) {
-      if (!PASSED.includes(e.code)) throw e;
-      toast(e.code === 'gone' ? t('{name} changed this request. Here is the list as it is now.', { name: asking.asked.by.name }) : e.message);
-      close();
-      reload();
+      if (!passed(e, asking.asked)) throw e;
     }
   };
   const install = async (how) => {
@@ -106,7 +119,7 @@ export default function AskedFor({ modules, online, change }) {
         <TransitionGroup component={null}>
           {(waiting || []).map((asked) => (
             <Collapse key={asked.ask} appear={false} onExited={next}>
-              <AskedCard asked={asked} onAsk={(kind) => setAsking({ kind, asked, open: true })} />
+              <AskedCard asked={asked} onAsk={(kind) => setAsking({ kind, asked, open: true })} onTry={() => setTrying({ asked, open: true })} />
             </Collapse>
           ))}
         </TransitionGroup>
@@ -117,26 +130,40 @@ export default function AskedFor({ modules, online, change }) {
           <DeclineAsked key={`decline ${asking.asked.ask}`} open={asking.open && asking.kind === 'decline'} asked={asking.asked} onYes={decline} onClose={close} />
         </>
       )}
+      {/* (After the questions: when both close, the focus goes back to what opened this one.) */}
+      {trying && (
+        <TryModule key={trying.asked.ask} open={trying.open} ask={trying.asked.ask} name={trying.asked.name} version={trying.asked.version} onFail={(e) => passed(e, trying.asked)} onClose={stop}>
+          <Button onClick={() => setAsking({ kind: 'decline', asked: trying.asked, open: true })}>{t('Decline')}</Button>
+          <Button variant="contained" onClick={() => setAsking({ kind: 'install', asked: trying.asked, open: true })}>
+            {t('Install')}
+          </Button>
+        </TryModule>
+      )}
     </Collapse>
   );
 }
 
 /** One of them. onAsk('install' or 'decline') opens that question. */
-function AskedCard({ asked, onAsk }) {
+function AskedCard({ asked, onAsk, onTry }) {
   const phone = usePhone();
   const { installed: was, by } = asked;
   const isNew = (p) => was && !was.permissions.includes(p);
   const version = was && was.version !== asked.version ? t('Version {from} to {to}', { from: was.version, to: asked.version }) : t('Version {version}', { version: asked.version });
-  const buttons = [
+  const tryIt = asked.file && (
+    <Button key="try" variant="contained" color="primaryContainer" startIcon={<PlayArrowRounded />} onClick={onTry} sx={{ mr: { sm: 'auto' } }}>
+      {t('Try it')}
+    </Button>
+  );
+  const decline = (
     <Button key="decline" onClick={() => onAsk('decline')}>
       {t('Decline')}
-    </Button>,
-    asked.file && (
-      <Button key="install" className="main" variant="contained" onClick={() => onAsk('install')}>
-        {t('Install')}
-      </Button>
-    ),
-  ];
+    </Button>
+  );
+  const install = asked.file && (
+    <Button key="install" className="main" variant="contained" onClick={() => onAsk('install')}>
+      {t('Install')}
+    </Button>
+  );
   return (
     <Card component="article" variant="outlined" aria-label={`${asked.name} ${asked.version}`} data-ask={asked.ask} sx={{ borderRadius: '16px', p: 2, mb: 1.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
@@ -181,7 +208,7 @@ function AskedCard({ asked, onAsk }) {
       )}
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2, ...(phone && { flexWrap: 'wrap', rowGap: 1.25, '& > *': { flex: '1 1 40%' }, '& > .main': { flexBasis: '100%', minHeight: 48 } }) }}>
         {/* (On a phone the main one is above the others, for the keyboard too.) */}
-        {phone ? buttons.reverse() : buttons}
+        {phone ? [install, tryIt, decline] : [tryIt, decline, install]}
       </Box>
     </Card>
   );

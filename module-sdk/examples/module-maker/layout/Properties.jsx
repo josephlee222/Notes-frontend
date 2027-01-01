@@ -17,14 +17,15 @@ import { WhenPressed } from './WhenPressed.jsx';
 
 const isSet = (part, { key, start }) => part.props[key] !== undefined && part.props[key] !== start && part.props[key] !== '';
 
-/** end: buttons beside the name of the part (on a phone). */
-export function Properties({ end, sx }) {
+/** end: buttons beside the name of the part (on a phone); foot: what stands under all that can be set about a part. */
+export function Properties({ end, foot, sx }) {
   const { project, screen, selected, bar } = usePlanner();
   const button = bar.find((b) => b.name === selected);
   const at = selected && !button ? findPart(project, selected) : null;
   return (
     <Box data-properties role="region" aria-label={t('What can be set')} sx={[{ display: 'flex', flexDirection: 'column', gap: 2, px: 2.5, pt: 1, pb: 4 }, sx].flat()}>
       {at ? <PartFields key={selected} at={at} end={end} /> : button ? <BarButtonFields key={selected} button={button} end={end} /> : <ScreenFields key={screen} end={end} />}
+      {at && foot}
     </Box>
   );
 }

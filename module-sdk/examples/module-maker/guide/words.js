@@ -34,8 +34,9 @@ export const spokenWords = () => spoken;
 /** Every text of an entry that people read, in order. Not the code, nor the names in it. */
 function* textsOf(entry) {
   const rows = (params = []) => params.flatMap((one) => [one.type, one.text]);
-  if (entry.auto) return void (yield* entry.fields.map((one) => one.type)); // (the rest is the catalogue's)
-  yield* [entry.title, entry.group, entry.type, entry.text, ...(entry.says || []), ...rows(entry.params), ...rows(entry.fields)];
+  // (Of a part all but this is the catalogue's.)
+  if (entry.auto) yield* entry.fields.map((one) => one.type);
+  else yield* [entry.title, entry.group, entry.type, entry.text, ...(entry.says || []), ...rows(entry.params), ...rows(entry.fields)];
   if (entry.gives) yield* [entry.gives.type, entry.gives.text, ...rows(entry.gives.fields)];
   yield* (entry.errors || []).map((one) => one.text);
   for (const piece of entry.body || []) yield* textsIn(piece);

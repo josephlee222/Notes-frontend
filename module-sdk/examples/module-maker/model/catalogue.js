@@ -29,6 +29,7 @@ const UNIT = { key: 'unit', kind: 'text', name: 'Unit', help: 'Stands after the 
 const STEP = { key: 'step', kind: 'number', name: 'Each step', start: 1, more: true };
 const isPie = ({ look }) => look === 'pie';
 const notPie = (props) => !isPie(props);
+const isDown = ({ way }) => way !== 'up';
 
 /** What can happen to a part, when.pressed('add', …), and how the planner says it. In this order: what a field is there for comes first. */
 export const EVENTS = { edited: 'When it is changed', pressed: 'When pressed', done: 'When the time is up', moved: 'When a card was moved' };
@@ -110,6 +111,18 @@ export const CATALOGUE = [
       { key: 'data', kind: 'data', of: ['date', 'text'], name: 'Keeps the picked day in', optional: true },
       { key: 'look', kind: 'choice', name: 'Marks', options: [word('dots', 'Dots'), word('filled', 'Filled')], start: 'dots' },
       { key: 'days', kind: 'choice', name: 'Can be picked', options: [word('all', 'All days'), word('past', 'Until today'), word('future', 'From today')], start: 'all', more: true },
+    ],
+  },
+  {
+    type: 'timer', group: 'show', name: 'Timer', icon: 'TimerOutlined', about: 'Counts down or up, also while the screen is off.', done: true, valued: 'number', does: ['start', 'pause', 'reset'], wide: true, large: true,
+    props: [
+      LABEL,
+      { key: 'way', kind: 'choice', name: 'Counts', options: [word('down', 'Down'), word('up', 'Up')], start: 'down' },
+      { key: 'from', kind: 'sum', name: 'Minutes', start: '5', help: 'A number or a sum, such as rest / 60.', when: isDown },
+      { key: 'look', kind: 'choice', name: 'Look', options: [word('ring', 'Ring'), word('plain', 'Only the time')], start: 'ring' },
+      { key: 'sound', kind: 'yesno', name: 'Sound when the time is up', start: true, when: isDown },
+      { key: 'data', kind: 'data', of: ['text'], name: 'Keeps how it stands in', optional: true, help: 'Then it goes on when the module is closed and opened again.' },
+      { key: 'buttons', kind: 'yesno', name: 'Show its buttons', start: true, more: true },
     ],
   },
   { type: 'divider', group: 'show', name: 'Divider', icon: 'HorizontalRuleOutlined', about: 'A thin line between parts.', wide: true, props: [] },

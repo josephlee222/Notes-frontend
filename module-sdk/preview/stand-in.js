@@ -9,4 +9,5 @@ export const STANDS_IN = {
   'src/notes': 'server.js',
   'src/pages/NotFound': 'Missing.jsx',
   'src/sync': 'server.js',
+  'src/trying/TryModule': 'Missing.jsx', // (Only an admin can try a module, and nobody is one in the preview.)
 };

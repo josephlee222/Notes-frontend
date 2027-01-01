@@ -16,6 +16,7 @@ export const FIND = {
   unpack: '展開 解凍', update: '更新 変更 アップデート', upload: 'アップロード 送る', watch: '監視 検知', write: '書く 書き込む 入力',
 
   // Parts and what is on a screen
+  appointments: '予定 約束', plan: '計画 予定', alarm: 'アラーム 目覚まし', pomodoro: 'ポモドーロ', dates: '日付 日にち',
   trend: '推移 傾向', donut: 'ドーナツグラフ 円グラフ', pull: 'スライド 動かす つまみ', volume: '音量', rating: '評価', score: '点数 評価 スコア', review: 'レビュー 感想 評価', favourite: 'お気に入り',
   navigation: '画面遷移 移動', action: '操作 アクション', on: 'オン', off: 'オフ', setting: '設定', stepper: '増減', free: '自由 自作', custom: '独自 自作', box: '箱 枠', picker: '選択', grey: 'グレー 灰色', inactive: '無効 使えない', active: '有効', appear: '現れる 出す', disappear: '消える', hidden: '隠れる 非表示', motion: '動き', side: '横 サイド', right: '右', context: '右クリック', dim: '暗い', backdrop: '背景', statistics: '統計', main: 'メイン',
   background: '背景', badge: 'バッジ', banner: 'バナー 警告', bar: 'バー', bars: '棒', beside: '横 隣', bubble: '吹き出し', button: 'ボタン', buttons: 'ボタン', calendar: 'カレンダー', canvas: 'キャンバス 描画', card: 'カード', chart: 'グラフ チャート', checkbox: 'チェックボックス', checklist: 'チェックリスト', circle: '円 丸', color: '色 カラー', colors: '色 配色', colours: '色 配色',
