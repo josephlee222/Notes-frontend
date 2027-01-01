@@ -184,17 +184,21 @@ export const holes = (text) => [...String(text ?? '').matchAll(HOLE)].map((m) =>
 /** The names that a sum asks for: namesIn('item.price * count(week)') is ['item', 'week']. Not what comes after a dot, nor functions. */
 export function namesIn(source) {
   const all = tokens(String(source ?? '')) || [];
-  const names = all.filter((token, i) => token.kind === 'name' && !isPart(all, i) && !Object.hasOwn(WORDS, token.text) && !['and', 'or', 'not', 'contains'].includes(token.text));
+  const names = all.filter((token, i) => token.kind === 'name' && !isPart(all, i) && !Object.hasOwn(WORDS, token.text) && !SIGNS.has(token.text));
   return [...new Set(names.map((n) => n.text))];
 }
+const SIGNS = new Set(['and', 'or', 'not', 'contains']);
 const isPart = (all, i) => (all[i - 1]?.kind === 'sign' && all[i - 1].text === '.') || (all[i + 1]?.kind === 'sign' && all[i + 1].text === '(');
-/** The same sum with a name changed in it. */
-export function renameIn(source, from, to) {
+/** The same sum with other names in it: fn(name) is what stands there then, or nothing where it stays. */
+export function withNames(source, fn) {
   const text = String(source ?? '');
   const all = tokens(text) || [];
   return all
-    .filter((token, i) => token.kind === 'name' && token.text === from && !isPart(all, i))
-    .reduceRight((now, { at, end }) => now.slice(0, at) + to + now.slice(end), text);
+    .filter((token, i) => token.kind === 'name' && !isPart(all, i) && !Object.hasOwn(WORDS, token.text) && !SIGNS.has(token.text))
+    .reduceRight((now, { text: name, at, end }) => `${now.slice(0, at)}${fn(name) ?? name}${now.slice(end)}`, text);
 }
-/** The same for a text with sums in {…}. */
-export const renameInText = (text, from, to) => String(text ?? '').replace(HOLE, (all, source) => (source == null ? all : `{${renameIn(source, from, to)}}`));
+/** The same sum with a name changed in it. */
+export const renameIn = (source, from, to) => withNames(source, (name) => (name === from ? to : undefined));
+/** The same for a text with sums in {…}: change(what stands there). */
+export const inHoles = (text, change) => String(text ?? '').replace(HOLE, (all, source) => (source == null ? all : `{${change(source)}}`));
+export const renameInText = (text, from, to) => inHoles(text, (source) => renameIn(source, from, to));

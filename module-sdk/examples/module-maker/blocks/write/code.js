@@ -2,11 +2,25 @@
 // around the code next to it.
 import { parse, parseExpressionAt, tokenizer, tokTypes } from 'acorn';
 import { t } from '../../../../kit/texts.js';
+import { namesIn } from '../../code/scope.js';
 import { KIT } from '../kitNames.js';
 import { ANY } from '../types.js';
-import { ATOM, value } from './tools.js';
+import { ATOM, AWAIT, value } from './tools.js';
 
 const AS = { ecmaVersion: 'latest', sourceType: 'module', allowAwaitOutsideFunction: true, allowReturnOutsideFunction: true };
+/** The names that get another value in a piece of code. */
+export function setIn(code) {
+  const all = [];
+  try {
+    walk(parse(clean(code), AS), (node) => {
+      if (node.type === 'AssignmentExpression') namesIn(node.left, ({ name }) => all.push(name));
+      if (node.type === 'UpdateExpression') namesIn(node.argument, ({ name }) => all.push(name));
+    });
+  } catch {
+    // (What can't be read is said where it is written.)
+  }
+  return all;
+}
 /** What needs no brackets, wherever it stands. */
 const HOLDS = /^(?:Identifier|Literal|MemberExpression|CallExpression|ArrayExpression|TemplateLiteral)$/;
 const isFunction = (node) => /Function/.test(node.type);
@@ -30,8 +44,12 @@ function look(tree) {
     if (up?.type === 'Property' && up.shorthand && up.value !== node) return;
     uses.push({ from: node.start, to: node.end, name: node.name, short: !!up?.shorthand });
   });
-  const makes = (tree.body || []).flatMap((node) => (node.type === 'VariableDeclaration' ? node.declarations.flatMap(({ id }) => (id.type === 'Identifier' ? [id.name] : [])) : node.id ? [node.id.name] : []));
-  return { uses, waits, makes: new Set(makes) };
+  const makes = new Set();
+  for (const node of tree.body || []) {
+    if (node.type === 'VariableDeclaration') node.declarations.forEach((d) => namesIn(d.id, ({ name }) => makes.add(name)));
+    else if (node.id) makes.add(node.id.name);
+  }
+  return { uses, waits, makes };
 }
 
 /** The code with the names as they are called in this file. What it uses of the kit is imported. */
@@ -114,6 +132,7 @@ export const CODE = {
       const found = look(tree);
       if (!waiting(w, block, found)) return value('null');
       const whole = withNames(w, block, code.slice(0, tree.end), found);
+      if (tree.type === 'AwaitExpression') return value(whole, ANY, AWAIT, { raw: true });
       return value(HOLDS.test(tree.type) ? whole : `(${whole})`, ANY, ATOM, { raw: true });
     } catch (error) {
       wrong(w, block, error);

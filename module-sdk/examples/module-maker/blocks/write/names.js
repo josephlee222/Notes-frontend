@@ -1,15 +1,17 @@
 // The names that people give in blocks ("keep … as total"): where the code makes each one, and where it only changes it. Blocks know nothing of scopes, JavaScript does.
 import { holes, namesIn } from '../../made/expr.js';
 import { argsOf, blockOf } from '../catalogue.js';
+import { setIn } from './code.js';
 
 /** Blocks that give a name to what is inside them: the room where it is known. */
 export const GIVES = { for_each: 'DO', count_up: 'DO', ask_text: 'DO', choose: 'DO', filter: 'TEST' };
 const WORD = /[\p{L}_$][\p{L}\p{N}_$]*/gu;
+const isCode = ({ type }) => type === 'code' || type === 'code_value';
 /** The names that a block itself asks for, in its fields. */
 function asksFor({ type, fields = {} }) {
   if (type === 'name') return [fields.USE];
   if (type === 'sum') return namesIn(fields.SUM);
-  if (type === 'code' || type === 'code_value') return String(fields.CODE ?? '').match(WORD) || [];
+  if (isCode({ type })) return String(fields.CODE ?? '').match(WORD) || [];
   return [fields.TEXT, fields.ONE].filter((text) => typeof text === 'string').flatMap((text) => holes(text).flatMap(namesIn));
 }
 export const isOff = (block) => block.enabled === false || block.disabledReasons?.length > 0;
@@ -22,6 +24,7 @@ export function planNames(first, given = []) {
   const all = new Map(); // name -> [{ path, id }] in the order of the blocks; id: of a block that gives it a value
   const how = new Map();
   const loops = new Set();
+  const changed = new Set(); // names that code of the person's own gives another value
   const meet = (name, path, bound, id) => {
     if (bound.has(name)) {
       if (id) how.set(id, 'set');
@@ -31,6 +34,10 @@ export function planNames(first, given = []) {
   function look(block, path, bound) {
     if (!block || isOff(block)) return;
     asksFor(block).forEach((name) => name && meet(name, path, bound));
+    for (const name of isCode(block) ? setIn(block.fields?.CODE) : []) {
+      if (bound.get(name)) loops.add(bound.get(name));
+      else changed.add(name);
+    }
     const inner = GIVES[block.type];
     for (const { input, body } of argsOf(blockOf(block.type) || {}).concat(grown(block))) {
       const key = input || body;
@@ -52,7 +59,7 @@ export function planNames(first, given = []) {
     if (!makes.length) continue;
     const here = start.id && rest.every((one) => one.path.startsWith(start.path));
     if (!here) top.push(name);
-    makes.forEach(({ id }, i) => how.set(id, here && !i ? (makes.length > 1 ? 'let' : 'const') : 'set'));
+    makes.forEach(({ id }, i) => how.set(id, here && !i ? (makes.length > 1 || changed.has(name) ? 'let' : 'const') : 'set'));
   }
   return { how, top, loops };
 }
