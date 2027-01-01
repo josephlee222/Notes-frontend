@@ -8,21 +8,21 @@ import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import InstallMobileOutlined from '@mui/icons-material/InstallMobileOutlined';
-import { Api } from '../../api';
-import { useAuth } from '../../AuthContext';
-import { hiddenSx } from '../../components/hiddenSx';
-import { SwitchRow } from '../../components/SwitchRow';
-import { usePhone } from '../../components/usePhone';
-import { formatBytes } from '../../format';
-import { sentences, t } from '../../i18n';
-import { DUR, EASE, Morph, useMotionNav } from '../../motion';
-import { saveFile } from '../../saveFile';
-import { useLoad } from '../../useReset';
-import { questionWords } from '../installQuestions';
-import { useModuleSwitch } from '../useModuleSwitch';
-import { modulePath, pageSlot, translated } from './info';
-import { permissionIcon } from './permissionIcons';
-import { permissionLong, permissionShort, slotText } from './words';
+import { Api } from '../api';
+import { useAuth } from '../AuthContext';
+import { hiddenSx } from '../components/hiddenSx';
+import { SwitchRow } from '../components/SwitchRow';
+import { usePhone } from '../components/usePhone';
+import { formatBytes } from '../format';
+import { sentences, t } from '../i18n';
+import { DUR, EASE, Morph, useMotionNav } from '../motion';
+import { saveFile } from '../saveFile';
+import { useLoad } from '../useReset';
+import { questionWords } from './installQuestions';
+import { useModuleSwitch } from './useModuleSwitch';
+import { modulePath, pageSlot, translated } from './custom/info';
+import { permissionIcon } from './custom/permissionIcons';
+import { permissionLong, permissionShort, slotText } from './custom/words';
 
 // The window waits so long for the server's answer before it opens: a quick one is all there at once, and only a slow one
 // needs something to look at meanwhile.
@@ -30,7 +30,7 @@ const PATIENCE = 300;
 const SAID_SAVED = 2000;
 
 /**
- * A module package that a module made and offers (packages.offer, see bridge.js): what is in it, as the server read it, and
+ * A module package that a module made and offers (packages.offer, see custom/bridge.js): what is in it, as the server read it, and
  * what the person can do with it: save the zip, or install it if they are an admin. The module only hears how it ended.
  * One window for one package, so what it knows is never about another.
  *   from      the id of the module that offers it
@@ -258,7 +258,7 @@ export default function PackageOffer({ open, from, file, name, onClose }) {
   );
 }
 
-/** The module's icon: an .svg has one colour, which is the app's here as in the menu (see iconFor() in info.js); a .png is as it is. */
+/** The module's icon: an .svg has one colour, which is the app's here as in the menu (see iconFor() in custom/info.js); a .png is as it is. */
 function Tile({ icon, wrong, done }) {
   const [broken, setBroken] = useState(false);
   const mask = icon?.startsWith('data:image/svg') && `url("${icon}") center / contain no-repeat`;
