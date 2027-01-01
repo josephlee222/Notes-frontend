@@ -64,7 +64,8 @@ const GLOBALS = new Set(
   innerHeight innerWidth isFinite isNaN isSecureContext localStorage location matchMedia name navigator open origin parent parseFloat parseInt performance postMessage print prompt queueMicrotask
   removeEventListener reportError requestAnimationFrame requestIdleCallback screen scroll scrollBy scrollTo self sessionStorage setInterval setTimeout stop structuredClone top undefined unescape visualViewport window`.split(/\s+/),
 );
-export const isGlobal = (name) => GLOBALS.has(name) || (typeof document !== 'undefined' && name in globalThis);
+/** ours: kit.js has one of this name, too. Then only what is there in every browser counts, and not what a new one has as well: Chrome has a `when`. */
+export const isGlobal = (name, ours = false) => GLOBALS.has(name) || (!ours && typeof document !== 'undefined' && name in globalThis);
 
 /** How many letters have to change to get from one word to the other; two that changed places count as one. */
 function distance(a, b) {

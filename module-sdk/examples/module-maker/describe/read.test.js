@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // A project out of an answer: the real ones, and all the ways in which one may be a little wrong.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { codeProblems, problemsOf } from '../model/problems.js';
 import { allParts, tidy } from '../model/project.js';
 import { ANSWERS, answer, files, ICONS, made, read, readAnswer } from './testing.js';
@@ -12,6 +12,8 @@ const parts = ({ project }, screen = 'main') => allParts(project.screens[screen]
 /** What is set in one part with these properties. */
 const props = (raw) => made([raw]).project.screens.main.parts[0].props;
 const WATER = answer('water');
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('real answers', () => {
   it('make a module in which nothing is wrong', async () => {
@@ -67,6 +69,10 @@ describe('an answer that is a little wrong', () => {
     expect(made([], "when.opens(() => { const count = 2; data.goal = count; });\nwhen.newDay(() => { data.goal = count(data.books); });").project.logic.main.text).toMatch(/^import \{ count, data, when \}/);
     // (And screen.width is the browser's.)
     expect(made([], 'when.opens(() => { data.goal = screen.width; });').project.logic.main.text).toMatch(/^import \{ data, when \}/);
+  });
+  it('gets what the kit has, also where a new browser has one of the same name', () => {
+    vi.stubGlobal('when', () => {});
+    expect(made([], "when.opens(() => toast('Hi'));").project.logic.main.text).toMatch(/^import \{ toast, when \}/);
   });
   it('may call things as other libraries do', () => {
     expect(parts(made([{ type: 'Input', data: 'draft' }, { type: 'toggle' }, { type: 'progress-bar' }, { type: 'LineChart' }, { type: 'Star rating' }, { type: 'kanban' }, { type: 'vstack', children: [{ type: 'label', text: 'x' }] }])).map(({ type }) => type)).toEqual(['textField', 'switch', 'progress', 'chart', 'rating', 'board', 'column', 'text']);
