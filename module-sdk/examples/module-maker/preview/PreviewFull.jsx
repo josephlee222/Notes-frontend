@@ -10,6 +10,7 @@ import { useProject } from '../state/useProject.jsx';
 import { Segments, ToggleChip, useWide } from '../ui/controls.jsx';
 import { languageName } from '../words/languages.js';
 import { languageItems, otherItems } from './options.js';
+import { OwnStrip } from './OwnStrip.jsx';
 import { Stage } from './Stage.jsx';
 import { Under } from './Under.jsx';
 import { usePreview } from './usePreview.js';
@@ -59,6 +60,7 @@ export default function PreviewFull() {
             )}
           </Box>
         )}
+        <OwnStrip of={preview} />
         {/* (The same two in both directions: a frame that is put elsewhere would start again.) */}
         <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: beside ? 'row' : 'column', gap: beside ? 2.5 : 1.5 }}>
           <Stage

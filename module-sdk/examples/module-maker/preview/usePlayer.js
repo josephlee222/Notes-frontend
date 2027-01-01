@@ -13,6 +13,9 @@ const ANSWER = 40; // ms that the made-up server takes
 const NOTHING = { phase: 'idle', bar: null, height: null, failed: null, page: 0 };
 /** Something from another website: the frame of the maker can't load it, whatever module.json says. */
 const siteLine = (project, site) => (project.network.includes(site) ? t("{site} can't be reached from here. It works once the module is installed.", { site }) : t('The module may not load anything from {site}. You can add it in Details.', { site }));
+/** Whether the module belongs to a note there, and what it is told of it. */
+const besideNote = (place) => place === 'panel' || place === 'action';
+const contextOf = (note) => (note ? { note: { id: note.id, permission: note.permission, updated_at: note.updated_at } } : {});
 const readFile = (file) =>
   new Promise((done) => {
     const reader = new FileReader();
@@ -43,25 +46,22 @@ export function usePlayer({ project, store, state: settings, place, language, to
 
   // What the place shows: the text of the block, or the note beside it.
   const [stamp, setStamp] = useState(0);
-  useEffect(() => store.server.watch((changes) => (now.current.player?.changed(changes), setStamp((n) => n + 1))), [store]);
-  const note = place === 'panel' || place === 'action' ? store.noteNow() : null;
+  useEffect(() => store.server.watch((changes) => (now.current.player?.changed(changes), setStamp((n) => n + 1))), [store, settings.notes]);
+  const note = besideNote(place) ? store.noteNow() : null;
   const code = settings.code ?? run?.template ?? '';
   const blockName = run?.slot.language;
   const may = !!run?.granted.includes('notes.write');
-  const noteKey = note && `${note.id} ${note.permission} ${note.updated_at}`;
-  const context = useMemo(() => {
-    if (place === 'block') return { code, language: blockName, editable: may && !reading };
-    if (!noteKey) return {};
-    const [id, permission, updated_at] = noteKey.split(' ');
-    return { note: { id, permission, updated_at } };
-  }, [place, code, blockName, may, reading, noteKey]);
+  // (It is there before the module runs: what is in a menu waits for a press.)
+  const missing = !note && settings.notes === 'mine' && !['failed', 'ended'].includes(settings.mine) && besideNote(place) && !paused;
+  useEffect(() => void (missing && store.ready(true).catch(() => {})), [missing, store]);
+  const noteKey = JSON.stringify(contextOf(note));
+  const context = useMemo(() => (place === 'block' ? { code, language: blockName, editable: may && !reading } : JSON.parse(noteKey)), [place, code, blockName, may, reading, noteKey]);
   // (As it is on the page: what the module asks is answered with this.)
   useLayoutEffect(() => void Object.assign(now.current, { player, ui, tokens, context, project, editable: may && !reading }));
 
   useEffect(() => {
     if (!box) return undefined;
     const latest = now.current;
-    const { data } = store.server;
     const made = makePlayer({
       box,
       words: { endless: t('This loop goes on without an end, so it was stopped.'), missing: t('There is no “{name}” to import from {file}.') },
@@ -72,11 +72,11 @@ export function usePlayer({ project, store, state: settings, place, language, to
       host: (next) => ({
         theme: latest.tokens,
         // (The first one may come before the page knows of this run.)
-        context: place === 'block' ? { code: store.state.code ?? next.template, language: next.slot.language, editable: next.granted.includes('notes.write') && !store.state.reading } : latest.context,
+        context: place === 'block' ? { code: store.state.code ?? next.template, language: next.slot.language, editable: next.granted.includes('notes.write') && !store.state.reading } : contextOf(besideNote(place) ? store.noteNow() : null),
         features: ['reminders', 'tasks', 'calendar'],
         answer: async (method, params) => {
           await new Promise((done) => setTimeout(done, ANSWER));
-          if (method === 'storage.set') latest.was = data.storage[params.key]?.value; // (for the messages: what is new in it)
+          if (method === 'storage.set') latest.was = store.server.data.storage[params.key]?.value; // (for the messages: what is new in it)
           return store.server.answer(method, params);
         },
         upload: async (file) => {
@@ -147,18 +147,22 @@ export function usePlayer({ project, store, state: settings, place, language, to
         setTrouble(null);
         setWaiting(made.error || null);
         if (made.error) return;
-        const again = turn.player === player && last.current.done !== turn;
+        const again = (turn.player === player && last.current.done !== turn) || store.leaveMine(project);
         if (!again && player.run?.key === made.key && player.state.phase !== 'idle') return;
-        last.current.done = turn;
         const first = player.state.phase === 'idle' || player.state.phase === 'stopped';
         if (settings.clean) store.startAfresh();
+        await store.ready(besideNote(place));
+        if (!mine) return;
+        last.current.done = turn;
         store.follow(project);
         store.log.start();
         if (made.sites) store.trace.begin(made);
         setRun(made);
         player.play(made, { back: turn.fresh && again ? null : settings.clean ? null : first ? store.kept[place] : true });
       } catch (error) {
-        if (mine) setTrouble(error);
+        if (!mine) return;
+        if (error.ownNotes) player.stop(true); // (what shows is there with other notes)
+        setTrouble(error);
       }
     }, typed ? AFTER : 0);
     return () => {
@@ -170,6 +174,7 @@ export function usePlayer({ project, store, state: settings, place, language, to
   /** Start again. fresh: with nothing kept. */
   const again = ({ fresh = false } = {}) => {
     if (fresh) store.startAfresh();
+    else store.again();
     setTurn((old) => ({ n: old.n + 1, fresh, player }));
   };
   const press = (id, value) => {
@@ -181,5 +186,5 @@ export function usePlayer({ project, store, state: settings, place, language, to
     store.live.mine(name, value);
     player?.setData(name, value);
   };
-  return { ...state, ...(trouble && state.phase !== 'shown' && { phase: 'failed', failed: { text: t("Couldn't load this. Try again.") } }), setBox, waiting, lang, run, label: run?.label ?? labelOf(project, place, lang), context, code, note, stamp, again, stop: () => player?.stop(), press, focus: () => player?.focus(), ask: (name) => player?.ask(name), setData, resetData: (name) => player?.resetData(name) };
+  return { ...state, ...(trouble && state.phase !== 'shown' && { phase: 'failed', failed: { text: (trouble.ownNotes && (settings.mine === 'ended' ? t('It may not read your notes any more.') : t("Your notes can't be read now."))) || t("Couldn't load this. Try again.") } }), setBox, waiting, lang, run, label: run?.label ?? labelOf(project, place, lang), context, code, note, stamp, again, stop: () => player?.stop(), press, focus: () => player?.focus(), ask: (name) => player?.ask(name), setData, resetData: (name) => player?.resetData(name) };
 }

@@ -11,6 +11,7 @@ import { useProject } from '../state/useProject.jsx';
 import { ToggleChip, ToolButton } from '../ui/controls.jsx';
 import { LONG, languageName, shortName, written } from '../words/languages.js';
 import { languageItems, otherItems } from './options.js';
+import { OwnStrip } from './OwnStrip.jsx';
 import { languagesOf } from './run.js';
 import { Stage } from './Stage.jsx';
 import { Under } from './Under.jsx';
@@ -46,6 +47,7 @@ export function PreviewPane({ sx, language, onLanguage }) {
         <ToolButton {...tool} icon={OpenInFullRounded} label={t('Try it in full')} onClick={() => setView({ preview: true })} />
         <ToolButton {...tool} icon={MoreVert} label={t('More')} onClick={(e) => openMenu(e, () => otherItems(preview))} />
       </Box>
+      <OwnStrip of={preview} />
       <Stage of={preview} onGo={setView} sx={{ flex: 1, borderRadius: '28px', boxShadow: '0 0 0 1px rgba(0, 0, 0, 0.06), 0 6px 20px rgba(0, 0, 0, 0.14)' }} />
       {onLanguage ? (
         <Box role="group" aria-label={t('Language')} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, flex: 'none' }}>

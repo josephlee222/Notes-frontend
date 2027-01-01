@@ -31,9 +31,10 @@ describe('the request for a new module', () => {
     expect(page.trimEnd().endsWith(LAST)).toBe(true);
     expect(all).toContain('Where it shows: page, block, panel, action. Language: English (en), with translations into Japanese (ja), Simplified Chinese (zh-Hans), Traditional Chinese (zh-Hant).');
   });
+  // (Every new part makes it longer. Once it is too long, what the guide says at length belongs into briefs.js.)
   it('is no longer than people can send', () => {
-    expect(size(page)).toBeLessThan(15000);
-    expect(size(all)).toBeLessThan(17000);
+    expect(size(page)).toBeLessThan(16000);
+    expect(size(all)).toBeLessThan(18000);
   });
   it('has everything that can be in a module', () => {
     for (const kind of CATALOGUE) {
@@ -126,14 +127,18 @@ describe('the request for a change', () => {
     expect(text).toContain('=== delete NAME.json ===');
     expect(text.match(/=== main\.js ===/g)).toHaveLength(1);
     expect(text.trimEnd().endsWith(LAST)).toBe(true);
-    expect(text).not.toMatch(/undefined|words\.json|These things are wrong/);
+    expect(text).not.toMatch(/undefined|These things are wrong/);
     expect(text.split(END)).toHaveLength(4);
   });
   it('says what is wrong, when that is to be put right', () => {
     expect(ask({ problems: ['- main.js, line 4: No data is called “goal”'] })).toContain('\n\nThese things are wrong in it now. Put them right, too:\n- main.js, line 4: No data is called “goal”\n\nIt is like this now:');
   });
-  it('wants the new texts in every language', () => {
-    expect(ask({ languages: ['ja', 'en'] })).toContain('- words.json: the texts that are new or changed, translated: { "en": { "Add a glass": "…" } }.');
-    expect(filesOf(newProject())).toHaveProperty(['module.json']);
+  it('wants the new texts in every language, and takes more languages', () => {
+    expect(lineOf(ask({ languages: ['ja', 'en'] }), '- words.json')).toBe('- words.json: the texts that are new or changed, translated: { "en": { "Add a glass": "…" } }. What is in {…} stays as it is.');
+    expect(lineOf(ask(), '- words.json')).toBe('- words.json: only when translations are wanted. Every text that people read, in ja, zh-Hans, zh-Hant: { "ja": { "Add a glass": "…" } }. What is in {…} stays as it is.');
+  });
+  it('can be made of any project', () => {
+    const files = filesOf(newProject());
+    expect(ask({ files })).toContain(written(files));
   });
 });

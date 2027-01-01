@@ -1646,6 +1646,25 @@ export default {
   'Saves the picture “{name}”': '儲存圖片「{name}」',
   'It had nothing to show, so it closed.': '沒有可以顯示的內容，所以已關閉。',
 
+  // The preview: one's own notes
+  'Your notes, read only': '你的筆記（唯讀）',
+  'Only here, not in your notes.': '變更只在這裡。',
+  'Getting your notes…': '正在讀取你的筆記…',
+  'You have no notes yet.': '你還沒有筆記。',
+  "Your notes can't be read now.": '現在無法讀取你的筆記。',
+  'It may not read your notes any more.': '已不再允許讀取你的筆記。',
+  'Made-up notes again: there is code from somebody else in it now.': '其中有了別人的程式碼，所以換回了範例筆記。',
+  'Only the first 200 notes have the new label here.': '這裡只有前 200 則筆記換上了新標籤。',
+  'Which note?': '哪則筆記？',
+  'Search notes': '搜尋筆記',
+  'Not with this module': '這個模組不能用',
+  'The code of “{name}” is from somebody else and could pass on your notes. Install the module to use them.': '「{name}」的程式碼是別人寫的，可能會把你的筆記傳出去。要搭配你的筆記使用，請先安裝模組。',
+  'Did you write it yourself?': '這是你自己寫的嗎？',
+  '“{name}” came in a file. Code from somebody else could pass on your notes.': '「{name}」來自檔案。別人的程式碼可能會把你的筆記傳出去。',
+  'Use made-up notes': '使用範例筆記',
+  'Yes, it is mine': '是我寫的',
+  'console.log() and mistakes show here, and what it asks of the app.': 'console.log() 的內容、錯誤，以及模組對應用程式的要求都會顯示在這裡。',
+
   // The preview: the box under it
   'While it runs': '執行時',
   'This module has no data yet.': '這個模組還沒有資料。',
