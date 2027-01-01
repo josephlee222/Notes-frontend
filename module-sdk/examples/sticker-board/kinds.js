@@ -12,9 +12,13 @@
 //   air              how much of its box, on each side, is there for the edge and the shadow only
 //   flips            whether it can be mirrored
 //   tools(item)      buttons of its own while it is selected: [{ id, icon, label, change?(item) -> item, act? }]. act: what page.js does
+import EDGE from 'notes-kit/icons/BorderOuterRounded';
+import DRAW from 'notes-kit/icons/BrushOutlined';
+import EDIT from 'notes-kit/icons/EditOutlined';
+import FRAME from 'notes-kit/icons/FilterFramesOutlined';
+import { named, t } from 'notes-kit';
 import { penColour, sheetOf } from './colours.js';
 import { EMOJI_BOX } from './emoji.js';
-import { named, t } from './i18n.js';
 import { stickerOf } from './packs/index.js';
 import { boxPath, shadowOf } from './parts.js';
 import { along, distance, pathOf } from './strokes.js';
@@ -86,8 +90,8 @@ const doodle = {
   air: 7,
   flips: true,
   tools: (item) => [
-    { id: 'edit', icon: 'draw', label: t('Draw more'), act: 'draw' },
-    { id: 'edge', icon: 'edge', label: t('White edge'), on: !!item.edge, change: ({ edge, ...rest }) => (edge ? rest : { ...rest, edge: true }) },
+    { id: 'edit', icon: DRAW, label: t('Draw more'), act: 'draw' },
+    { id: 'edge', icon: EDGE, label: t('White edge'), on: !!item.edge, change: ({ edge, ...rest }) => (edge ? rest : { ...rest, edge: true }) },
   ],
 };
 /** A path drawn further to the right and down. (pathOf() writes "Mx y" and "Cx y x y x y" with one space between.) */
@@ -135,7 +139,7 @@ const photo = {
   flips: true,
   tools: (item) => {
     const next = FRAMES[(FRAMES.indexOf(frameOf(item)) + 1) % FRAMES.length];
-    return [{ id: 'frame', icon: 'frame', label: t('Frame: {name}', { name: t(frameOf(item).name) }), change: (it) => ({ ...it, frame: next.id }) }];
+    return [{ id: 'frame', icon: FRAME, label: t('Frame: {name}', { name: t(frameOf(item).name) }), change: (it) => ({ ...it, frame: next.id }) }];
   },
 };
 
@@ -203,7 +207,7 @@ const words = {
     return inBox(this.box(item), p, near);
   },
   flips: false,
-  tools: () => [{ id: 'edit', icon: 'edit', label: t('Change the words'), act: 'write' }],
+  tools: () => [{ id: 'edit', icon: EDIT, label: t('Change the words'), act: 'write' }],
 };
 
 export const KINDS = { sticker, emoji, doodle, photo, words };

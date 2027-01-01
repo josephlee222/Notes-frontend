@@ -1,6 +1,6 @@
 // The board on the screen: a world of things under a view of it (geometry.js). Things are elements of their natural size, put in
 // place with a transform, so that moving, turning and zooming never lays anything out again.
-import { animate, el, reduced } from './dom.js';
+import { animate, el, reduced } from 'notes-kit';
 import { apart, around, boundsOf, clamp, fit, held, toBoard, toScreen, turned, zoomed } from './geometry.js';
 import { kindOf } from './kinds.js';
 import { doubled } from './papers.js';

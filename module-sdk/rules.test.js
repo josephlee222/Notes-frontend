@@ -1,5 +1,4 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { check, manifestProblems, missingLanguages, pageProblems } from './rules.mjs';
@@ -102,6 +101,9 @@ describe('files', () => {
     expect(errors(Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`${i}.js`, ''])))[0]).toMatch(/502 files/);
     expect(errors({ 'big.wasm': 'x'.repeat(26 * 1024 * 1024) })[0]).toMatch(/26\.0 MB/);
   });
+  it('warns of names that the server looks for in other letters', () => {
+    expect(check(pack(manifest(), { 'my app.js': '', 'bilder/größe.png': 'x' })).warnings).toEqual([expect.stringMatching(/^bilder\/größe\.png: the app can't find/)]);
+  });
   it('says when module.json is missing or broken', () => {
     expect(check(new Map()).errors[0]).toMatch(/no module\.json/);
     expect(check(new Map([['module.json', Buffer.from('{ "id": }')]])).errors[0]).toMatch(/isn't valid JSON/);
@@ -117,7 +119,7 @@ describe('pages', () => {
     expect(page('<script src="https://cdn.example/x.js"></script>')[0]).toMatch(/another website/);
     expect(page('<link rel="stylesheet" href="//fonts.example/x.css">')[0]).toMatch(/another website/);
     expect(page('<script type="module" src="/assets/app.js"></script>')[0]).toMatch(/Write \.\/assets\/app\.js/);
-    expect(page('<script src="./other.js"></script>')[0]).toMatch(/isn't in the folder/);
+    expect(page('<script src="./other.js"></script>')[0]).toMatch(/isn't in the package/);
   });
   it('leaves the rest alone', () => {
     const fine = [
@@ -136,20 +138,10 @@ describe('pages', () => {
   });
 });
 
-describe('the examples', () => {
-  const folder = (dir) =>
-    new Map(
-      readdirSync(here(dir), { recursive: true, withFileTypes: true })
-        .filter((d) => d.isFile() && !/\.(test\.js|md)$/.test(d.name))
-        .map((d) => relative(here(dir), join(d.parentPath, d.name)).split(sep).join('/'))
-        .map((path) => [path, read(`${dir}/${path}`)]),
-    );
-  it.each(['hello', 'kanban', 'flashcards', 'tables', 'mood-garden', 'sticker-board'])('%s has nothing to put right', (name) => {
-    const files = folder(`examples/${name}`).set('notes-sdk.js', read('notes-sdk.js'));
-    expect(check(files)).toEqual({ errors: [], warnings: [], hints: [] });
-  });
-  it('are in the guide as they are', () => {
+// (That the examples have nothing to put right is in build.test.js.)
+describe('the guide', () => {
+  it('has the first example as it is', () => {
     const guide = read('README.md').toString();
-    for (const [name, body] of folder('examples/hello')) expect(guide.includes(`\n${body}\`\`\``), `${name} in README.md`).toBe(true);
+    for (const [name, body] of readdirSync(here('examples/hello')).map((n) => [n, read(`examples/hello/${n}`)])) expect(guide.includes(`\n${body}\`\`\``), `${name} in README.md`).toBe(true);
   });
 });

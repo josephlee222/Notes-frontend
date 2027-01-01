@@ -2,6 +2,9 @@
 main {
   padding: 4px 20px 20px;
 }
+main[inert] {
+  opacity: 0.6;
+}
 section {
   display: grid;
   gap: 6px;
@@ -15,7 +18,7 @@ section p {
 }
 h2 {
   margin: 20px 0 2px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 #more > p:first-child {
@@ -27,113 +30,71 @@ h2 {
   gap: 6px;
   margin-bottom: 8px;
 }
-.boards button {
-  min-height: 32px;
+.boards .button {
+  display: block;
+  min-height: 2rem;
   max-width: 100%;
   padding: 4px 14px;
-  border: 0;
-  border-radius: 99px;
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--notes-divider);
-  color: var(--notes-text-muted);
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: pointer;
-  transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
 }
-.boards button[aria-checked='true'] {
-  background: var(--notes-primary-container);
-  box-shadow: none;
-  color: var(--notes-on-primary-container);
+.boards .button[aria-checked='false'] {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--notes-divider);
+  color: var(--notes-text-muted);
 }
 .pick,
 .others {
   display: grid;
   gap: 6px;
 }
-.pick button,
-.others button,
+:is(.pick, .others) .button,
 .off {
-  display: flex;
-  align-items: center;
+  justify-content: flex-start;
   gap: 10px;
   width: 100%;
-  min-height: 44px;
+  min-height: 2.75rem;
   padding: 8px 14px;
-  border: 0;
   border-radius: 12px;
-  background: var(--fill);
-  text-align: left;
-  cursor: pointer;
+  font-weight: 400;
+  text-align: start;
   overflow-wrap: anywhere;
-  transition: background-color var(--notes-short) linear, color var(--notes-short) linear;
 }
-.others button {
-  background: var(--tint, var(--fill));
+.pick .button[aria-pressed='false'] {
+  background-color: var(--fill);
 }
-@media (hover: hover) {
-  :is(.pick, .others) button:hover:not(:disabled, [aria-pressed='true']),
-  .off:hover:not(:disabled),
-  .boards button:hover:not([aria-checked='true']) {
-    background: var(--notes-hover);
-    color: var(--notes-text);
-  }
-  .others button[data-color]:not([data-color='']):hover {
-    background: var(--tint);
-    filter: brightness(0.97);
-  }
-}
-button:focus-visible {
-  outline: 2px solid var(--notes-primary);
-  outline-offset: 1px;
-}
-.pick .dot {
-  transition: box-shadow var(--notes-short) linear;
-}
-.pick button[aria-pressed='true'] {
-  background: var(--notes-primary-container);
-  color: var(--notes-on-primary-container);
+.pick .button[aria-pressed='true'] {
   font-weight: 600;
 }
-.pick button[aria-pressed='true'] .dot[data-color='none'] {
+.pick .button[aria-pressed='true'] .dot[data-color='none'] {
   box-shadow: inset 0 0 0 5px currentColor;
   opacity: 1;
 }
-button:disabled {
-  cursor: default;
+.button[aria-disabled]:not([aria-pressed='true']) {
   opacity: 0.6;
 }
-.pick button[aria-pressed='true']:disabled {
-  opacity: 1;
+.others .button {
+  background-color: var(--tint, var(--fill));
 }
 .off {
-  background: none;
+  background-color: transparent;
   color: var(--notes-text-muted);
-}
-.off .icon {
-  width: 18px;
-  height: 18px;
-  margin: 0 -4px;
 }
 main > .off {
   margin-top: 6px;
 }
+.off .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0 -4px;
+}
 .others .icon {
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
   color: var(--notes-text-muted);
 }
 .skeleton {
-  height: 44px;
-  border-radius: 12px;
-  background: linear-gradient(90deg, var(--notes-hover) 25%, var(--fill) 50%, var(--notes-hover) 75%);
-  background-size: 200% 100%;
-  animation: saving 1.4s linear infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .skeleton {
-    animation: none;
-  }
+  height: 2.75rem;
 }

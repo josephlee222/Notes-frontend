@@ -203,7 +203,7 @@ export function pageProblems(path, html, files) {
         /* as it is written */
       }
       const at = posix.normalize(posix.join(posix.dirname(path), file));
-      if (!has.has(at)) say(`${src} isn't in the folder`);
+      if (!has.has(at)) say(`${src} isn't in the package`);
     }
   }
   return problems;
@@ -229,6 +229,8 @@ export function check(files) {
       errors.push(`module.json isn't valid JSON: ${e.message}`);
     }
   }
+  // (A browser asks for them as it should, and the server looks for another name.)
+  for (const path of files.keys()) if (/[^ -~]/.test(path)) warnings.push(`${path}: the app can't find a file with such letters in its name. Use a to z, digits, - and _`);
   for (const [path, body] of files) if (ending(path) === '.html') warnings.push(...pageProblems(path, decode(body), files.keys()));
   return { errors, warnings, hints };
 }

@@ -2,14 +2,13 @@
 export default {
   Yes: '是',
   No: '否',
-  Undo: '復原',
   Undone: '已復原',
   Copy: '複製',
-  Copied: '已複製',
   'Couldn’t copy it': '無法複製',
   'Couldn’t save that. Try again.': '無法儲存。請再試一次。',
   Total: '總計',
   Table: '表格',
+  'Tables and charts': '表格與圖表',
   'Table with sums': '計算表格',
   Chart: '圖表',
   Calculation: '計算',
@@ -44,7 +43,6 @@ export default {
   'Show all {n} rows': '顯示全部 {n} 列',
   '{n} cells': '{n} 個儲存格',
   'Not counted: this isn’t read as a number': '未計入：無法辨識為數字',
-  Name: '名稱',
   Sort: '排序',
 
   // Typing in it
@@ -86,7 +84,6 @@ export default {
   'Latest first': '從晚到早',
   'A to Z': '遞增',
   'Z to A': '遞減',
-  Rename: '重新命名',
   'Change formula': '變更公式',
   'Add a formula': '新增公式',
   'Move left': '左移',
@@ -154,7 +151,6 @@ export default {
   // The side panel
   'The table was changed or deleted meanwhile, so it stays as it is.': '表格剛剛被變更或刪除，因此保持原樣。',
   'That was a lot of changes at once. Wait a minute and try again.': '短時間內變更太多。請稍等一分鐘再試。',
-  'You can only view this note.': '你只能檢視這則筆記。',
   'Couldn’t change the note. Try again.': '無法變更筆記。請再試一次。',
   'Let it calculate': '讓它計算',
   'Add a chart': '新增圖表',

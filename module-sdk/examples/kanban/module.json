@@ -6,7 +6,7 @@
     "zh-Hans": "看板",
     "zh-Hant": "看板"
   },
-  "version": "2.1.1",
+  "version": "2.2.0",
   "hostApi": 2,
   "summary": "Boards of your notes: columns, dates, checklists and labels",
   "summary_localized": {

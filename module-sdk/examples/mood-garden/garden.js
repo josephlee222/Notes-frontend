@@ -1,13 +1,13 @@
 // The garden of a month: a place for every day, on a hill for every week, with a plant on the days that have one. Days are
 // buttons in a grid, like a calendar: the arrow keys go from one to another.
-import { addDays, dayIn, isLate, weeksOf } from './days.js';
-import { animate, el, picture, reduced } from './dom.js';
+import { addDays, animate, commas, el, leave, oncePerFrame, reduced, t } from 'notes-kit';
+import { dayIn, dayName, isLate, weekdayName, weeksOf, yearOf } from './days.js';
 import { distance, hill, measure, SHADE, stars } from './land.js';
 import { moodOf } from './moods.js';
+import { picture } from './picture.js';
 import { BOX, HEIGHT, plant } from './plants.js';
 import { between, pick, random } from './random.js';
 import { visitorsFor, VISITOR_BOX } from './visitors.js';
-import { dayName, t, together, weekdayName } from './words.js';
 
 const HILLS = 6; // shades of green, from the back to the front (garden.css)
 const ABOVE = 16; // how far a hill's picture begins over its own edge
@@ -117,7 +117,7 @@ export function createGarden({ onPick, onTurn }) {
     if (spot.is === is) return;
     const old = spot.plant;
     // A plant that goes, or makes room for another, sinks into the ground.
-    if (spot.mood && spot.mood !== entry?.mood) animate(old, [{ transform: 'none' }, { transform: 'scale(0.7, 0)' }], { duration: 220 }).then(() => old.remove());
+    if (spot.mood && spot.mood !== entry?.mood) leave(old, { frames: [{ transform: 'none' }, { transform: 'scale(0.7, 0)' }], duration: 220 });
     else old?.remove();
     spot.is = is;
     spot.mood = entry?.mood || 0;
@@ -125,7 +125,7 @@ export function createGarden({ onPick, onTurn }) {
     if (spot.plant) spot.button.prepend(spot.plant);
     spot.button.setAttribute(
       'aria-label',
-      together(isToday && !isLate(Date.now()) && t('Today'), dayName(day, today.slice(0, 4)), entry ? t(moodOf(entry.mood).name) : shown.ready && t('nothing planted'), entry?.words && t('with words')),
+      commas(isToday && !isLate() && t('Today'), dayName(day, yearOf(today)), entry ? t(moodOf(entry.mood).name) : shown.ready && t('nothing planted'), entry?.words && t('with words')),
     );
   }
 
@@ -137,7 +137,7 @@ export function createGarden({ onPick, onTurn }) {
       animals.delete(id);
       places.delete(id);
       if (id === 'butterfly') seat = null;
-      animate(gone, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).then(() => gone.remove());
+      leave(gone, { duration: 300 });
     }
     const weeks = land.querySelectorAll('.week');
     let flutter = null; // the butterfly, when it is new: it looks for a place when the others have theirs
@@ -259,7 +259,7 @@ export function createGarden({ onPick, onTurn }) {
       seed.remove();
       mine.style.visibility = '';
       puff(x, y);
-      animate(bed, [{ transform: 'none' }, { transform: 'scale(1.1, 0.8)', offset: 0.3 }, { transform: 'scale(0.6, 0)' }], { duration: 500 }).then(() => bed.remove());
+      leave(bed, { frames: [{ transform: 'none' }, { transform: 'scale(1.1, 0.8)', offset: 0.3 }, { transform: 'scale(0.6, 0)' }], duration: 500 });
       if (mine !== s.plant) return;
     }
     for (const b of mine.querySelectorAll('.bloom')) animate(b, [{ transform: 'scale(0)' }, { transform: 'scale(0)', offset: 0.45 }, { transform: 'scale(1.22)', offset: 0.78 }, { transform: 'scale(1)' }], { duration: 950, easing: 'ease-out' });
@@ -384,11 +384,7 @@ export function createGarden({ onPick, onTurn }) {
       if (other && way) animate(land, [{ opacity: 0, transform: `translateX(${way * 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 300 });
     },
   };
-  let waiting = 0;
-  new ResizeObserver(() => {
-    if (!asked || (size && size[0] === node.clientWidth && size[1] === node.clientHeight)) return;
-    cancelAnimationFrame(waiting);
-    waiting = requestAnimationFrame(() => garden.draw(asked));
-  }).observe(node);
+  const again = oncePerFrame(() => garden.draw(asked));
+  new ResizeObserver(() => asked && !(size?.[0] === node.clientWidth && size[1] === node.clientHeight) && again()).observe(node);
   return garden;
 }

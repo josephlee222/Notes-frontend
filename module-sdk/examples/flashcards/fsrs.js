@@ -5,6 +5,8 @@
 //
 // Pure: fsrs.test.js checks it against the numbers of ts-fsrs, the reference implementation.
 
+import { today } from 'notes-kit';
+
 export const AGAIN = 1;
 export const HARD = 2;
 export const GOOD = 3;
@@ -42,10 +44,7 @@ export function dayStart(at, plus = 0) {
 }
 
 /** The day `at` is in as 'YYYY-MM-DD'. */
-export function dayOf(at) {
-  const d = new Date(dayStart(at) * 1000);
-  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
-}
+export const dayOf = (at) => today({ endsAt: DAY_STARTS, now: new Date(at * 1000) });
 
 /** Whole days from one time to another, by the calendar. */
 export const daysBetween = (from, to) => Math.max(0, Math.round((dayStart(to) - dayStart(from)) / 86400));

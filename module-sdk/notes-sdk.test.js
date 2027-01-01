@@ -12,7 +12,7 @@ const answer = (i, error) => tell({ id: sent[i].id, ...(error ? { error: { messa
 
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.stubGlobal('window', { parent: host, addEventListener: (type, fn) => (type === 'message' ? (hears = fn) : (does[type] = fn)) });
+  vi.stubGlobal('window', { parent: host, addEventListener: (type, fn) => (type === 'message' ? (hears = fn) : (does[type] = fn)), removeEventListener: (type, fn) => does[type] === fn && delete does[type] });
   sent.length = 0;
   vi.resetModules();
   sdk = await import('./notes-sdk.js');
@@ -59,6 +59,49 @@ describe('a code block’s text', () => {
     expect(said()).toBe('A');
     shows('B');
     expect(said()).toBe('A');
+  });
+  it('stays when someone else has made the same change just before', async () => {
+    const mine = sdk.block.update('B').catch((e) => e.code);
+    shows('B');
+    answer(0, 'conflict');
+    expect(await mine).toBe('conflict');
+    expect(said()).toBe('B');
+  });
+});
+
+describe('the focus in the dialog of a menu action', () => {
+  const page = { body: {}, documentElement: { dataset: {} } };
+  const open = async (type) => {
+    page.activeElement = page.body;
+    page.querySelectorAll = (what) => (what === '[data-focus]' ? ['first', 'last'].map((name) => ({ focus: () => (page.activeElement = name) })) : []);
+    vi.stubGlobal('document', page);
+    for (const type of ['focus', 'keydown', 'pointerdown']) delete does[type];
+    const said = sdk.connect();
+    tell({ id: sent.at(-1).id, result: { hostApi: 2, slot: { type } } });
+    await said;
+  };
+  it('goes to what asks for it, as soon as the page may move it', async () => {
+    await open('note_action');
+    does.focus({ type: 'focus' });
+    expect(page.activeElement).toBe('last'); // (of a page with a dialog of its own over it, that one's)
+    page.activeElement = page.body; // (Safari: nothing yet)
+    for (const key of ['Tab', 'Escape']) does.keydown({ type: 'keydown', key });
+    expect(page.activeElement).toBe(page.body);
+    does.keydown({ type: 'keydown', key: 'a' });
+    expect(page.activeElement).toBe('last');
+  });
+  it('stays where the person put it, and is left alone elsewhere', async () => {
+    await open('note_action');
+    page.activeElement = 'button';
+    does.focus({ type: 'focus' });
+    does.keydown({ type: 'keydown', key: 'a' });
+    expect(page.activeElement).toBe('button');
+    page.activeElement = page.body;
+    does.pointerdown({ type: 'pointerdown' }); // (on words of the page, to copy them)
+    for (const type of ['focus', 'keydown']) does[type]?.({ type, key: 'Control' });
+    expect(page.activeElement).toBe(page.body);
+    await open('panel');
+    expect(does.focus).toBe(undefined);
   });
 });
 

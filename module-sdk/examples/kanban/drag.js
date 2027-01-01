@@ -1,8 +1,6 @@
 // Dragging a card between lists, or a column along the board. With a mouse, press and move; on touch screens, press and
 // hold first, so scrolling still works. The dragged thing follows the pointer as a copy while the others make room, and
 // nothing changes until it is let go.
-import { h } from './dom.js';
-
 let drag = null;
 export const dragging = () => !!drag;
 

@@ -1,25 +1,25 @@
 // Which board, search and filters: in the app's own bar, or in one above the board where an older app has none for modules.
 // Under it are the filters that are on.
+import { button, compareText, el, icon, isEscape, openMenu, refill, t, tn } from 'notes-kit';
+import CLOSE from 'notes-kit/icons/Close';
+import DOWN from 'notes-kit/icons/ExpandMore';
+import FILTER from 'notes-kit/icons/FilterList';
+import SEARCH from 'notes-kit/icons/Search';
+import BOARD from 'notes-kit/icons/ViewKanbanOutlined';
+import { bar, notes } from 'notes-sdk';
 import { matches, otherLabels } from './board.js';
-import { h, icon, ICONS, isEscape } from './dom.js';
-import { compareText, t, tn } from './i18n.js';
 import { boardItems } from './menus.js';
-import { bar, notes } from './notes-sdk.js';
 import { isFiltering, isShown, render, state } from './state.js';
-import { openMenu } from './ui.js';
 
-const row = document.getElementById('bar');
-const chips = document.getElementById('chips');
-let parts = null;
+const chips = el('div', { class: 'chips', hidden: true });
+let own = null; // the parts of the bar above the board
 
+/** What goes above the board. */
 export function makeToolbar() {
-  if (bar.here) return;
-  const name = h('span', { class: 'label' });
-  const boards = h('button', { type: 'button', class: 'boards', 'aria-haspopup': 'menu', onclick: () => openMenu(boards, boardItems(), { label: t('Boards') }) }, icon('board'), name, icon('down'));
-  const input = h('input', { type: 'search', placeholder: t('Search this board'), 'aria-label': t('Search this board'), autocomplete: 'off', enterkeyhint: 'search' });
-  const clear = h('button', { type: 'button', class: 'clear', hidden: true, 'aria-label': t('Clear'), title: t('Clear'), onclick: () => (setText(''), input.focus()) }, icon('close'));
-  const search = h('label', { class: 'search' }, icon('search'), input, clear);
-  input.addEventListener('input', () => setText(input.value));
+  if (bar.here) return [chips];
+  const name = el('span', { class: 'label' });
+  const boards = el('button', { type: 'button', class: 'button boards', 'aria-haspopup': 'menu', onclick: () => openMenu(boards, boardItems(), { label: t('Boards') }) }, icon(BOARD), name, icon(DOWN));
+  const input = el('input', { type: 'search', placeholder: t('Search this board'), 'aria-label': t('Search this board'), autocomplete: 'off', enterkeyhint: 'search', oninput: () => setText(input.value) });
   input.addEventListener('keydown', (e) => {
     if (!isEscape(e)) return;
     if (input.value) setText('');
@@ -27,14 +27,13 @@ export function makeToolbar() {
     e.preventDefault();
     e.stopPropagation();
   });
-  const badge = h('span', { class: 'badge', hidden: true });
-  const filter = h('button', { type: 'button', class: 'round', 'aria-haspopup': 'menu', 'aria-label': t('Filter'), title: t('Filter'), onclick: () => openMenu(filter, filterItems, { label: t('Filter') }) }, icon('filter'), badge);
-  parts = { name, boards, input, clear, badge, filter };
-  row.replaceChildren(boards, search, filter);
-  row.hidden = false;
+  const clear = button(t('Clear'), { icon: CLOSE, round: true, class: 'clear', hidden: true, onclick: () => (setText(''), input.focus()) });
+  const badge = el('span', { class: 'badge', hidden: true });
+  const filter = button(t('Filter'), { icon: FILTER, round: true, 'aria-haspopup': 'menu', onclick: () => openMenu(filter, filterItems, { label: t('Filter') }) });
+  filter.append(badge);
+  own = { name, boards, input, clear, badge, filter };
+  return [el('div', { class: 'bar', role: 'toolbar' }, boards, el('label', { class: 'search' }, icon(SEARCH), input, clear), filter), chips];
 }
-
-const outlined = (items) => items.map((i) => (i?.icon ? { ...i, icon: ICONS[i.icon] } : i));
 
 export function updateToolbar() {
   const { filter, hidden, cards, lists, loaded } = state;
@@ -43,38 +42,33 @@ export function updateToolbar() {
   if (bar.here) {
     bar.set({
       title: name,
-      menu: outlined(boardItems()),
+      menu: boardItems(),
       menuLabel: t('Boards'),
       search: { value: filter.text, placeholder: t('Search this board'), onInput: setText },
-      actions: [{ id: 'filter', icon: ICONS.filter, label: t('Filter'), badge: n, on: !!n, menu: outlined(filterItems()) }],
+      actions: [{ id: 'filter', icon: FILTER, label: t('Filter'), badge: n, on: !!n, menu: filterItems() }],
     });
   } else {
-    parts.name.textContent = name;
-    parts.boards.setAttribute('aria-label', t('Board: {name}. Change or manage boards', { name }));
-    if (parts.input.value !== filter.text) parts.input.value = filter.text;
-    parts.clear.hidden = !filter.text;
-    parts.badge.hidden = !n;
-    parts.badge.textContent = n || '';
-    parts.filter.classList.toggle('on', !!n);
-    row.classList.toggle('many', state.boards.length > 1);
+    own.name.textContent = name;
+    own.boards.setAttribute('aria-label', t('Board: {name}. Change or manage boards', { name }));
+    if (own.input.value !== filter.text) own.input.value = filter.text;
+    own.clear.hidden = !filter.text;
+    own.badge.hidden = !n;
+    own.badge.textContent = n || '';
+    own.filter.classList.toggle('on', !!n);
   }
 
   const ids = Object.values(lists).flat();
   const on = [];
-  if (isFiltering() && loaded) on.push(h('span', { role: 'status' }, tn(ids.length, '{shown} of {n} card', '{shown} of {n} cards', { shown: ids.filter((id) => cards.has(id) && isShown(id)).length })));
-  const chip = (label, onclick) => h('button', { type: 'button', class: 'chip', 'aria-label': t('Remove the filter “{name}”', { name: label }), onclick }, label, icon('close'));
+  if (isFiltering() && loaded) on.push(el('span', { role: 'status' }, tn(ids.length, '{shown} of {n} card', '{shown} of {n} cards', { shown: ids.filter((id) => cards.has(id) && isShown(id)).length })));
+  const chip = (label, onclick) => el('button', { type: 'button', class: 'chip', 'aria-label': t('Remove the filter “{name}”', { name: label }), onclick }, label, icon(CLOSE));
   if (filter.date) on.push(chip(dates()[filter.date], () => setDate(filter.date)));
   on.push(...labelsOnBoard().filter((l) => filter.labels.has(l.key)).map((l) => chip(l.name, () => toggleLabel(l.key))));
-  if (hidden) on.push(h('span', {}, tn(hidden, '{n} more card isn’t shown. Archive finished ones to see it.', '{n} more cards aren’t shown. Archive finished ones to see them.')));
-  const key = on.map((e) => e.textContent).join('\n');
-  if (chips.dataset.key !== key) {
-    chips.dataset.key = key;
-    chips.replaceChildren(...on);
-  }
+  if (hidden) on.push(el('span', null, tn(hidden, '{n} more card isn’t shown. Archive finished ones to see it.', '{n} more cards aren’t shown. Archive finished ones to see them.')));
+  refill(chips, on.map((n) => n.textContent).join('\n'), () => on);
   chips.hidden = !on.length;
 }
 
-export const focusSearch = () => (bar.here ? bar.search() : parts.input.focus());
+export const focusSearch = () => (bar.here ? bar.search() : own.input.focus());
 
 // ---- Search ----------------------------------------------------------------------------------------------------------
 
@@ -136,6 +130,7 @@ function filterItems() {
     labels.length > 0 && { heading: t('Labels') },
     ...labels.map((l) => ({ label: l.name, checked: state.filter.labels.has(l.key), hint: String(l.count), stay: true, onPick: () => toggleLabel(l.key) })),
     isFiltering() && { divider: true },
-    isFiltering() && { label: t('Clear all'), icon: 'close', onPick: () => (Object.assign(state.filter, { date: '', labels: new Set() }), setText('')) },
+    // (No icon in a menu of our own: once it shows, all the words would move aside for it.)
+    isFiltering() && { label: t('Clear all'), icon: bar.here && CLOSE, onPick: () => (Object.assign(state.filter, { date: '', labels: new Set() }), setText('')) },
   ];
 }

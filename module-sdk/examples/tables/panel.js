@@ -1,12 +1,16 @@
 // The side panel: the open note's tables, each with buttons that make it calculate, draw a chart of it or turn it back into
 // a plain one (mdtables.js does that to the text), and under them a cheat sheet of formulas.
-import { animate, copyText, h, icon, place, rich } from './dom.js';
+import CHART from 'notes-kit/icons/BarChart';
+import CALCULATE from 'notes-kit/icons/CalculateOutlined';
+import TABLE from 'notes-kit/icons/TableChartOutlined';
+import UNDO from 'notes-kit/icons/Undo';
+import { animate, atMost, button, compareText, copyText, el, pageLife, place, reduced, retrying, say, start, t, trouble } from 'notes-kit';
+import { notes, onContext, ui } from 'notes-sdk';
 import { letterOf } from './formula.js';
-import { compareText, speak, t, tn } from './i18n.js';
+import { TEXTS, tn, writeAsHere } from './i18n.js';
 import { guide, replaceTable, SAMPLE, tableNow, tablesIn, toBlock, toPlain } from './mdtables.js';
-import { connect, notes, onContext, ui } from './notes-sdk.js';
+import { rich } from './rich.js';
 import { compute, order, parse, sortOf } from './sheet.js';
-import { button } from './ui.js';
 
 const FEW = 6; // tables that show at first
 const [ROWS, COLUMNS] = [4, 4]; // how much of each
@@ -14,56 +18,38 @@ const LONGEST = 100_000; // letters in a block the app still changes
 const PAUSE = 2000; // ms between two looks at the same note, which changes all the time while someone types
 
 const root = document.getElementById('root');
-const say = (text) => ui.toast(text).catch(() => {});
+const toast = (text) => ui.toast(text).catch(() => {});
 
 let latest = null; // the open note as the app last told of it: { id, permission, updated_at }
-let open = null; // what is known of it, see load()
-let again = 0;
+let open = null; // what is known of it, see newNote()
 let late = 0;
 
 // ---- The note --------------------------------------------------------------------------------------------------------
 
-/** Read the note, now or as soon as it is worth it. A note that is open already keeps showing meanwhile. */
-async function load(now) {
+/** Read the open note, as soon as it is worth it. One that is open already keeps showing meanwhile. */
+function load(now) {
   latest = now;
-  clearTimeout(again);
   if (now.id !== open?.id) {
-    open = {
-      id: now.id,
-      note: null, // as last read or saved
-      waiting: [], // changes that aren't in it yet, oldest first (commit)
-      done: [], // what was made of its tables here, to take it back
-      most: FEW,
-      problem: null,
-      tries: 0,
-      at: 0, // when it was read
-    };
+    open = newNote(now.id);
     wait();
   }
-  const mine = open;
-  mine.permission = now.permission;
-  if (mine.note) draw();
-  // (Our own change coming back.)
-  if (mine.note?.updated_at === now.updated_at && !mine.problem) return;
-  if (mine.reading) return void (mine.stale = true);
-  const soon = mine.at + PAUSE - Date.now();
-  if (soon > 0) return void (again = setTimeout(() => load(latest), soon));
-  mine.reading = true;
-  mine.stale = false;
-  let pause = 0;
-  try {
-    take(mine, await notes.get(mine.id));
-    mine.problem = null;
-    mine.tries = 0;
-    mine.at = Date.now();
-  } catch (error) {
-    mine.problem = error;
-    pause = error.code === 'locked' ? 0 : error.code === 'rate_limited' ? 60_000 : Math.min(5000 * 2 ** mine.tries++, 300_000);
-  }
-  mine.reading = false;
-  if (mine !== open) return;
-  draw();
-  if (mine.problem ? pause : mine.stale) again = setTimeout(() => load(latest), pause);
+  open.permission = now.permission;
+  if (open.note) draw();
+  // (Not for our own change coming back.)
+  if (open.note?.updated_at !== now.updated_at || open.read.error) open.look();
+}
+function newNote(id) {
+  const mine = {
+    id,
+    note: null, // as last read or saved
+    waiting: [], // changes that aren't in it yet, oldest first (commit)
+    done: [], // what was made of its tables here, to take it back
+    most: FEW,
+    // (One that isn't open any more is left alone.)
+    read: retrying(async () => mine === open && take(mine, await notes.get(id)), { first: 5000, most: 300_000, onChange: () => mine === open && draw() }),
+  };
+  mine.look = atMost(mine.read, PAUSE);
+  return mine;
 }
 /** The note as the server has it, unless a newer one is here already. */
 function take(mine, note) {
@@ -98,33 +84,26 @@ async function save(mine) {
     mine.waiting.shift();
     if (!error) continue;
     change.lost();
-    say(trouble(error));
+    toast(
+      trouble(error, t('Couldn’t change the note. Try again.'), {
+        gone: t('The table was changed or deleted meanwhile, so it stays as it is.'),
+        rate_limited: t('That was a lot of changes at once. Wait a minute and try again.'),
+      }),
+    );
   }
   mine.saving = false;
   if (mine !== open) return;
   draw();
   load(latest);
 }
-function trouble({ code }) {
-  switch (code) {
-    case 'gone':
-      return t('The table was changed or deleted meanwhile, so it stays as it is.');
-    case 'rate_limited':
-      return t('That was a lot of changes at once. Wait a minute and try again.');
-    case 'read_only':
-      return t('You can only view this note.');
-    default:
-      return t('Couldn’t change the note. Try again.');
-  }
-}
 
 // ---- What a table can become -----------------------------------------------------------------------------------------
 
 const words = () => ({ yes: t('Yes'), no: t('No'), compareText });
 const WAYS = {
-  sums: { make: (table) => toBlock(table), icon: 'calculate', label: () => t('Let it calculate') },
-  chart: { make: (table) => toBlock(table, { chart: true }), icon: 'chart', label: () => t('Add a chart') },
-  plain: { make: (table) => toPlain(table, words()), icon: 'table', label: () => t('Make it a plain table') },
+  sums: { make: (table) => toBlock(table), icon: CALCULATE, label: () => t('Let it calculate') },
+  chart: { make: (table) => toBlock(table, { chart: true }), icon: CHART, label: () => t('Add a chart') },
+  plain: { make: (table) => toPlain(table, words()), icon: TABLE, label: () => t('Make it a plain table') },
 };
 /** What was done, in words. */
 function doneText({ way, text, was }) {
@@ -194,15 +173,14 @@ function look({ text, cells, code }) {
 // ---- Drawing the tables ----------------------------------------------------------------------------------------------
 
 let cards = []; // one for each table that shows, see makeCard()
-const heading = h('h2', { id: 'tables' });
-const jump = button('', { class: 'jump', onclick: () => goTo(cheats.querySelector('h2')) });
-const about = h('p', { class: 'muted' });
-const list = h('ul', { class: 'cards', 'aria-labelledby': 'tables' });
-const more = button('', { class: 'plain', onclick: () => showMore() });
-const status = h('p', { class: 'sr', role: 'status' });
-const tables = h('section', {}, h('header', {}, heading, jump), about, list, more);
-const start = h('section', { class: 'start' });
-const problem = h('p', { class: 'muted' });
+const heading = el('h2', { id: 'tables' });
+const jump = button('', { icon: CALCULATE, class: 'text jump', onclick: () => goTo(cheats.querySelector('h2')) });
+const about = el('p', { class: 'muted' });
+const list = el('ul', { class: 'cards', 'aria-labelledby': 'tables' });
+const more = button('', { class: 'more', onclick: () => showMore() });
+const tables = el('section', null, el('header', null, heading, jump), about, list, more);
+const none = el('section', { class: 'none' });
+const problem = el('p', { class: 'muted' });
 let cheats = null; // made once the language is known
 
 /** The note is on its way: what shows can't be pressed any more, and goes when it takes long. */
@@ -211,19 +189,20 @@ function wait() {
   tables.inert = true;
   late = setTimeout(() => {
     cards = [];
-    steady(() => place(root, [h('div', { class: 'skeletons', 'aria-hidden': 'true' }, h('div'), h('div')), cheats.isConnected && cheats]));
+    steady(() => place(root, [el('div', { class: 'skeletons', 'aria-hidden': 'true' }, el('div', { class: 'skeleton' }), el('div', { class: 'skeleton' })), cheats.isConnected && cheats]));
   }, 300);
 }
 
 function draw() {
   const { note, permission, most } = open;
-  if (!note && !open.problem) return;
+  const { error } = open.read;
+  if (!note && !error) return;
   clearTimeout(late);
   tables.inert = false;
   steady(() => {
     if (!note) {
       cards = [];
-      problem.textContent = open.problem.code === 'locked' ? t('This note is locked.') : t('Couldn’t read this note. Trying again…');
+      problem.textContent = error.code === 'locked' ? t('This note is locked.') : t('Couldn’t read this note. Trying again…');
       place(root, [problem, cheats]);
       return;
     }
@@ -232,7 +211,7 @@ function draw() {
     const texts = new Set([...all, ...open.done.map(({ was }) => was)].map((table) => table?.text));
     for (const text of looks.keys()) if (!texts.has(text)) looks.delete(text);
     const can = permission !== 'view';
-    if (!some.length) drawStart(can);
+    if (!some.length) drawNone(can);
     write(heading, tn(some.length, '{n} table in this note', '{n} tables in this note'));
     write(jump.lastChild, t('Formulas'));
     jump.hidden = some.length < 2;
@@ -241,7 +220,7 @@ function draw() {
     drawCards(some.slice(0, most), can);
     more.hidden = some.length <= most;
     write(more.lastChild, t('Show more ({n})', { n: some.length - most }));
-    place(root, [some.length ? tables : start, cheats, status]);
+    place(root, [some.length ? tables : none, cheats]);
   });
 }
 const write = (node, text) => {
@@ -256,17 +235,18 @@ function steady(change) {
 }
 function goTo(node) {
   node.focus({ preventScroll: true });
-  node.scrollIntoView({ behavior: animate(node, [{ opacity: 0.4 }, { opacity: 1 }], { duration: 400 }) ? 'smooth' : 'auto', block: 'start' });
+  node.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+  animate(node, [{ opacity: 0.4 }, { opacity: 1 }], { duration: 400 });
 }
 
-function drawStart(can) {
+function drawNone(can) {
   const key = String(can);
-  if (start.dataset.can === key) return;
-  start.dataset.can = key;
-  place(start, [
-    h('h2', {}, t('No tables in this note yet')),
+  if (none.dataset.can === key) return;
+  none.dataset.can = key;
+  place(none, [
+    el('h2', null, t('No tables in this note yet')),
     can &&
-      h(
+      el(
         'p',
         { class: 'muted' },
         // (Names in the Insert menu: they come from module.json, so each is the same there.)
@@ -293,27 +273,28 @@ function drawCards(shown, can) {
 }
 
 function makeCard() {
-  const title = h('h3', { tabIndex: -1 });
-  const facts = h('p', { class: 'muted' });
-  const picture = h('div', { class: 'picture' });
-  const said = h('p', {});
+  const title = el('h3', { tabIndex: -1 });
+  const facts = el('p', { class: 'muted' });
+  const picture = el('div', { class: 'picture' });
+  const said = el('p', null);
   const press = (way) => {
     turn(card.table, way);
     card.after();
   };
-  const [sums, chart, plain] = Object.entries(WAYS).map(([way, { icon: name, label }]) => button(label(), { icon: name, class: 'plain', onclick: () => press(way) }));
+  const [sums, chart, plain] = Object.entries(WAYS).map(([way, { icon, label }]) => button(label(), { icon, onclick: () => press(way) }));
   const back = button(t('Undo'), {
-    icon: 'undo',
+    icon: UNDO,
+    class: 'text',
     onclick: () => {
       undo(card.table, card.step);
       card.after();
     },
   });
-  const acts = h('div', { class: 'acts' }, sums, chart, plain);
-  const last = h('div', { class: 'said' }, said, back);
+  const acts = el('div', { class: 'acts' }, sums, chart, plain);
+  const last = el('div', { class: 'said' }, said, back);
   let drawn = '';
   const card = {
-    node: h('li', {}, title, facts, picture, acts, last),
+    node: el('li', null, title, facts, picture, acts, last),
     table: null,
     step: null, // what was done to it here last
     draw(table, can) {
@@ -332,7 +313,7 @@ function makeCard() {
       picture.replaceChildren(pictureOf(seen, { wide }));
       acts.hidden = !can;
       sums.hidden = !table.cells || seen.big;
-      sums.className = `button ${seen.numbers ? 'tonal' : 'plain'}`;
+      sums.classList.toggle('tonal', seen.numbers);
       chart.hidden = sums.hidden || !seen.numbers;
       plain.hidden = !!table.cells || seen.big;
       last.hidden = !step && !(can && seen.big);
@@ -341,7 +322,7 @@ function makeCard() {
     },
     /** Something was done to this table with a button that may be gone now: say so, and keep the focus here. */
     after() {
-      status.textContent = card.step ? said.textContent : t('Undone');
+      say(card.step ? said.textContent : t('Undone'));
       const [first] = [card.step && back, sums, plain, title].filter((node) => node && !node.hidden);
       const at = document.activeElement;
       if (!card.node.contains(at) || !at.offsetParent) first.focus({ preventScroll: true });
@@ -370,14 +351,14 @@ function pictureOf({ names, rows, foot, columns, right }, { wide, letters }) {
   const each = (make) => Array.from({ length: wide }, (_, c) => make(c));
   const full = foot.length ? ROWS - 1 : ROWS;
   const row = (cells, { role = 'cell', cls = '', number = '' } = {}) =>
-    h(
+    el(
       'div',
       { role: 'row', class: cls, 'aria-hidden': cls === 'peek' && 'true' },
-      letters && h('span', { role: 'rowheader', class: 'letter' }, number),
-      each((c) => h('span', { role, class: right[c] ? 'right' : '' }, cells[c]?.error ? '?' : rich((cells[c]?.text ?? '').slice(0, 200)))),
-      more && h('span', { role, class: 'right' }, cls === 'names' ? '…' : ''),
+      letters && el('span', { role: 'rowheader', class: 'letter' }, number),
+      each((c) => el('span', { role, class: right[c] ? 'right' : '' }, cells[c]?.error ? '?' : rich((cells[c]?.text ?? '').slice(0, 200)))),
+      more && el('span', { role, class: 'right' }, cls === 'names' ? '…' : ''),
     );
-  return h(
+  return el(
     'div',
     {
       role: 'table',
@@ -386,11 +367,11 @@ function pictureOf({ names, rows, foot, columns, right }, { wide, letters }) {
       style: { '--columns': each((c) => (right[c] ? 'minmax(max-content, auto)' : 'minmax(0, auto)')).join(' ') },
     },
     letters &&
-      h(
+      el(
         'div',
         { role: 'row' },
-        h('span', { role: 'cell', class: 'letter' }),
-        each((c) => h('span', { role: 'columnheader', class: `letter${right[c] ? ' right' : ''}` }, letterOf(c))),
+        el('span', { role: 'cell', class: 'letter' }),
+        each((c) => el('span', { role: 'columnheader', class: `letter${right[c] ? ' right' : ''}` }, letterOf(c))),
       ),
     row(names.map((text) => ({ text })), { role: 'columnheader', cls: 'names', number: '1' }),
     // (Half of the next row, when there are more.)
@@ -408,46 +389,46 @@ function showMore() {
 
 // ---- The cheat sheet -------------------------------------------------------------------------------------------------
 
-const copy = (text) => say(copyText(text) ? t('Copied') : t('Couldn’t copy it'));
+const copy = (text) => toast(copyText(text) ? t('Copied') : t('Couldn’t copy it'));
 
 function makeCheats() {
-  return h(
+  return el(
     'section',
     { class: 'cheats' },
-    h('h2', { tabIndex: -1 }, t('How to calculate')),
-    h('p', { class: 'muted' }, t('Press an example to copy it.')),
+    el('h2', { tabIndex: -1 }, t('How to calculate')),
+    el('p', { class: 'muted' }, t('Press an example to copy it.')),
     guide().map((part, i) => fold(part, !i)),
   );
 }
 function fold({ title, hint, intro, sample, examples, note }, isOpen) {
-  const body = h(
+  const body = el(
     'div',
     { class: 'body' },
-    intro && h('p', { class: 'muted' }, intro),
+    intro && el('p', { class: 'muted' }, intro),
     sample && pictureOf(look({ text: SAMPLE, code: SAMPLE }), { wide: 4, letters: sample === 'letters' }),
-    h(
+    el(
       'ul',
-      {},
+      null,
       examples.map(({ code, text, result }) =>
-        h(
+        el(
           'li',
-          {},
-          h(
+          null,
+          el(
             'button',
             { type: 'button', class: 'example', title: t('Copy'), onclick: () => copy(code) },
-            h('code', {}, code),
-            result && h('span', { class: 'result' }, result),
-            text && h('span', { class: 'text' }, text),
+            el('code', null, code),
+            result && el('span', { class: 'result' }, result),
+            text && el('span', { class: 'text' }, text),
           ),
         ),
       ),
     ),
-    note && h('p', { class: 'muted' }, note),
+    note && el('p', { class: 'muted' }, note),
   );
-  const part = h(
+  const part = el(
     'details',
     { open: isOpen },
-    h(
+    el(
       'summary',
       {
         onclick(e) {
@@ -456,8 +437,8 @@ function fold({ title, hint, intro, sample, examples, note }, isOpen) {
           if (part.open) animate(body, [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 200 });
         },
       },
-      h('span', { class: 'name' }, title),
-      hint && h('span', { class: 'hint' }, hint),
+      el('span', { class: 'name' }, title),
+      hint && el('span', { class: 'hint' }, hint),
     ),
     body,
   );
@@ -466,13 +447,16 @@ function fold({ title, hint, intro, sample, examples, note }, isOpen) {
 
 // ---- Start -----------------------------------------------------------------------------------------------------------
 
-connect().then(async ({ language }) => {
-  await speak(language);
-  jump.prepend(icon('calculate'));
-  cheats = makeCheats();
-  onContext((c) => c.note && load(c.note));
-  const retry = () => open?.problem && document.visibilityState === 'visible' && load(latest);
-  document.addEventListener('visibilitychange', retry);
-  addEventListener('online', retry);
-  addEventListener('resize', () => open?.note && draw());
+start({
+  title: 'Tables and charts',
+  texts: TEXTS,
+  compact: true,
+  run() {
+    writeAsHere();
+    cheats = makeCheats();
+    onContext((c) => c.note && load(c.note));
+    const retry = () => open?.read.error && open.read();
+    pageLife({ back: retry, online: retry });
+    addEventListener('resize', () => open?.note && draw());
+  },
 });

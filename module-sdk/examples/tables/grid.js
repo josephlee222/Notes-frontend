@@ -1,11 +1,13 @@
 // The table itself: drawing it, going from cell to cell, selecting, copying and pasting. What a press or a key means for the
 // text is up to block.js (`app`); this only knows places: { r, c }, where r is a line on screen (-1: the names) and c a column
 // (-1: the handle in front of a row).
-import { animate, h, icon, isComposing, isEnter, place, reduced, rich } from './dom.js';
+import UP from 'notes-kit/icons/ArrowUpward';
+import MORE from 'notes-kit/icons/MoreVert';
+import { animate, el, icon, isComposing, isEnter, letterOf, place, reduced, reveal, t, undoKey } from 'notes-kit';
 import { nameKey } from './formula.js';
-import { composes, t, troubleText } from './i18n.js';
+import { composes, troubleText } from './i18n.js';
+import { rich } from './rich.js';
 import { pasted, sinceThen, toTabs } from './sheet.js';
-import { reveal } from './ui.js';
 
 /**
  * app: { editable(), edit(place, options), typing(), leave(place), unfold(), wait(place): someone may begin to type there; waiting():
@@ -13,14 +15,14 @@ import { reveal } from './ui.js';
  *        openColumn(c, button), sort(c), openRow(r, button), moveRow(r, by), tab(place, back), undo(), redo(), selected() }
  */
 export function gridView(app) {
-  const names = h('tr', { class: 'names' });
-  const body = h('tbody');
-  const foot = h('tfoot');
-  const table = h('table', { role: 'grid' }, h('thead', {}, names), body, foot);
+  const names = el('tr', { class: 'names' });
+  const body = el('tbody');
+  const foot = el('tfoot');
+  const table = el('table', { role: 'grid' }, el('thead', null, names), body, foot);
   // The field for typing (field.js) lies over a cell, and goes sideways with the table.
-  const plane = h('div', { class: 'plane' }, table);
-  const scroller = h('div', { class: 'scroll', onscroll: () => edges() }, plane);
-  const node = h('div', { class: 'sheet' }, scroller);
+  const plane = el('div', { class: 'plane' }, table);
+  const scroller = el('div', { class: 'scroll', onscroll: () => edges() }, plane);
+  const node = el('div', { class: 'sheet' }, scroller);
 
   let view = { lines: [], cols: [], editable: false };
   let rows = new Map(); // a row's place in the text -> its node
@@ -45,7 +47,7 @@ export function gridView(app) {
     drawNames();
     const seen = new Map();
     lines = next.lines.map((line) => {
-      const row = rows.get(line.key) || h('tr', { class: line.fresh ? 'fresh' : line.foot ? 'foot' : '' });
+      const row = rows.get(line.key) || el('tr', { class: line.fresh ? 'fresh' : line.foot ? 'foot' : '' });
       seen.set(line.key, row);
       drawRow(row, line);
       return row;
@@ -84,21 +86,21 @@ export function gridView(app) {
     corner.hidden = !editable;
     place(names, [corner, ...heads.map((head) => head.th)]);
   }
-  const corner = h('td', { class: 'handle', role: 'presentation' });
+  const corner = el('td', { class: 'handle', role: 'presentation' });
   function makeHead(c) {
-    const name = h('span', { class: 'name' });
-    const letter = h('span', { class: 'letter', 'aria-hidden': 'true' });
-    const sign = h('span', { class: 'sign', 'aria-hidden': 'true' }, '=');
-    const arrow = icon('up', 'arrow');
-    const button = h('button', { type: 'button', tabIndex: -1 }, letter, sign, name, arrow);
-    return { th: h('th', { scope: 'col', 'data-c': c }, button), button, name, letter, mark: sign, arrow };
+    const name = el('span', { class: 'name' });
+    const letter = el('span', { class: 'letter', 'aria-hidden': 'true' });
+    const sign = el('span', { class: 'sign', 'aria-hidden': 'true' }, '=');
+    const arrow = icon(UP, 'arrow');
+    const button = el('button', { type: 'button', tabIndex: -1 }, letter, sign, name, arrow);
+    return { th: el('th', { scope: 'col', 'data-c': c }, button), button, name, letter, mark: sign, arrow };
   }
   function drawRow(row, line) {
     const { cols, editable, typing } = view;
     const r = view.lines.indexOf(line);
     row.r = r;
     if (editable && !row.handle) {
-      row.handle = h('td', { class: 'handle' }, h('button', { type: 'button', tabIndex: -1, 'aria-haspopup': 'dialog' }, icon('more'), h('span', { class: 'number', 'aria-hidden': 'true' })));
+      row.handle = el('td', { class: 'handle' }, el('button', { type: 'button', tabIndex: -1, 'aria-haspopup': 'dialog' }, icon(MORE), el('span', { class: 'number', 'aria-hidden': 'true' })));
       row.prepend(row.handle);
     } else if (!editable && row.handle) {
       row.handle.remove();
@@ -115,7 +117,7 @@ export function gridView(app) {
     cols.forEach((col, c) => {
       let td = cells[c];
       if (!td) {
-        td = cells[c] = h('td', { role: 'gridcell', tabIndex: -1, 'data-c': c }, h('div', { class: 'in' }));
+        td = cells[c] = el('td', { role: 'gridcell', tabIndex: -1, 'data-c': c }, el('div', { class: 'in' }));
         row.append(td);
       }
       drawCell(td, line.cells[c], col, typing?.r === r && typing.c === c ? (typing.text ?? line.cells[c]?.text ?? '') : null);
@@ -135,7 +137,7 @@ export function gridView(app) {
     const [box] = td.children;
     td.title = odd ? t('Not counted: this isn’t read as a number') : '';
     if (typed != null) box.textContent = `${typed}\u200b`; // (so that an empty one keeps its height)
-    else if (error) box.replaceChildren(h('span', { title: troubleText(error) }, h('span', { 'aria-hidden': 'true' }, '?'), h('span', { class: 'sr' }, troubleText(error))));
+    else if (error) box.replaceChildren(el('span', { title: troubleText(error) }, el('span', { 'aria-hidden': 'true' }, '?'), el('span', { class: 'sr' }, troubleText(error))));
     else box.replaceChildren(...(typeof v === 'string' ? rich(text) : [text]));
   }
 
@@ -188,10 +190,10 @@ export function gridView(app) {
   let marked = [];
   /** Show what is selected, and let Tab come back to it. */
   function mark() {
-    for (const el of marked) {
-      el.classList.remove('in-range', 'at');
-      el.removeAttribute('aria-selected');
-      el.tabIndex = -1;
+    for (const node of marked) {
+      node.classList.remove('in-range', 'at');
+      node.removeAttribute('aria-selected');
+      node.tabIndex = -1;
     }
     marked = [];
     const now = elementAt(at) || heads[0]?.button;
@@ -310,13 +312,12 @@ export function gridView(app) {
     else if (e.altKey) return;
     else if (step) select(ctrl ? { r: step[0] ? (step[0] < 0 ? 0 : last) : r, c: step[1] ? (step[1] < 0 ? 0 : width() - 1) : c } : { r: r + step[0], c: c + step[1] }, { extend: e.shiftKey });
     else if (e.key === 'Home' || e.key === 'End') select({ r: ctrl ? (e.key === 'Home' ? 0 : last) : r, c: e.key === 'Home' ? 0 : width() - 1 }, { extend: e.shiftKey });
-    else if (ctrl && e.key.toLowerCase() === 'a' && last >= 0) {
+    else if (ctrl && letterOf(e) === 'a' && last >= 0) {
       app.unfold();
       at = { r: 0, c: 0 };
       select({ r: view.lines.length - 1, c: width() - 1 }, { extend: true });
       whole = true;
-    } else if (ctrl && e.key.toLowerCase() === 'z' && view.editable) (e.shiftKey ? app.redo : app.undo)();
-    else if (ctrl && e.key.toLowerCase() === 'y' && view.editable) app.redo();
+    } else if (undoKey(e) && view.editable) app[undoKey(e)]();
     else if (e.key === 'Escape') select(at);
     else if (e.key === 'Tab') {
       if (!app.tab(at, e.shiftKey)) {

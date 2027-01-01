@@ -1,12 +1,13 @@
 // The tray with the stickers: one long sheet of them, set after set, with a tab for each set, and the emoji at the end.
+import LATEST from 'notes-kit/icons/HistoryRounded';
+import { el, icon, named, reduced, t } from 'notes-kit';
 import { urlOf } from './art.js';
 import { carry } from './carry.js';
-import { el, icon, reduced } from './dom.js';
 import { emojiCanvas, emojiIn, EMOJIS } from './emoji.js';
-import { named, t } from './i18n.js';
 import { PACKS, stickerOf } from './packs/index.js';
 import { createPanel } from './panel.js';
 
+const FACE = 'M12 18c2.28 0 4.22-1.66 5-4H7c.78 2.34 2.72 4 5 4M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2M12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8M8.5 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3m7 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3';
 const RECENT = 12;
 
 /**
@@ -38,16 +39,16 @@ export function createTray({ recent, onPick, onCarry, onDrop, onMove }) {
   }
 
   const latest = el('div', { class: 'picks' });
-  const recently = section({ id: 'recent', title: t('Used last'), face: icon('recent'), body: latest });
+  const recently = section({ id: 'recent', title: t('Used last'), face: icon(LATEST), body: latest });
   for (const pack of PACKS) section({ id: pack.id, title: named(pack.name), face: el('img', { alt: '', src: urlOf(stickerOf(pack.icon)), draggable: false }), body: el('div', { class: 'picks' }, pack.stickers.map((s) => one({ kind: 'sticker', name: s.id }))) });
-  const field = el('input', { type: 'text', class: 'any-emoji', placeholder: t('Type any emoji'), 'aria-label': t('Type any emoji'), autocomplete: 'off', enterkeyhint: 'done' });
+  const field = el('input', { type: 'text', placeholder: t('Type any emoji'), 'aria-label': t('Type any emoji'), autocomplete: 'off', enterkeyhint: 'done' });
   field.addEventListener('input', () => {
     const name = emojiIn(field.value);
     if (!name) return;
     field.value = '';
     onPick({ kind: 'emoji', name }, { stay: true });
   });
-  section({ id: 'emoji', title: t('Emoji'), face: icon('emoji'), body: [field, el('div', { class: 'picks small' }, EMOJIS.map((name) => one({ kind: 'emoji', name })))] });
+  section({ id: 'emoji', title: t('Emoji'), face: icon(FACE), body: [el('div', { class: 'field' }, field), el('div', { class: 'picks small' }, EMOJIS.map((name) => one({ kind: 'emoji', name })))] });
 
   const panel = createPanel({ title: t('Stickers'), name: 'tray', head: tabs, body: sections.map((s) => s.node), onMove });
   const { scroller } = panel;

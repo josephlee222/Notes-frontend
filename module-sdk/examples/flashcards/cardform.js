@@ -1,13 +1,20 @@
 // One card in a dialog: its text to change, how well it is known, and what else can be done with it. The deck page, the
 // side panel and a sitting all open it.
+import { button, dialog, el, icon, percent, snack, t, tn } from 'notes-kit';
+import BACK from 'notes-kit/icons/ArrowBack';
+import NEXT from 'notes-kit/icons/ChevronRight';
+import DELETE from 'notes-kit/icons/DeleteOutlined';
+import KNOWN from 'notes-kit/icons/DoneAll';
+import ASIDE from 'notes-kit/icons/PauseCircleOutlined';
+import PLAY from 'notes-kit/icons/PlayArrowOutlined';
+import OVER from 'notes-kit/icons/Replay';
 import { addCards, sameCard } from './cards.js';
-import { el, gapped, icon, rich } from './dom.js';
+import './dialogs.css';
 import { cardFields } from './fields.js';
 import { recall, REVIEW } from './fsrs.js';
-import { dialog, snack } from './ui.js';
-import { list, percent, relative, t, tn, trouble } from './words.js';
-
-const now = () => Date.now() / 1000;
+import { now } from './parts.js';
+import { gapped, rich } from './rich.js';
+import { list, relative, trouble } from './words.js';
 
 /** What is known of a card, in words: state, when it comes back, how it went. */
 function facts(store, deck, mine) {
@@ -21,9 +28,9 @@ function facts(store, deck, mine) {
       card?.lapses && tn(card.lapses, 'forgotten once', 'forgotten {n} times'),
       card?.state === REVIEW && t('{share} likely you still know it', { share: percent(recall(Math.max(0, at - card.last) / 86400, card.s)) }),
     ];
-    return el('p', { class: 'note' }, mine.length > 1 && !ask.want && el('span', { class: 'way' }, icon(ask.reverse ? 'back' : 'next')), ask.want && `${ask.want}: `, list(words), hard && [' · ', el('span', { class: 'hard' }, t('Difficult'))]);
+    return el('p', { class: 'note' }, mine.length > 1 && !ask.want && el('span', { class: 'way' }, icon(ask.reverse ? BACK : NEXT)), ask.want && `${ask.want}: `, list(words), hard && [' · ', el('span', { class: 'hard' }, t('Difficult'))]);
   });
-  return rows.length ? el('div', { class: 'facts' }, rows) : null;
+  return rows.length > 0 && el('div', { class: 'facts' }, rows);
 }
 
 /**
@@ -39,7 +46,7 @@ export async function openCard({ store, deck, card, canWrite, onUndo = null, typ
   const aside = states.length > 0 && states.every((s) => s === 'aside');
   const fields = canWrite ? cardFields(card, { typed }) : null;
   let finish;
-  const act = (name, label, value) => el('button', { class: 'button act', type: 'button', onclick: () => finish(value) }, icon(name), label);
+  const act = (path, label, value) => button(label, { icon: path, class: 'act', onclick: () => finish(value) });
   const picked = await dialog({
     title: canWrite ? t('Edit card') : t('Card'),
     body: [
@@ -49,21 +56,21 @@ export async function openCard({ store, deck, card, canWrite, onUndo = null, typ
       el(
         'div',
         { class: 'acts' },
-        mine.length > 0 && (aside ? act('play', t('Ask again'), { mark: 'back', text: t('Asked again from now on') }) : act('aside', t('Set aside'), { mark: 'aside', text: t('Set aside, not asked any more') })),
-        !aside && states.some((s) => s !== 'learnt') && act('known', t('I know this already'), { mark: 'known', text: t('Asked again in a month or more') }),
-        states.some((s) => s !== 'new' && s !== 'aside') && act('over', t('Start over'), { mark: 'over', text: t('This card is new again') }),
-        canWrite && act('delete', t('Delete'), { remove: true }),
+        mine.length > 0 && (aside ? act(PLAY, t('Ask again'), { mark: 'back', text: t('Asked again from now on') }) : act(ASIDE, t('Set aside'), { mark: 'aside', text: t('Set aside, not asked any more') })),
+        !aside && states.some((s) => s !== 'learnt') && act(KNOWN, t('I know this already'), { mark: 'known', text: t('Asked again in a month or more') }),
+        states.some((s) => s !== 'new' && s !== 'aside') && act(OVER, t('Start over'), { mark: 'over', text: t('This card is new again') }),
+        canWrite && act(DELETE, t('Delete'), { remove: true }),
       ),
-    ].flat(),
+    ],
     actions: canWrite
       ? [{ label: t('Cancel'), value: null }, { label: t('Save'), primary: true, value: () => fields.read() || void fields.miss() }]
       : [{ label: t('Close'), value: null }],
-    made: (fn) => (finish = fn),
+    onOpen: (d) => (finish = d.finish),
   });
   if (!picked) return null;
   if (picked.mark) {
     const undo = store.mark(deck, mine, picked.mark);
-    snack(picked.text, onUndo || undo);
+    snack(picked.text, { undo: onUndo || undo });
     return { gone: mine.map((a) => a.id), undo };
   }
   if (picked.remove) return erase({ store, deck, card, onUndo, gone: mine.map((a) => a.id) });
@@ -96,7 +103,7 @@ async function erase({ store, deck, card, onUndo, gone }) {
         return false;
       }
     };
-    snack(t('Card deleted'), onUndo || undo);
+    snack(t('Card deleted'), { undo: onUndo || undo });
     return { map, gone, undo };
   } catch (e) {
     snack(trouble(e, t("Couldn't change the card. Try again.")));

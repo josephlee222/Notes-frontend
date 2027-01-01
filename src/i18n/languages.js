@@ -3,12 +3,10 @@
 //
 //   id        BCP 47 tag; also goes on <html lang>, which decides how shared Chinese characters are drawn
 //   name      in the language itself
-//   fonts     system fonts for its script, used after Roboto (which has Latin, Greek and Cyrillic only)
-//   css       how the app's own texts wrap (notes and cards don't take it, see theme.js)
+//   fonts, css   how it is written, from writing.js; nothing where that is like English
 //   tasksNote title of the note that quick add on the Tasks page writes to (TASKS_NOTE_TITLES in the backend)
 //   load      its texts; English needs none, as the English text in the code is the key
-// Without spaces to break at, a text's last character or two easily end up on a line of their own (textWrap).
-const CHINESE = { textWrap: 'pretty', textAutospace: 'normal' }; // and a gap beside names and digits that have no space
+import { WRITING } from './writing';
 
 export const LANGUAGES = [
   { id: 'en', name: 'English', tasksNote: 'Tasks' },
@@ -16,24 +14,21 @@ export const LANGUAGES = [
     id: 'ja',
     name: '日本語',
     tasksNote: 'タスク',
-    fonts: '"Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo',
-    css: { textWrap: 'pretty', wordBreak: 'auto-phrase' }, // lines end between phrases, not inside a word
+    ...WRITING.ja,
     load: () => import('./locales/ja.json'),
   },
   {
     id: 'zh-Hans',
     name: '简体中文',
     tasksNote: '任务',
-    fonts: '"Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei"',
-    css: CHINESE,
+    ...WRITING['zh-Hans'],
     load: () => import('./locales/zh-Hans.json'),
   },
   {
     id: 'zh-Hant',
     name: '繁體中文',
     tasksNote: '任務',
-    fonts: '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei"',
-    css: CHINESE,
+    ...WRITING['zh-Hant'],
     load: () => import('./locales/zh-Hant.json'),
   },
 ];

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { addCards, addHalf, asks, cardsIn, deckText, editCard, editIn, findPairs, finish, fromText, halfText, hash, parse, scriptOf, startOf, topicsOf, toText } from './cards.js';
 
 const pairs = (cards) => cards.map((c) => [c.front, c.back, c.both]);
@@ -373,10 +372,4 @@ describe('half a card', () => {
     expect(finish('a :: b', 'c ::', { front: 'c', back: 'd', both: false })).toBe('a :: b\nc :: d');
     expect(finish('a :: b', 'c ::', null)).toBe('a :: b');
   });
-});
-
-// (Every example works on its own, so each has its copy.)
-it('saves changes as the Kanban example does', () => {
-  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
-  expect(read('./changes.js')).toBe(read('../kanban/changes.js'));
 });

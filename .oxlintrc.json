@@ -21,6 +21,14 @@
   "overrides": [
     {
       "files": [
+        "module-sdk/examples/**"
+      ],
+      "rules": {
+        "react/only-export-components": "off"
+      }
+    },
+    {
+      "files": [
         "scripts/**"
       ],
       "env": {

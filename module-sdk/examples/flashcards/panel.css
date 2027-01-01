@@ -9,9 +9,6 @@ body {
 #root {
   padding: 4px 20px 24px;
 }
-#root > div:empty {
-  display: none;
-}
 body.studying,
 .studying #root {
   height: 100%;
@@ -47,14 +44,6 @@ body.studying,
   display: grid;
   gap: 8px;
 }
-/* (The fields say what they are for themselves.) */
-.add-card .named > span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
 .form-foot {
   display: flex;
   align-items: center;
@@ -74,13 +63,10 @@ body.studying,
   margin-top: 16px;
   padding: 14px 16px;
   border-radius: 16px;
-  background: var(--column);
+  background: var(--fill);
 }
 .offer.in {
   animation: rise var(--notes-medium) var(--notes-ease) both;
-}
-#root > div > .unsaved {
-  animation: none;
 }
 .offer p {
   max-width: 100%;
@@ -102,11 +88,8 @@ body.studying,
   min-height: 48px;
   margin-top: 16px;
 }
-.cards-head .icon-button {
+.cards-head .round {
   margin-right: -10px;
-}
-.search .field {
-  background: var(--column);
 }
 .cards {
   background: none;

@@ -7,7 +7,7 @@
 //   { emoji, x, y, w, h }                                       an emoji (emoji.js)
 //
 // in the thing's own steps, from its upper left corner.
-import { el, svg } from './dom.js';
+import { el, svg } from 'notes-kit';
 import { emojiCanvas } from './emoji.js';
 import { WRITING } from './writing.js';
 

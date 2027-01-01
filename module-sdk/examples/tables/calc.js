@@ -1,14 +1,12 @@
 // A ```calc code block: lines of sums, each with its result at the right (sums.js reads its text). A press on a result
 // copies it. Where the note can be edited, a press on a line puts a field there and typing goes on from line to line as in
 // any text; each line goes back into the block's text when it is left. Someone else may change that text at any moment, so
-// every change says which line it is about in its own words (changes.js).
-import { changesTo } from './changes.js';
-import { copyText, h, icon, isComposing, isEnter, isEscape, place } from './dom.js';
-import { historyOf } from './history.js';
-import { speak, speaksEnglish, t, troubleText } from './i18n.js';
-import { block, connect, context, onContext, ui } from './notes-sdk.js';
+// every change says which line it is about in its own words (changesTo).
+import ADD from 'notes-kit/icons/Add';
+import { button, changesTo, copyText, el, historyOf, isComposing, isEnter, isEscape, place, reveal, say, start, t, undoKey } from 'notes-kit';
+import { block, context, onContext, ui } from 'notes-sdk';
+import { count, TEXTS, troubleText, writeAsHere } from './i18n.js';
 import { addAfter, insertAt, joinLine, lineNow, placeIn, plainText, readLines, removeLine, setLine, spotOf } from './sums.js';
-import { reveal } from './ui.js';
 
 // Someone who is still typing doesn't need to hear that it isn't right yet.
 const PATIENCE = 700;
@@ -16,11 +14,10 @@ const MOST_LINES = 2000;
 const [EMPTY] = readLines('');
 
 const root = document.getElementById('root');
-const list = h('ul', { class: 'lines', role: 'list' });
-const more = h('p', { class: 'more' });
-const add = h('button', { type: 'button', class: 'add', onclick: addLine }, icon('add'), h('span'));
-const news = h('p', { class: 'sr', role: 'status' }); // what a line comes to, for whoever can't see it change
-root.append(list, more, add, news);
+const list = el('ul', { class: 'lines', role: 'list' });
+const more = el('p', { class: 'more' });
+const add = button('', { icon: ADD, class: 'add', onclick: addLine });
+root.append(list, more, add);
 
 let drawn = ''; // the text on screen: a row's `line` counts in it
 let rows = []; // one for each line: { line (-1: not in the text yet), raw, says (of readLines), and its nodes }
@@ -34,7 +31,7 @@ let pause = 0;
 let unsure = false; // while drawing: a line above waits, so what changes under it isn't right yet either
 
 const editable = () => !!context().editable;
-const say = (text) => ui.toast(text).catch(() => {});
+const toast = (text) => ui.toast(text).catch(() => {});
 const words = () => ({ yes: t('Yes'), no: t('No') });
 
 // ---- Drawing ---------------------------------------------------------------------------------------------------------
@@ -53,7 +50,7 @@ function draw() {
   root.classList.toggle('editable', editable());
   const long = code.length > MOST_LINES && code.split('\n').length > MOST_LINES;
   more.hidden = !long;
-  more.textContent = long ? t('Only the first {n} lines show here.', { n: MOST_LINES.toLocaleString(document.documentElement.lang) }) : '';
+  more.textContent = long ? t('Only the first {n} lines show here.', { n: count(MOST_LINES) }) : '';
   add.hidden = !editable() || !!hint || long;
   add.lastChild.textContent = t('Add a line');
   setTabStop();
@@ -96,13 +93,13 @@ function aroundTyping(items) {
 
 function makeRow() {
   const row = { line: -1, raw: '', says: null, look: null, shown: '', loud: false };
-  row.words = h('div', { class: 'words' });
-  row.text = h('div', { class: 'text' }, row.words);
+  row.words = el('div', { class: 'words' });
+  row.text = el('div', { class: 'text' }, row.words);
   // (A press here leaves the caret in the line being typed in.)
-  row.result = h('button', { type: 'button', class: 'result', hidden: true, onmousedown: (e) => typing && e.preventDefault(), onclick: () => copy(row) });
-  row.mark = h('span', { class: 'mark', role: 'img', hidden: true }, '?');
-  row.trouble = h('p', { class: 'trouble', hidden: true });
-  row.node = h('li', {}, row.text, row.result, row.mark, row.trouble);
+  row.result = el('button', { type: 'button', class: 'result', hidden: true, onmousedown: (e) => typing && e.preventDefault(), onclick: () => copy(row) });
+  row.mark = el('span', { class: 'mark', role: 'img', hidden: true }, '?');
+  row.trouble = el('p', { class: 'trouble', hidden: true });
+  row.node = el('li', null, row.text, row.result, row.mark, row.trouble);
   row.node.row = row;
   return row;
 }
@@ -135,7 +132,7 @@ function colored(raw, spans) {
   let from = 0;
   for (const { type, start, end } of spans) {
     if (start > from) out.push(raw.slice(from, start));
-    out.push(h('span', { class: type }, raw.slice(start, end)));
+    out.push(el('span', { class: type }, raw.slice(start, end)));
     from = end;
   }
   return [...out, raw.slice(from)];
@@ -177,7 +174,7 @@ function setTabStop() {
 const rowOf = (node) => node.closest?.('.line')?.row || null;
 
 function copy({ says }) {
-  say(copyText(plainText(says.value, words())) ? t('Copied') : t('Couldn’t copy it'));
+  toast(copyText(plainText(says.value, words())) ? t('Copied') : t('Couldn’t copy it'));
 }
 
 // ---- Changes ---------------------------------------------------------------------------------------------------------
@@ -194,7 +191,7 @@ const changes = changesTo({
     history.lost();
     draw();
     change.back?.();
-    say(change.back ? t('Couldn’t save that. What you typed is still here.') : t('Couldn’t save that. Try again.'));
+    toast(change.back ? t('Couldn’t save that. What you typed is still here.') : t('Couldn’t save that. Try again.'));
     keep();
   },
 });
@@ -252,13 +249,13 @@ const history = historyOf({
   },
 });
 document.addEventListener('keydown', (e) => {
-  const key = e.key.toLowerCase();
-  if (!(key === 'z' || (key === 'y' && !e.shiftKey)) || e.altKey || !(e.ctrlKey || e.metaKey) || !editable()) return;
+  const way = undoKey(e);
+  if (!way || !editable()) return;
   // In a field it is the browser's, as long as there is something of it to take back.
   if (typing && typing.area.value !== typing.was) return;
   e.preventDefault();
   finish(false);
-  (key === 'y' || e.shiftKey ? history.redo : history.undo)();
+  history[way]();
 });
 
 // ---- Typing ----------------------------------------------------------------------------------------------------------
@@ -266,17 +263,17 @@ document.addEventListener('keydown', (e) => {
 /** Type in a line. caret: where; value: what is typed there already. */
 function begin(row, { caret = Infinity, value = row?.raw, focus = true } = {}) {
   if (!row) return; // (past the last line that shows)
-  start({ row, was: row.raw, at: spotOf(drawn, row.line), after: null, blanks: 0 }, { caret, value, focus });
+  openField({ row, was: row.raw, at: spotOf(drawn, row.line), after: null, blanks: 0 }, { caret, value, focus });
 }
 /** Type in a new line after that one (-1: above all). It isn't in the text before there is something in it. */
 function beginNew(line, { value = '', focus = true } = {}) {
   const row = makeRow();
   rows.splice(line + 1, 0, row);
-  start({ row, was: '', at: null, after: line < 0 ? null : spotOf(drawn, line), blanks: 0 }, { caret: value.length, value, focus });
+  openField({ row, was: '', at: null, after: line < 0 ? null : spotOf(drawn, line), blanks: 0 }, { caret: value.length, value, focus });
 }
-function start(what, { caret, value, focus }) {
-  const area = h('textarea', {
-    class: 'field',
+function openField(what, { caret, value, focus }) {
+  const area = el('textarea', {
+    class: 'editor',
     rows: 1,
     'aria-label': t('Line'),
     autocomplete: 'off',
@@ -319,7 +316,7 @@ function leave(made = changeOf(typing)) {
   typing = null;
   hush = false;
   clearTimeout(pause);
-  news.textContent = '';
+  say('');
   // A new line that comes to nothing was never there.
   if (!made && !was.at) rows = rows.filter((row) => row.line >= 0);
   if (made) change(made.edit, made);
@@ -352,7 +349,7 @@ function typed(e) {
     hush = false;
     draw();
     const { text, error } = typing.row.says;
-    news.textContent = error ? troubleText(error) : text && `= ${text}`;
+    say(error ? troubleText(error) : text && `= ${text}`); // (for whoever can't see it change)
   }, PATIENCE);
   draw();
   return keep();
@@ -613,14 +610,17 @@ list.addEventListener('keydown', (e) => {
   e.stopPropagation();
 });
 
-connect().then(async ({ language }) => {
-  // (Drawn before the language's words are there, so the block opens at its own height.)
-  const spoken = speak(language);
-  onContext(() => {
-    changes.heard();
-    draw();
-    keep();
-  });
-  await spoken;
-  if (!speaksEnglish()) draw();
+start({
+  title: 'Calculation',
+  texts: TEXTS,
+  compact: true,
+  run() {
+    writeAsHere();
+    onContext(() => {
+      changes.heard();
+      draw();
+      keep();
+    });
+  },
+  again: draw,
 });

@@ -1,40 +1,19 @@
-// The module's words in the app's language, and numbers the way that language writes them. The English text is the key;
-// the other languages are in texts-<language>.js.
-import { writeIn } from './numbers.js';
+// The module's words in other languages, how numbers are written, and what is wrong with a formula.
+import { language, locale, t, tn as counted } from 'notes-kit';
+import { writeIn, writeNumber } from './numbers.js';
+import { NONE } from './units.js';
 
-const OTHERS = ['ja', 'zh-Hans', 'zh-Hant'];
-let words = null;
-let locale;
+export const TEXTS = { ja: () => import('./texts-ja.js'), 'zh-Hans': () => import('./texts-zh-Hans.js'), 'zh-Hant': () => import('./texts-zh-Hant.js') };
 
-const script = (tag) => {
-  try {
-    const l = new Intl.Locale(tag).maximize();
-    return `${l.language}-${l.script}`;
-  } catch {
-    return null;
-  }
-};
+/** Write numbers the browser's own way, as long as that has a point for the decimals, which is what tables and formulas are written with. */
+export const writeAsHere = () => writeIn(new Intl.NumberFormat(locale()).format(1.5) === '1.5' ? locale() : language());
+/** How many, written like the numbers in the table: "1,200", and not "1.200" for someone who reads English in Germany. */
+export const count = (n) => writeNumber({ n, unit: NONE, places: 0, fixed: true });
+/** Text with a count, as in the kit, but with {n} written that way. */
+export const tn = (n, one, other, values) => counted(n, one, other, { n: count(n), ...values });
 
-/** Speak the app's language (connect() says which). English until the texts are there, and when they can't be had. */
-export async function speak(lang) {
-  const language = lang || 'en';
-  document.documentElement.lang = language;
-  // The browser's own way to write numbers, when it is for this language and with a point for the decimals, which is what
-  // tables and formulas are written with.
-  const own = [...(navigator.languages || [])].find((tag) => script(tag) === script(language));
-  locale = own && new Intl.NumberFormat(own).format(1.5) === '1.5' ? own : language;
-  writeIn(locale);
-  words = OTHERS.includes(language) ? await import(`./texts-${language}.js`).then((m) => m.default, () => null) : null;
-}
-export const speaksEnglish = () => !words;
 /** Whether someone here may write with an input method, which puts words together out of several keys (Japanese, Chinese). */
-export const composes = () => [document.documentElement.lang, ...(navigator.languages || [])].some((tag) => /^(ja|zh|yue|ko|vi)\b/i.test(tag));
-
-const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, k) => (values && k in values ? values[k] : all));
-export const t = (text, values) => fill(words?.[text] || text, values);
-/** One of two English texts by the count, {n}. (The other languages here have no plural.) */
-export const tn = (n, one, other, values) => fill(words?.[other] || (n === 1 ? one : other), { n: new Intl.NumberFormat(locale).format(n), ...values });
-export const compareText = (a, b) => a.localeCompare(b, locale, { numeric: true, sensitivity: 'base' });
+export const composes = () => [language(), ...(navigator.languages || [])].some((tag) => /^(ja|zh|yue|ko|vi)\b/i.test(tag));
 
 /** What is wrong with a formula, in words (a FormulaError of formula.js). */
 export function troubleText({ code, about: what }) {

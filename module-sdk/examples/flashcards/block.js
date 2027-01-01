@@ -1,11 +1,17 @@
 // A ```flashcards code block in a note: its cards as a list, and the lines that aren't cards yet. Where the note can be
 // edited, cards can be added, changed and deleted here, and each change goes back into the block's text.
+import { animate, backIn, button, changesTo, el, historyOf, icon, isEnter, isEscape, place, start, t, tn, undoKey } from 'notes-kit';
+import ADD from 'notes-kit/icons/Add';
+import DELETE from 'notes-kit/icons/DeleteOutlined';
+import BOTH from 'notes-kit/icons/SwapHoriz';
+import { block, context, onContext, ui } from 'notes-sdk';
+import './base.css';
 import { addHalf, addIn, addText, asks, editIn, finish, halfText, parse, sameCard, scriptOf, startOf, toText } from './cards.js';
-import { changesTo } from './changes.js';
-import { animate, el, gapped, icon, isEscape, place, rich } from './dom.js';
 import { cardFields } from './fields.js';
-import { block, connect, context, onContext, ui } from './notes-sdk.js';
-import { setLanguage, t, tn, trouble } from './words.js';
+import './block.css';
+import { gapped, rich } from './rich.js';
+import { TEXTS } from './texts.js';
+import { trouble } from './words.js';
 
 const root = document.getElementById('root');
 const FEW = 8; // a long list starts folded, so the note stays readable
@@ -17,7 +23,7 @@ let first = true;
 // The form: { card: the one being changed, or line: the line that becomes one, from: what was in the fields first, node, fields }.
 let typing = null;
 let made = new Set(); // cards added here: they show in a folded list, too
-let said = null; // { text, undo }: the last change
+let deleted = null; // what was taken out a moment ago: { was, now: the text before and after, back(code): puts it in at the end, last: nothing was changed since }
 let timer = 0;
 
 const editable = () => !!context().editable;
@@ -26,15 +32,8 @@ const keyOf = (c) => `${c.front}\n${c.back}\n${!!c.both}`;
 const list = el('ul');
 const odds = el('div', { class: 'odd' });
 const count = el('span', { class: 'count' });
-const button = (label, onclick) => el('button', { class: 'button text', type: 'button', onclick }, label);
-const undoButton = button('', () => said?.undo());
-const allButton = button('', () => {
-  all = true;
-  draw();
-});
-const addButton = button('', () => open(null));
-const studyButton = button('', () => ui.navigate('/m/flashcards'));
-const foot = el('footer', null, count, undoButton, allButton, addButton, studyButton);
+const foot = el('footer', null, count);
+let buttons; // in the foot: { undo, all, add, study }
 
 function draw() {
   const { cards, odd } = parse(changes.text());
@@ -73,13 +72,12 @@ function draw() {
   if (scriptOf(cards)) list.lang = scriptOf(cards);
   place(list, nodes);
   drawOdd(odd);
-  count.textContent = said?.text || tn(asks(cards).length, '{n} card', '{n} cards');
-  undoButton.hidden = !said?.undo;
-  allButton.hidden = !fold;
-  addButton.hidden = !editable() || (!!typing && !typing.card);
-  studyButton.hidden = !cards.length;
-  const parts = [nodes.length && list, odd.length && odds, foot].filter(Boolean);
-  place(root, parts);
+  count.textContent = deleted ? t('Card deleted') : tn(asks(cards).length, '{n} card', '{n} cards');
+  buttons.undo.hidden = !deleted;
+  buttons.all.hidden = !fold;
+  buttons.add.hidden = !editable() || (!!typing && !typing.card);
+  buttons.study.hidden = !cards.length;
+  place(root, [nodes.length && list, odd.length && odds, foot]);
   keep();
 }
 
@@ -104,7 +102,7 @@ function fillRow(node, card) {
   node.can = can;
   const inside = [
     el('span', { class: 'rich front' }, card.gaps ? gapped(card.front) : rich(card.front)),
-    !(card.gaps && !card.back) && (card.both ? el('span', { class: 'way', role: 'img', title: t('Asked both ways'), 'aria-label': t('Asked both ways') }, icon('both')) : el('span', { class: 'way' })),
+    !(card.gaps && !card.back) && (card.both ? el('span', { class: 'way', role: 'img', title: t('Asked both ways'), 'aria-label': t('Asked both ways') }, icon(BOTH)) : el('span', { class: 'way' })),
     card.back && el('span', { class: 'rich back' }, rich(card.back)),
   ];
   const cls = `card${card.gaps ? ' gaps' : ''}${card.back ? '' : ' alone'}`;
@@ -114,32 +112,32 @@ function fillRow(node, card) {
 
 // ---- Changing the text -----------------------------------------------------------------------------------------------
 
-const done = []; // { code, next } of the changes made here, for Ctrl+Z
-
 const changes = changesTo({
   read: () => context().code || '',
-  write: (code) => block.update(code),
-  saved(change, code, next) {
-    if (!change.undo) done.push({ code, next });
+  write: block.update,
+  saved(change, was, now) {
+    change.saved?.(was, now); // (first: Ctrl+Z may have been pressed meanwhile, and takes it back at once)
+    history.saved(change, was, now);
     keep();
-    change.saved({ code, next });
   },
   lost(change, error) {
+    history.lost();
     draw();
-    change.lost(error);
+    ui.toast(trouble(error, t("Couldn't change the card. Try again."))).catch(() => {});
+    change.lost?.();
   },
 });
 
 /**
  * Change the block's text with edit(code). It shows at once. When someone else changed the text at the same moment, theirs
- * comes first and the edit is made to that. words: what was typed for it; undo: it takes another change back. Resolves with
- * { code, next } once it is saved, and rejects when it can't be.
+ * comes first and the edit is made to that. words: what was typed for it; saved(was, now) runs once it is in the note, lost() when it can't be.
  */
-const change = (edit, { words = '', undo = false } = {}) =>
-  new Promise((saved, lost) => {
-    changes.make({ edit, words, undo, saved, lost });
-    draw();
-  });
+function change(edit, more) {
+  if (deleted) deleted.last = false;
+  changes.make({ edit, ...more });
+  draw();
+}
+const history = historyOf({ changes: () => changes, change, took: () => say(null) });
 
 let homeless = []; // cards that couldn't be saved, with no form to put them back in
 let kept = false;
@@ -181,28 +179,25 @@ function put(code, { card, line }, next) {
   return card && parse(code).cards.some((c) => sameCard(c, card)) ? editIn(code, card, next) : addIn(code, [next]);
 }
 
-function say(text, undo) {
+/** Say for a while that a card was deleted, with a button to undo it. */
+function say(what) {
   clearTimeout(timer);
-  said = text ? { text, undo } : null;
-  if (said) timer = setTimeout(() => say(null), SAY);
+  deleted = what;
+  if (what) timer = setTimeout(say, SAY, null);
   draw();
 }
-
-const failed = (e) => ui.toast(trouble(e, t("Couldn't change the card. Try again."))).catch(() => {});
-
 /** Take a card out, or a line that wasn't one yet, with a way back. */
-async function remove(card, line = null) {
-  const back = (now) => (card ? addIn(now, [card]) : addText(now, line));
-  try {
-    const { code, next } = await change((now) => (card ? editIn(now, card, null) : finish(now, line, null)));
-    say(t('Card deleted'), () => {
-      say(null);
-      if (done.at(-1)?.next === next) done.pop();
-      change((now) => (now === next ? code : back(now)), { undo: true }).catch(failed);
-    });
-  } catch (e) {
-    failed(e);
-  }
+function remove(card, line) {
+  const back = (code) => (card ? addIn(code, [card]) : addText(code, line));
+  change((code) => (card ? editIn(code, card, null) : finish(code, line, null)), { saved: (was, now) => say({ was, now, back, last: !changes.waiting.length }) });
+}
+/** That button. It is about this card, whatever was done since, and the card comes back in any case: at the end, when both lines beside it
+ *  are others by now. */
+function putBack() {
+  const { was, now, back, last } = deleted;
+  if (last && backIn(changes.text(), now, was) != null) return history.undo();
+  say(null);
+  return change((code) => backIn(code, now, was) ?? back(code));
 }
 
 // ---- Typing ----------------------------------------------------------------------------------------------------------
@@ -231,14 +226,21 @@ function open(card, start = null, quiet = false) {
       },
       onkeydown: (e) => {
         if (isEscape(e)) close(true);
-        else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save(mine, true);
+        else if (isEnter(e) && (e.ctrlKey || e.metaKey)) save(mine, true);
         else return;
         e.preventDefault();
         e.stopPropagation();
       },
     },
     fields.el,
-    el('div', { class: 'edit-foot' }, (card || mine.line) && el('button', { class: 'icon-button', type: 'button', 'aria-label': t('Delete'), title: t('Delete'), onclick: () => (close(), remove(mine.card || card, start?.line)) }, icon('delete')), el('span', { class: 'space' }), button(t('Cancel'), () => close(true)), el('button', { class: 'button tonal', type: 'submit' }, card ? t('Save') : t('Add'))),
+    el(
+      'div',
+      { class: 'edit-foot' },
+      (card || mine.line) && button(t('Delete'), { icon: DELETE, round: true, onclick: () => (close(), remove(mine.card || card, start?.line)) }),
+      el('span', { class: 'space' }),
+      button(t('Cancel'), { class: 'text', onclick: () => close(true) }),
+      button(card ? t('Save') : t('Add'), { type: 'submit', class: 'tonal' }),
+    ),
   );
   // Going elsewhere keeps what was typed, as everywhere in a note.
   form.addEventListener('focusout', (e) => {
@@ -252,9 +254,7 @@ function open(card, start = null, quiet = false) {
   form.addEventListener('mousedown', (e) => !e.target.closest('textarea') && e.preventDefault());
   mine.node = el('li', { class: 'typing' }, form);
   typing = mine;
-  clearTimeout(timer);
-  said = null;
-  draw();
+  say(null);
   animate(form, [{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 150 });
   if (quiet) return undefined;
   if (mine.line) return fields.miss();
@@ -274,11 +274,11 @@ function close(focus = false) {
 }
 function focusOn(card, line) {
   const at = card ? rows.get(keyOf(card))?.querySelector('button') : line && [...odds.querySelectorAll('button')].find((b) => b.textContent === line);
-  (at || addButton).focus({ preventScroll: true });
+  (at || buttons.add).focus({ preventScroll: true });
 }
 
 /** Keep what the form says. onward: with the keyboard or its button; then the next new card can be typed. */
-async function save(mine, onward) {
+function save(mine, onward) {
   if (typing !== mine) return;
   const { card, line, fields } = mine;
   const next = fields.read();
@@ -290,20 +290,20 @@ async function save(mine, onward) {
   }
   typing = null;
   if (!card) made.add(keyOf(next));
-  const saving = card && sameCard(card, next) ? null : change((code) => put(code, { card, line }, next), { words: asText(next) });
-  if (!saving) draw();
+  if (card && sameCard(card, next)) draw();
+  else
+    change((code) => put(code, { card, line }, next), {
+      words: asText(next),
+      // Give the text back. (While the next card is being typed, the app keeps it.)
+      lost() {
+        if (typing && !typing.fields.empty) return void (homeless.push(next), keep());
+        typing = null;
+        // (They may be typing somewhere else by now.)
+        open(card, { ...next, line }, !document.hasFocus());
+      },
+    });
   if (onward && card) focusOn(next);
   else if (onward) open(null);
-  try {
-    await saving;
-  } catch (e) {
-    failed(e);
-    // Give the text back. (While the next card is being typed, the app keeps it.)
-    if (typing && !typing.fields.empty) return void (homeless.push(next), keep());
-    typing = null;
-    // (They may be typing somewhere else by now.)
-    open(card, { ...next, line }, !document.hasFocus());
-  }
 }
 
 /** The focus went elsewhere: keep a whole card, take a form away that nothing was typed in, and leave half a card in it. */
@@ -332,14 +332,10 @@ addEventListener('blur', letGo);
 document.addEventListener('keydown', (e) => {
   if (!editable() || e.target.closest?.('textarea')) return;
   // (The editor's own undo knows these changes, too, but it doesn't get keys pressed in here.)
-  if (e.key.toLowerCase() === 'z' && !e.shiftKey && (e.ctrlKey || e.metaKey)) {
+  const way = undoKey(e);
+  if (way) {
     e.preventDefault();
-    const last = done.pop();
-    if (last?.next !== changes.text()) return; // changed elsewhere since
-    clearTimeout(timer);
-    said = null;
-    // (Or changed at this very moment: then theirs stays.)
-    change((now) => (now === last.next ? last.code : now), { undo: true }).catch(failed);
+    history[way]();
     return;
   }
   const at = e.target.closest?.('.card');
@@ -355,14 +351,23 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 
-connect().then(({ language }) => {
-  setLanguage(language);
-  undoButton.textContent = t('Undo');
-  allButton.textContent = t('Show all');
-  addButton.append(icon('add'), t('Add a card'));
-  studyButton.textContent = t('Study');
-  onContext(() => {
-    changes.heard();
-    draw();
-  });
+start({
+  texts: TEXTS,
+  run() {
+    const inFoot = (label, onclick, path) => button(label, { icon: path, class: 'text', onclick });
+    buttons = {
+      undo: inFoot(t('Undo'), putBack),
+      all: inFoot(t('Show all'), () => {
+        all = true;
+        draw();
+      }),
+      add: inFoot(t('Add a card'), () => open(null), ADD),
+      study: inFoot(t('Study'), () => ui.navigate('/m/flashcards')),
+    };
+    foot.append(...Object.values(buttons));
+    onContext(() => {
+      changes.heard();
+      draw();
+    });
+  },
 });

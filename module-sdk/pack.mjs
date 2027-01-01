@@ -2,18 +2,18 @@
 // Pack a module folder into the zip an admin installs (Admin › Features › Install module).
 //   node module-sdk/pack.mjs module-sdk/examples/kanban            -> kanban-<version>.zip in the current folder
 //   node module-sdk/pack.mjs <folder> <out.zip>
-// The newest notes-sdk.js is put in the package (next to module.json), so pages import './notes-sdk.js'. Before that it
-// says what the server would refuse (no zip then) and what would install but not work (rules.mjs).
-// No dependencies: a small zip writer on node:zlib.
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+// The newest notes-sdk.js is put in the package (next to module.json), so pages import './notes-sdk.js'. A module that uses
+// JSX or a library (the kit, React, MUI) is first joined into a few small files (build.mjs); any other goes in as it is, and
+// then nothing needs installing. Before packing it says what the server would refuse (no zip then) and what would install but
+// not work (rules.mjs). The zip is written here, on node:zlib.
+import { statSync, writeFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { Buffer } from 'node:buffer';
 import process from 'node:process';
+import { filesOf } from './files.mjs';
 import { check, LIMITS } from './rules.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url));
 const [dir, outArg] = process.argv.slice(2);
 /** Say what is in the way, and stop without a zip. */
 function stop(...lines) {
@@ -24,21 +24,13 @@ if (!dir) stop('Usage: node module-sdk/pack.mjs <module folder> [out.zip]');
 const root = resolve(dir);
 if (!statSync(root, { throwIfNoEntry: false })?.isDirectory()) stop(`There is no folder ${root}`);
 
-// Not part of a module, whatever the folder is also used for: notes about it, hidden files, tests, earlier packages.
-const quiet = (name) => name === 'node_modules' || name === '.git' || name === '.DS_Store' || /\.zip$|\.test\.m?js$/.test(name);
-const leftOut = [];
-const files = new Map();
-(function walk(d) {
-  for (const name of readdirSync(d).sort()) {
-    if (quiet(name)) continue;
-    const p = join(d, name);
-    const path = relative(root, p).split(sep).join('/');
-    if (name.startsWith('.') || /\.md$/i.test(name)) leftOut.push(path);
-    else if (statSync(p).isDirectory()) walk(p);
-    else files.set(path, readFileSync(p));
-  }
-})(root);
-files.set('notes-sdk.js', readFileSync(join(here, 'notes-sdk.js')));
+let packed;
+try {
+  packed = await filesOf(root);
+} catch (e) {
+  stop(`Not packed. ${e.message}`);
+}
+const { files, leftOut, pages } = packed;
 
 const { errors, warnings, hints } = check(files);
 const bullets = (lines) => lines.map((line) => `  - ${line}`);
@@ -101,4 +93,6 @@ const zip = Buffer.concat([...locals, ...centrals, end]);
 if (zip.length > LIMITS.zipMB * 1024 * 1024) stop(`Not packed: the zip is ${(zip.length / 1024 / 1024).toFixed(1)} MB, and a package may be up to ${LIMITS.zipMB} MB`);
 const out = resolve(outArg || `${manifest.id}-${manifest.version}.zip`);
 writeFileSync(out, zip);
-console.log(`${basename(out)}: ${files.size} files, ${(zip.length / 1024).toFixed(1)} KB`);
+const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
+console.log(`${basename(out)}: ${files.size} files, ${kb(zip.length)}`);
+if (pages) console.log(['To open, each page fetches:', ...pages.map((p) => `  ${p.path}  ${kb(p.size)} in ${p.files} files`)].join('\n'));

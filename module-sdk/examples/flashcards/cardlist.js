@@ -1,10 +1,14 @@
 // The cards of a deck as a list, with a search and filters: the deck page has it, and the side panel.
+import { el, icon, isEscape, num, place, t } from 'notes-kit';
+import SEARCH from 'notes-kit/icons/Search';
+import BOTH from 'notes-kit/icons/SwapHoriz';
 import { plainText } from './answers.js';
-import { el, gapped, icon, place, rich } from './dom.js';
+import './cardlist.css';
 import { REVIEW } from './fsrs.js';
 import { hiragana, onlyReadings } from './kana.js';
 import { chip, now } from './parts.js';
-import { relative, t } from './words.js';
+import { gapped, rich } from './rich.js';
+import { relative } from './words.js';
 
 const PAGE = 60; // rows drawn at a time
 const FEW = 8; // so many cards are seen at a glance, without a search
@@ -75,29 +79,28 @@ export function createCardList({ store, deck, topic, onOpen }) {
   let before = null; // the cards of the last time, so new ones move in
   let changed = null; // { from: the asks before, fresh: cards that are new }
 
-  const field = el('input', { class: 'field', type: 'search', placeholder: t('Search cards'), 'aria-label': t('Search cards'), enterkeyhint: 'search', autocomplete: 'off', spellcheck: 'false' });
-  const box = el('div', { class: 'search' }, icon('search'), field);
+  const again = () => {
+    drawn = PAGE;
+    draw();
+  };
+  const clear = (e) => {
+    if (!isEscape(e) || !field.value) return;
+    e.stopPropagation();
+    e.preventDefault();
+    field.value = '';
+    again();
+  };
+  const field = el('input', { type: 'search', placeholder: t('Search cards'), 'aria-label': t('Search cards'), enterkeyhint: 'search', autocomplete: 'off', spellcheck: 'false', oninput: again, onkeydown: clear });
+  const box = el('div', { class: 'field search' }, icon(SEARCH), field);
   const filters = el('div', { class: 'filters', role: 'group', 'aria-label': t('Show') });
   const items = el('ul', { class: 'cards' });
   const none = el('p', { class: 'none', role: 'status' });
-  const end = el('div', { class: 'end' });
+  const end = el('div', { class: 'last' });
   const node = el('div', { class: 'card-list' }, box, filters, none, items, end);
   const watch = watcher(() => {
     drawn += PAGE;
     fill();
   });
-
-  field.oninput = () => {
-    drawn = PAGE;
-    draw();
-  };
-  field.onkeydown = (e) => {
-    if (e.key !== 'Escape' || !field.value) return;
-    e.stopPropagation();
-    e.preventDefault();
-    field.value = '';
-    field.oninput();
-  };
 
   function draw() {
     const d = deck();
@@ -119,7 +122,7 @@ export function createCardList({ store, deck, topic, onOpen }) {
     // (Buttons stay where they are, so the pressed one keeps the focus.)
     const show = FILTERS.filter(([f]) => f === 'all' || has.get(f)).map(([f, label]) => {
       const button = filters.querySelector(`[data-filter="${f}"]`) || el('button', { type: 'button', class: 'filter', 'data-filter': f, onclick: () => pick(f) }, label(), f !== 'all' && el('span'));
-      if (button.lastElementChild) button.lastElementChild.textContent = String(has.get(f));
+      if (button.lastElementChild) button.lastElementChild.textContent = num(has.get(f));
       button.setAttribute('aria-pressed', String(filter === f));
       return button;
     });
@@ -129,8 +132,7 @@ export function createCardList({ store, deck, topic, onOpen }) {
   }
   function pick(f) {
     filter = f;
-    drawn = PAGE;
-    draw();
+    again();
   }
 
   /** Draw the rows down to `drawn`; the rest comes when it is scrolled to. */
@@ -161,7 +163,7 @@ export function createCardList({ store, deck, topic, onOpen }) {
         'button',
         { type: 'button', class: 'card-row', onclick: () => onOpen(card) },
         el('span', { class: 'sides' }, el('span', { class: 'rich front' }, card.gaps ? gapped(card.front) : rich(card.front)), card.back && el('span', { class: 'rich back' }, rich(card.back))),
-        both && el('span', { class: 'both', title: t('Asked both ways'), role: 'img', 'aria-label': t('Asked both ways') }, icon('both')),
+        both && el('span', { class: 'both', title: t('Asked both ways'), role: 'img', 'aria-label': t('Asked both ways') }, icon(BOTH)),
         el('span', { class: 'state' }, hard && chip(t('Difficult'), 'hard'), chip(words, state === 'due' ? 'due' : '')),
       ),
     );

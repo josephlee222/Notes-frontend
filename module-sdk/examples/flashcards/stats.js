@@ -1,18 +1,20 @@
 // The statistics view: how much was studied and remembered, what comes back in the next days, and how well the cards are
 // known. figures.js works the numbers out.
-import { el } from './dom.js';
+import { amount, dateText, el, num, percent, place, t, tn } from 'notes-kit';
 import { figures, shades } from './figures.js';
 import { dayOf, dayStart } from './fsrs.js';
-import { bar } from './notes-sdk.js';
-import { iconButton, now } from './parts.js';
-import { amount, dayName, list, percent, relative, t, tn, weekday } from './words.js';
+import { heading, now } from './parts.js';
+import './stats.css';
+import { list, relative } from './words.js';
 
 const HOUR = 3600;
 const AHEAD = 30;
 
+/** A day in words: "Mon 5 Jan", or as `format` (Intl's options) says. */
+const dayName = (at, format = { weekday: 'short', day: 'numeric', month: 'short' }) => dateText(at * 1000, format);
 const duration = (seconds) => (seconds < 3600 ? amount(Math.max(1, Math.round(seconds / 60)), 'minute') : amount(Math.round(seconds / 360) / 10, 'hour'));
 
-/** ctx: what app.js gives its views. */
+/** ctx: what index.js gives its views. */
 export function createStats(ctx) {
   const { store } = ctx;
   const node = el('div', { class: 'view stats' });
@@ -78,7 +80,7 @@ export function createStats(ctx) {
       'ul',
       { class: 'tiles' },
       tile(t('Today'), tn(f.answers, '{n} answer', '{n} answers'), f.seconds > 0 && duration(f.seconds)),
-      tile(t('In a row'), tn(f.row, '{n} day', '{n} days'), f.best > f.row && t('Longest: {n}', { n: f.best })),
+      tile(t('In a row'), tn(f.row, '{n} day', '{n} days'), f.best > f.row && t('Longest: {n}', { n: num(f.best) })),
       tile(t('Remembered'), f.remembered == null ? '–' : percent(f.remembered), f.remembered == null ? t('Shown after the first reviews') : t('Last 30 days, aim {share}', { share: percent(store.keep) })),
     );
   }
@@ -100,13 +102,13 @@ export function createStats(ctx) {
     const grid = el('div', { class: 'grid', role: 'img', 'aria-label': t('Answers on each day of the last year. The arrow keys go through the days.'), 'data-down': '1', 'data-side': '7' }, cells);
     hinted(grid, () => cells.filter((c) => c.dataset.i), (i) => {
       const d = f.grid[i];
-      return [tn(d.answers, '{n} answer', '{n} answers'), list([dayName(d.at), d.fresh && t('{n} new', { n: d.fresh }), d.seconds > 0 && duration(d.seconds)])];
+      return [tn(d.answers, '{n} answer', '{n} answers'), list([dayName(d.at), d.fresh && t('{n} new', { n: num(d.fresh) }), d.seconds > 0 && duration(d.seconds)])];
     });
     const scroller = el(
       'div',
       { class: 'calendar' },
-      el('div', { class: 'months', 'aria-hidden': 'true' }, months.map((m) => el('span', { style: `grid-column:${m.w + 1}` }, m.name))),
-      el('div', { class: 'names', 'aria-hidden': 'true' }, [0, 2, 4].map((i) => el('span', { style: `grid-row:${i + 1}` }, weekday(f.grid[i].at)))),
+      el('div', { class: 'months', 'aria-hidden': 'true' }, months.map((m) => el('span', { style: { 'grid-column': m.w + 1 } }, m.name))),
+      el('div', { class: 'names', 'aria-hidden': 'true' }, [0, 2, 4].map((i) => el('span', { style: { 'grid-row': i + 1 } }, dayName(f.grid[i].at, { weekday: 'narrow' })))),
       grid,
     );
     // (The newest weeks are what matters where the year doesn't fit.)
@@ -123,7 +125,7 @@ export function createStats(ctx) {
       null,
       scroller,
       el('p', { class: 'scale', 'aria-hidden': 'true' }, t('Less'), [0, 1, 2, 3, 4].map((s) => el('i', { class: `s${s}` })), t('More')),
-      table([t('Month'), t('Days'), t('Answers'), t('Time')], [...byMonth].reverse().map(([name, [n, a, s]]) => [name, String(n), String(a), s ? duration(s) : '–'])),
+      table([t('Month'), t('Days'), t('Answers'), t('Time')], [...byMonth].reverse().map(([name, [n, a, s]]) => [name, num(n), num(a), s ? duration(s) : '–'])),
     );
   }
 
@@ -137,14 +139,14 @@ export function createStats(ctx) {
     const unit = 10 ** Math.floor(Math.log10(Math.max(most, 1)));
     const top = Math.max(2, [1, 2, 4, 6, 8, 10].map((x) => x * unit).find((x) => x >= most));
     const dayAt = (i) => dayStart(at, i) + HOUR;
-    const bars = days.map((n, i) => el('div', { class: `bar${i ? '' : ' first'}`, 'data-i': String(i) }, el('i', { style: `height:${(n / top) * 100}%` })));
+    const bars = days.map((n, i) => el('div', { class: `bar${i ? '' : ' first'}`, 'data-i': String(i) }, el('i', { style: { height: `${(n / top) * 100}%` } })));
     const plot = el('div', { class: 'plot', role: 'img', 'aria-label': t('Cards to review on each of the next 30 days. The arrow keys go through the days.') }, bars);
     hinted(plot, () => bars, (i) => [tn(days[i], '{n} card', '{n} cards'), i ? dayName(dayAt(i)) : t('Today, with what is late')]);
     return box(
       t('Coming days'),
-      t('{n} cards to review in 30 days', { n: total }),
-      el('div', { class: 'columns' }, el('div', { class: 'axis', 'aria-hidden': 'true' }, [top, top / 2, 0].map((n) => el('span', null, String(n)))), el('div', null, plot, el('div', { class: 'ticks', 'aria-hidden': 'true' }, [0, 7, 14, 21, 28].map((i) => el('span', { style: `left:${((i + 0.5) / AHEAD) * 100}%` }, i ? dayName(dayAt(i), { day: 'numeric', month: 'short' }) : t('Today')))))),
-      table([t('Day'), t('Cards')], days.map((n, i) => [i ? relative(dayAt(i), at) : t('Today'), String(n)])),
+      t('{n} cards to review in 30 days', { n: num(total) }),
+      el('div', { class: 'columns' }, el('div', { class: 'axis', 'aria-hidden': 'true' }, [top, top / 2, 0].map((n) => el('span', null, num(n)))), el('div', null, plot, el('div', { class: 'ticks', 'aria-hidden': 'true' }, [0, 7, 14, 21, 28].map((i) => el('span', { style: { left: `${((i + 0.5) / AHEAD) * 100}%` } }, i ? dayName(dayAt(i), { day: 'numeric', month: 'short' }) : t('Today')))))),
+      table([t('Day'), t('Cards')], days.map((n, i) => [i ? relative(dayAt(i), at) : t('Today'), num(n)])),
     );
   }
 
@@ -161,9 +163,9 @@ export function createStats(ctx) {
     if (!total) return null;
     return box(
       t('Your cards'),
-      list([tn(total, '{n} card', '{n} cards'), s.aside && t('{n} set aside', { n: s.aside })]),
-      el('div', { class: 'whole', 'aria-hidden': 'true' }, kinds.filter((k) => k[2]).map(([cls, , n]) => el('i', { class: cls, style: `flex:${n} 0 0` }))),
-      el('ul', { class: 'legend' }, kinds.map(([cls, label, n]) => el('li', null, el('i', { class: cls }), el('span', null, label), el('strong', null, String(n)), el('span', { class: 'share' }, percent(n / total))))),
+      list([tn(total, '{n} card', '{n} cards'), s.aside && t('{n} set aside', { n: num(s.aside) })]),
+      el('div', { class: 'whole', 'aria-hidden': 'true' }, kinds.filter((k) => k[2]).map(([cls, , n]) => el('i', { class: cls, style: { flex: `${n} 0 0` } }))),
+      el('ul', { class: 'legend' }, kinds.map(([cls, label, n]) => el('li', null, el('i', { class: cls }), el('span', null, label), el('strong', null, num(n)), el('span', { class: 'share' }, percent(n / total))))),
     );
   }
 
@@ -176,19 +178,15 @@ export function createStats(ctx) {
     const open = [...node.querySelectorAll('details')].map((d) => d.open);
     const f = figures(store.days, at);
     const some = Object.keys(store.days).length > 0;
-    node.replaceChildren(
-      ...[
-        bar.here
-          ? el('h1', { class: 'sr', tabIndex: -1 }, t('Statistics'))
-          : el('header', { class: 'head' }, iconButton('back', t('Back'), back, { 'data-key': 'back' }), el('div', { class: 'head-text' }, el('h1', { tabIndex: -1 }, t('Statistics')))),
-        !some && ctx.loaded && el('div', { class: 'message' }, el('h2', null, t('Nothing studied yet')), el('p', null, t('What you study shows here from the first card on.'))),
-        some && tiles(f),
-        some && calendar(f),
-        coming(at),
-        known(),
-        tip,
-      ].filter(Boolean),
-    );
+    place(node, [
+      heading(t('Statistics'), { back }),
+      !some && ctx.loaded && el('div', { class: 'message' }, el('h2', null, t('Nothing studied yet')), el('p', null, t('What you study shows here from the first card on.'))),
+      some && tiles(f),
+      some && calendar(f),
+      coming(at),
+      known(),
+      tip,
+    ]);
     tip.hidden = true;
     node.querySelectorAll('details').forEach((d, i) => (d.open = !!open[i]));
   }

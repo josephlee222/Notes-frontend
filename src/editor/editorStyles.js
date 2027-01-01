@@ -19,7 +19,7 @@ export const editorSx = (t) => {
       fontSize: '1rem',
       lineHeight: 1.65,
       wordBreak: 'break-word',
-      lineBreak: 'strict', // as everywhere (theme.js); browsers have a rule of their own for what can be edited
+      lineBreak: 'strict', // as everywhere (look.js); browsers have a rule of their own for what can be edited
       caretColor: t.palette.text.primary,
       WebkitTapHighlightColor: 'transparent',
       '& > :first-child': { mt: 0 },

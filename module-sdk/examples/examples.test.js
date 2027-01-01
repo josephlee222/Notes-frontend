@@ -9,6 +9,7 @@ import kanbanJa from './kanban/texts-ja.js';
 import kanbanHans from './kanban/texts-zh-Hans.js';
 import kanbanHant from './kanban/texts-zh-Hant.js';
 import { TEXTS as GARDEN } from './mood-garden/texts.js';
+import { texts as BOOKS } from './reading-list/texts.js';
 import { TEXTS as STICKERS } from './sticker-board/texts.js';
 import { chartOf } from './tables/chartdata.js';
 import { compute, parse } from './tables/sheet.js';
@@ -62,7 +63,7 @@ describe('a new block', () => {
 
 describe('the name', () => {
   it('is the one on the module\'s own pages', () => {
-    for (const [id, name, texts] of [['flashcards', 'Flashcards', FLASHCARDS], ['mood-garden', 'Mood garden', GARDEN], ['sticker-board', 'Sticker board', STICKERS]]) {
+    for (const [id, name, texts] of [['flashcards', 'Flashcards', FLASHCARDS], ['mood-garden', 'Mood garden', GARDEN], ['reading-list', 'Reading list', BOOKS], ['sticker-board', 'Sticker board', STICKERS]]) {
       expect(manifest(id).name_localized).toEqual(Object.fromEntries(LANGUAGES.map((l) => [l, texts[l][name]])));
     }
   });

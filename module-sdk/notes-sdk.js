@@ -10,7 +10,9 @@
 // each), and only pictures from there or uploaded to Notes. Everything that touches the person's notes goes through
 // the app, which checks the permissions they agreed to. None of this stops a module that means harm from passing on
 // what it can read, so people are told to use only modules they trust.
-const host = window.parent;
+// (A test of something that imports this has no window.)
+const own = globalThis.window;
+const host = own?.parent;
 const pending = new Map();
 const themeListeners = new Set();
 const contextListeners = new Set();
@@ -53,10 +55,10 @@ export function request(method, params = {}, timeout = 30_000) {
 // What is kept with `storage` on pagehide arrives when the person went to another page of the app and this one is taken away:
 // `bye` tells the app that it is from here, which browsers don't say any more by then. (Nobody is left to hear the answer. When
 // the tab is reloaded or leaves the app, it may not arrive.)
-window.addEventListener('pagehide', () => (leaving = true));
-window.addEventListener('pageshow', () => (leaving = false));
+own?.addEventListener('pagehide', () => (leaving = true));
+own?.addEventListener('pageshow', () => (leaving = false));
 
-window.addEventListener('message', (e) => {
+own?.addEventListener('message', (e) => {
   if (e.source !== host) return; // only the app may talk to the module
   const m = e.data;
   if (!m || m.jsonrpc !== '2.0') return;
@@ -78,6 +80,7 @@ window.addEventListener('message', (e) => {
     const at = given.findIndex((g) => g.code === next.code);
     // Our own change coming back, with newer ones still on their way: those are what the block says now.
     const late = at >= 0 && at < given.length - 1;
+    if (at >= 0) given[at].told = true;
     given = at >= 0 ? given.slice(at + 1) : [];
     if (late) next = { ...next, code: shown.code };
     shown = next;
@@ -201,7 +204,19 @@ export async function connect() {
   if (type === 'panel' || type === 'note_action') {
     window.addEventListener('keydown', (e) => e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && e.keyCode !== 229 && !e.repeat && ui.close());
   }
+  if (type === 'note_action') {
+    for (const when of ['focus', 'keydown']) window.addEventListener(when, begin);
+    // (Only until something in the page is pressed: whoever selects words in it to copy them would lose them with Ctrl+C.)
+    window.addEventListener('pointerdown', () => ['focus', 'keydown'].forEach((when) => window.removeEventListener(when, begin)), { capture: true, once: true });
+  }
   return hello;
+}
+/** In the dialog of a menu action the element with `data-focus` has the focus from the start. (The page can't give it that by itself: browsers refuse until the
+ *  app shows the page, and Safari until a key is pressed in it. That key still goes to the field.) */
+function begin({ key }) {
+  const on = document.activeElement;
+  if (key === 'Tab' || key === 'Escape' || (on && on !== document.body)) return;
+  [...document.querySelectorAll('[data-focus]')].at(-1)?.focus({ preventScroll: true });
 }
 
 export const notes = {
@@ -449,7 +464,8 @@ export const block = {
       await request('block.update', { code, was });
     } catch (e) {
       given = given.filter((g) => g !== mine);
-      if (shown.code === code) shown = { ...shown, code: was };
+      // (Not when the app says the same by now: then someone else made this very change.)
+      if (shown.code === code && !mine.told) shown = { ...shown, code: was };
       throw e;
     }
   },

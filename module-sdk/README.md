@@ -7,77 +7,67 @@ first time they open it. Install only modules you trust: one that can read notes
 
 ## Your first module
 
-A page in the menu that lists the notes you changed last. You need this repository and Node 22.2 or newer; there is nothing
-to install. The finished folder is `examples/hello`.
+A page in the menu that lists the notes you changed last, made with [MUI](https://mui.com/material-ui/), the components that
+the app itself is made of. You need this repository and Node 22.2 or newer. Install its libraries once:
 
-In the folder of this repository, make a folder `hello` with three files. `module.json` says what the module is, what it
-asks for and where it shows:
+```sh
+npm ci
+```
+
+Make a folder `hello` with two files; the finished one is `examples/hello`. It may be anywhere: here it is in the folder of this
+repository, where the commands below are run. `module.json` says what the module is, what it asks for and where it shows:
 
 ```json
 {
   "id": "hello",
   "name": "Hello",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "hostApi": 2,
   "summary": "The notes you changed last",
-  "permissions": ["notes.read"],
+  "permissions": ["notes.read", "events"],
   "slots": [{ "type": "page" }]
 }
 ```
 
-`index.html` is the page. Styles may be in it, scripts may not (see [below](#what-doesnt-work-in-the-sandbox)):
+`index.jsx` is the page:
 
-```html
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Hello</title>
-    <style>
-      body { max-width: 560px; margin: 0 auto; padding: 16px; color: var(--notes-text); font: 16px/1.5 var(--notes-font); }
-      h1 { margin: 0 0 12px; font-size: 20px; font-weight: 600; }
-      button { width: 100%; margin-bottom: 8px; padding: 14px 16px; border: 0; border-radius: var(--notes-radius); background: var(--notes-paper); color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
-      button:hover { background: var(--notes-primary-container); color: var(--notes-on-primary-container); }
-    </style>
-    <script type="module" src="./app.js"></script>
-  </head>
-  <body>
-    <h1 id="title"></h1>
-    <div id="list"></div>
-  </body>
-</html>
-```
+```jsx
+import { List, ListItemButton, ListItemText } from '@mui/material';
+import { Load, Page, relativeText, start, titleOf, useNotes } from 'notes-kit/react';
+import { ui } from 'notes-sdk';
 
-`app.js` does the work:
-
-```js
-import { connect, notes, ui } from './notes-sdk.js';
-
-const title = document.querySelector('#title');
-const list = document.querySelector('#list');
-
-function row(note) {
-  const button = document.createElement('button');
-  button.textContent = note.locked ? 'Locked note' : note.title || note.excerpt || 'Untitled';
-  button.addEventListener('click', () => ui.openNote(note.id));
-  return button;
+function Hello() {
+  const latest = useNotes({ limit: 5 });
+  return (
+    <Page>
+      <Load from={latest}>
+        <List>
+          {latest.notes.map((note) => (
+            <ListItemButton key={note.id} onClick={() => ui.openNote(note.id)}>
+              <ListItemText primary={titleOf(note)} secondary={relativeText(note.edited_at)} />
+            </ListItemButton>
+          ))}
+        </List>
+      </Load>
+    </Page>
+  );
 }
 
-await connect(); // says hello to the app, which then shows this page in its own colours
-try {
-  const { notes: latest } = await notes.list({ limit: 5 });
-  title.textContent = latest.length ? 'Your latest notes' : 'No notes yet';
-  list.append(...latest.map(row));
-} catch (error) {
-  title.textContent = error.message;
-}
+start(Hello);
 ```
 
-Then pack it. The script checks the folder first and says what is wrong with it:
+Look at it while you write it. This opens the module in the app's own surroundings, with a few made-up notes, and follows every
+change you save:
 
 ```sh
-node module-sdk/pack.mjs hello    # -> hello-1.0.0.zip
+node module-sdk/preview.mjs hello    # -> http://localhost:5199
+```
+
+Then pack it. The script checks the folder first and says what is wrong with it. The zip
+is in the folder where you ran it, or where a second argument says:
+
+```sh
+node module-sdk/pack.mjs hello    # -> hello-1.1.0.zip
 ```
 
 As an admin, open **Admin › Features**, press **Install module** and pick the zip. A new module starts off: choose **Always
@@ -87,9 +77,43 @@ After a change, raise `version` in `module.json`, pack again and use **Update** 
 they come back to the app or reload it. While you are trying things out you can keep the version: the app then asks whether
 the new file should take the place of the one that is installed.
 
-**If the page stays empty**, or a code block goes on showing its code, your script never got as far as `connect()`. Open the
-browser's developer tools (F12) and look at the Console. It is nearly always a script written in the page, a file name with a
-typo in it, or an error in `app.js` before `connect()`.
+**If the page stays empty**, or a code block goes on showing its code, your script never got as far as `start()` or `connect()`.
+Open the browser's developer tools (F12) and look at the Console. It is nearly always a file name with a typo in it, or an error
+in your script before that.
+
+From here:
+
+- [The kit](#the-kit) has what modules need again and again: lists that load, the app bar, pages, menus, questions, Undo, things
+  that are kept, dates and translations. `examples/reading-list` uses most of it in under 300 lines.
+- [Without React](#without-react) for a page that should be as light as can be, a code block above all; and
+  [without anything to install](#without-anything-to-install).
+- [notes-sdk.js](#notes-sdkjs) is how a module reads and changes notes.
+
+## The preview
+
+`node module-sdk/preview.mjs <folder>` shows a module the way the app does, without a server, an account or an installation:
+its page under the app bar, and its code blocks, side panels and menu actions in a note. At the top you choose between light and
+dark, the app's languages, and a phone or a computer. Changes show as soon as they are saved; a mistake in the code shows where
+it is.
+
+A code block of yours is drawn where it is in a note (one in a list only by the app). Under a note without one there is a sample
+with the `template` of its slot in it, which begins anew each time that the page loads. **Show code** opens what is in it: type there to be someone else who changes it.
+`http://localhost:5199/app/note/sample-1?view=1` has a block that can only be read (`editable` is false), as the notes have that are
+shared to read, and with `?ask=1` the module isn't allowed yet. That stays so for the tab until you say `?view=` or `?ask=`.
+
+The notes are made up (`preview/samples.js`), with all that a module may meet: no title, a very long one, locked, shared to read,
+archived. They and what the module keeps stay in your browser; **Start afresh** puts them back. In the browser's console you can
+make things happen: choose the app's frame there, then
+
+| | |
+| --- | --- |
+| `preview.changeNote('sample-1', { title: 'Other' })` | A note changes, as if on another device |
+| `preview.keep('view', { sort: 'title' })` | So does what your module [keeps](#notes-sdkjs): also to fill it. `preview.kept()` gives all of it |
+| `preview.fail = 'rate_limited'` | Every call of the module fails with this [code](#error-codes); `''` ends it |
+| `preview.slow = 2000` | How long a call takes, in milliseconds |
+
+`--packed` shows the package itself, under the rules that the server gives its pages (see
+[below](#what-doesnt-work-in-the-sandbox)): look at it once before you install it. `--port 5200` takes another port.
 
 ## How a module runs
 
@@ -120,8 +144,8 @@ Most of these fail without a word on the page; the browser's console says more.
 | This does nothing | Do this |
 | --- | --- |
 | Scripts in the page: `<script>…</script>`, `onclick="…"`, `javascript:` links; and `eval()` | Put them in a .js file, and use `addEventListener` |
-| Scripts, styles and fonts from another website (a CDN) | Put a copy in the folder. A build tool must write relative addresses (Vite: `base: './'`) |
-| `alert()`, `confirm()`, `prompt()`, `print()` | `ui.toast()`, or a `<dialog>` in your page |
+| Scripts, styles and fonts from another website (a CDN) | Install them with npm and import them: packing puts them in. Or put a copy in the folder. A build tool of your own must write relative addresses (Vite: `base: './'`) |
+| `alert()`, `confirm()`, `prompt()`, `print()` | `snack()`, `confirm()` and `ask()` of [the kit](#the-kit), or `ui.toast()` and a `<dialog>` in your page |
 | `ui.openNote()` and `ui.navigate()` without a press | They work shortly after the person clicked or pressed a key, in a code block or a side panel only when that was in your module; else they fail with `no_click`. Menu actions may always use them |
 | Links to websites, `window.open()` | Nothing opens from here. A link in the same window leaves your frame empty: show the address as text, and let people copy it |
 | Downloads | [`ui.saveFile()`](#pictures) hands the person a picture that your page made. Other files can't be saved from here |
@@ -129,7 +153,7 @@ Most of these fail without a word on the page; the browser's console says more.
 | Cookies, `localStorage`, IndexedDB, service workers | [`storage`](#storage), which is on the server |
 | `fetch()` and pictures from hosts that aren't in `network` | List the host; people are asked about it |
 | Camera, microphone, location, full screen | There is no way to ask for them |
-| `navigator.clipboard.writeText()` in Chrome and Edge | After a press, `document.execCommand('copy')` on a selected text field works everywhere |
+| `navigator.clipboard.writeText()` in Chrome and Edge | `copyText()` of [the kit](#the-kit), right after a press |
 | `new Worker('./worker.js')` | Start it from a blob, see below |
 
 WebAssembly runs: `WebAssembly.instantiateStreaming(fetch('./engine.wasm'))`. A worker has to be started from a blob, and
@@ -172,7 +196,8 @@ const worker = new Worker(URL.createObjectURL(new Blob([`importScripts(${JSON.st
   from. People are asked about each host, and again when a new version adds one.
 - `webhook`: with the `webhooks` permission, where note changes are sent. See Webhooks below.
 - `slots`: where the module shows, 1 to 20 of them. Each may have its own `entry` page (the module's `entry`
-  otherwise). See below. `settings` and `command` are accepted but not shown anywhere yet.
+  otherwise, which is `index.html` when left out, and has to be there even when every slot has its own).
+  See below. `settings` and `command` are accepted but not shown anywhere yet.
 
 ### Other languages
 
@@ -243,8 +268,8 @@ milliseconds later. Make the change again on that text rather than drop it: some
 time. Tell the app about words that aren't in the block's text yet with `block.draft(text, code)`, where `code` is the text
 the block would have with them in it, and `block.draft('')` once they are saved. Your page can go away while someone types,
 without hearing of it: when they left the note, or closed or reloaded the app, the app then gives the block that text;
-when the block was deleted, or without `code`, it gives them their words back in a message. The examples with a code block do
-both, in `changes.js` and `block.js`.
+when the block was deleted, or without `code`, it gives them their words back in a message. `changesTo()` of
+[the kit](#the-kit) makes changes again by itself, and the examples with a code block show how to go with it, in `block.js`.
 
 *Coming into view.* The frame is as tall as the page in it, so it is the app that scrolls. Chrome and Firefox pass
 `scrollIntoView()` on to it, Safari doesn't, and none of them knows of the app's bars that lie over a note on phones. Call
@@ -258,8 +283,208 @@ the app waits for that for a second at most.)
 **Note menu actions.** The page starts out of sight. Do the work, say so with `ui.toast` and call `ui.close()`;
 or draw a question and call `fitHeight()`, which opens the page in a dialog as tall as it is. Until you do either, a
 small line tells the person that it is working. A page that hasn't called `connect()` after 15 seconds is stopped.
+The dialog has your `title` above your page. Put `data-focus` on the field that is to have the focus (with MUI
+`slotProps={{ htmlInput: { 'data-focus': true } }}`): a page can't give it that by itself, as browsers don't allow it before the dialog is
+open. Escape closes the dialog, and a side panel, by itself.
 
 Panels and actions aren't offered on locked notes.
+
+## The kit
+
+What modules have in common is in `module-sdk/kit`, in two halves. Import what you need by name; only that ends up in your
+package. [Packing](#packing) joins it with your own files. The tables below say what there is; all that a function takes and
+gives stands above it in its file there.
+
+| Import | For |
+| --- | --- |
+| `@mui/material`, `@mui/icons-material/Add` | MUI itself, in the app's look: colours, corners, type, motion, light and dark, in every language. All of [its components](https://mui.com/material-ui/all-components/) and [icons](https://mui.com/material-ui/material-icons/) |
+| `notes-kit/react` | What goes with them: starting, the app bar, pages, notes as hooks, menus and questions in one call |
+| `notes-kit` | The same without React, for pages that should be light |
+| `notes-kit/icons/Add` | One of MUI's icons as an outline (the `d` of its path), for `icon()`, `bar.set()` and menus without React |
+| `notes-sdk` | [The SDK](#notes-sdkjs). `./notes-sdk.js` is the same |
+| `notes-kit/testing` | `checkWords()`, for your tests |
+
+**Which half?** React and MUI are about 150 KB to fetch, and on a slow phone a page of theirs opens about a tenth of a second
+later than a plain one. That is well spent on a page, a side panel or a dialog with fields, lists and buttons. It isn't on a code
+block: a note may have ten of them, and each starts anew. Both halves can be in one module.
+
+### Pages with React
+
+`start(App, { texts })` says hello to the app and draws `<App>` in the app's look. Call it once, at the end of the page's script.
+
+```jsx
+import { Fab, List, ListItemButton, ListItemText } from '@mui/material';
+import Add from '@mui/icons-material/Add';
+import { ask, Empty, Load, openPage, Page, Pages, start, t, TopBar, useStored } from 'notes-kit/react';
+
+function Lists() {
+  const lists = useStored('lists', []);
+  const add = async () => {
+    const name = await ask({ title: t('New list'), ok: t('Add'), taken: lists.value });
+    if (name) lists.set((now) => [...now, name]);
+  };
+  return (
+    <Page fab={<Fab color="primary" aria-label={t('New list')} onClick={add}><Add /></Fab>}>
+      <TopBar title={t('Lists')} />
+      <Load from={lists} empty={<Empty title={t('No lists yet')} />}>
+        <List>
+          {lists.value.map((name) => (
+            <ListItemButton key={name} onClick={() => openPage('list', { name })}>
+              <ListItemText primary={name} />
+            </ListItemButton>
+          ))}
+        </List>
+      </Load>
+    </Page>
+  );
+}
+
+start(() => <Pages lists={Lists} list={OneList} />, { texts });
+```
+
+| | |
+| --- | --- |
+| `<TopBar title actions menu search …>` | The [app bar](#the-app-bar), for as long as this is on the page. Takes what `bar.set()` takes, and MUI's icons |
+| `<Page width fab>` | Room around what is in it, no wider than one can read (720 px). `fab`: a button that floats over it |
+| `<Pages first={First} other={Other} />` | The pages of your module by name, the first one to start with. `openPage('other', props)` opens one over it, `goBack()` and the back button go back. The page under it stays as it was: what was typed, opened and scrolled |
+| `<Load from={…} empty={…}>` | A spinner until what a hook fetches is there, what went wrong with a button to try again, `empty` instead of an empty list, and then what is in it. `from` takes one or an array. An object without fields isn't a list: show your `<Empty>` yourself then, as `examples/reading-list` does |
+| `<Empty icon title action>` | A page with nothing on it, and what to do about that |
+| `<Icon of={…}>` | An icon from MUI's component, an outline or an element |
+| `useNotes(query)` | `{ notes, total }` of `notes.list`, kept up to date (at once with the `events` permission) |
+| `useNote(id?)` | `{ note, change }`: the note beside a panel or a menu action, or the one with this id. `change((note) => fields)` saves, and tells the person when it couldn't |
+| `useLabels()` | `{ labels }` |
+| `useToday({ endsAt })` | The day it is, `'2026-12-30'`, drawn again when it has become another one |
+| `useStored(key, fallback)` | `{ value, set }`: a value that is kept for the person. Shows at once, is saved a moment later, tried again when that fails, and put together when two devices changed it: an object field by field, each field as a whole. So keep many things as `{ [id]: thing }`, not as a list. What another device changed shows once the person comes back to the page, or changes something here |
+| `useBlock()` | `{ code, language, editable, change }` of a code block |
+| `useLoad(fetch, deps)` | `{ data }` of anything else. All of these also give `loading`, `error` and `reload()`, and try again by themselves while there is no connection |
+| `useModule()` | What `connect()` gave, with `context` as it is now |
+| `openMenu(event, items)` | A menu under what was pressed. The items are those of the app bar's menus, and `{ label, menu: items }` for one inside it |
+| `await confirm({ title, text, ok, danger })` | True or false |
+| `await ask({ title, ok, value, taken })` | A name, or null. `value` is what is there already, and may stay; `taken` are names that it can't be |
+| `await show(MyDialog, props)` | A `<Dialog>` of your own: your component gets `open` and `close(value)` with the props, and the value is what you get |
+| `snack(text, { undo })` | A message for a moment, with Undo or another `action: { label, run }` |
+
+Menus, dialogs and drawers of MUI cover the app bar by themselves, and the back button and Escape close the one on top. In a code
+block there is no room for them: its frame is only as tall as its page. Some of MUI's components say a few words of their own to
+screen readers, in English unless you give them others (`getLabelText` of `Rating`, `closeText` of `Alert`).
+
+The frame has no fonts from the web: it uses the app's font where the device has it, and else the device's own. To bring Roboto
+along (22 KB for each weight), `import '@fontsource/roboto/latin-400.css'`, and 500 and 700 as you need them.
+
+### Both halves
+
+These come from `notes-kit/react` and from `notes-kit`. Take them from `notes-kit/react` in a page with React, and in the files that it
+imports: `notes-kit` brings `kit.css` along, which such a page doesn't need.
+
+| | |
+| --- | --- |
+| `t('Add a card')`, `tn(n, '{n} card', '{n} cards')` | [Your words](#words-in-the-apps-languages) |
+| `num`, `percent`, `amount(3, 'day')`, `commas(a, b)`, `compareText` | Numbers, lists and the order of names, as the language has them |
+| `titleOf(note)` | Its title in words: "Untitled" and "Locked note" where there is none |
+| `trouble(error, otherwise)` | What an error means for people, or `otherwise` |
+| `today({ endsAt })`, `dayOf(date)`, `dateOf(day)`, `addDays(day, n)`, `daysBetween(from, to)` | Days as `2026-12-30`, like in notes. With `endsAt: 4` a day ends at four in the morning |
+| `dayText(day)`, `momentText(at)`, `relativeText(at)`, `timeText(at)`, `dateText(at, { weekday: 'long' })` | "Tomorrow", "Today 14:30", "3 days ago", "14:30", and any other way, with the options of `Intl.DateTimeFormat` |
+| `onNewDay((day) => …, { endsAt })` | Runs when it has become another day, also while the page was away. Gives a function that stops it, as `useEffect` wants |
+| `isEnter(e)`, `isEscape(e)`, `onKeys(field, { enter, escape })`, `undoKey(e)`, `isTyping(e)` | Keys. Someone who writes Japanese or Chinese presses Enter to pick a word: `isEnter` knows, `e.key === 'Enter'` doesn't |
+| `animate(node, frames, options)`, `enter`, `leave`, `transition`, `DUR`, `EASE` | Movement with the app's own curves, and none for who prefers less of it |
+| `kept(key, fallback)` | What is behind `useStored`, for a store of your own: a value that shows at once and is saved a moment later. Two devices' changes are put together field by field; a list counts as one thing, so the later one stands. Each code block of a note is a page of its own: it has what another one kept only after `load()`, so call that again when the window gets the focus |
+| `copyText(text)`, `say(text)` | The clipboard; telling a screen reader what happened |
+
+### Without React
+
+The other parts come from `notes-kit` and look the same. `examples/parts` shows every one of them, to look at in the preview and to copy.
+
+```js
+import ADD from 'notes-kit/icons/Add';
+import { ask, button, el, kept, oncePerFrame, place, start, t } from 'notes-kit';
+
+const lists = kept('lists', []);
+const list = el('ul');
+const draw = oncePerFrame(() => place(list, lists.value.map((name) => el('li', null, name))));
+async function add() {
+  const name = await ask({ title: t('New list'), ok: t('Add'), taken: lists.value });
+  if (name) lists.set((now) => [...now, name]);
+}
+
+start({
+  title: 'Lists',
+  texts,
+  run() {
+    document.body.append(list, button(t('New list'), { icon: ADD, class: 'primary', onclick: add }));
+    lists.onChange(draw);
+    return lists.load();
+  },
+});
+```
+
+| | |
+| --- | --- |
+| `start({ title, texts, run, again, compact })` | Says hello to the app, then `run()` draws. `again`: once more when fetched words have come. `compact`: smaller buttons and lists, for a code block or a narrow panel |
+| `el(tag, props, ...children)`, `svg(…)`, `icon(path)` | Elements. Text only ever becomes text, never HTML. What is `null` or `false` is left out, so `done && icon(DONE)` is fine |
+| `place(parent, nodes)`, `refill(node, key, make)`, `keepFocus(root, draw)`, `oncePerFrame(draw)` | Drawing again without losing the focus, the animations or a press |
+| `openMenu(anchor, items, { label })` | A menu, or a sheet from the bottom on phones. `still`: whether what it is about is still there when something is picked |
+| `dialog({ title, body, actions })`, `confirm`, `ask` | Dialogs |
+| `popover(anchor, children, { label, onClose })`, `closePopover()`, `reveal(node)` | A card under something, also in a code block, where a menu and a dialog have no room |
+| `field({ label, value, check, onInput })`, `select`, `choices`, `button(label, { icon, class, onclick })`, `grow(textarea)` | Fields and buttons: put the `el` of a field in the page, `read()` gives what is in it. A text area as tall as its text |
+| `snack(text, { undo })`, `makeNotice()` | A message for a moment; a line that stays for as long as something isn't saved. In a code block `snack()` lies over your last line: take `ui.toast()` there, and a button of your own for Undo |
+| `changesTo(…)`, `historyOf(…)` | [Changes to a code block](#slots) that aren't lost when someone types in it meanwhile, and taking them back. A change is a function from the text as it is to the text as it should be, or to null when what it is about is gone; `block.js` in `examples/parts` has all of it. `history.can('undo')`: whether there is something to take back |
+| `retrying(job)`, `atMost(fn, ms)`, `pageLife({ leave, back })`, `eachAtOnce(items, fn)` | Trying again, not asking too often, and what to do when the page goes and comes back |
+
+`kit.css` comes along with it and is in a cascade layer: whatever your own styles say wins. Its classes: `button` (with `primary`,
+`tonal`, `text`, `danger`, `round`; with `aria-pressed="true"` it looks like `tonal`), `field`, `chip`, `skeleton`, `spinner`,
+`notice`, `message`, `icon` and `sr`. A reset of your own (`button { color: inherit }`) wins over them too, so leave it out: the
+kit has one. So does `background: …` on a button of yours: write `background-color`, or it no longer shows that it is pressed.
+In a `compact` page a button beside text becomes narrower and cuts its words off when there is little room: give it `flex: none`, and
+let the text wrap. Keep to one file of styles for what several pages have: in the package those come first, whatever the order of
+your imports.
+
+### Words in the app's languages
+
+The English text is the key. Give `start()` the others, and everything is in the language that the person has chosen for the app:
+
+```js
+export const texts = {
+  ja: { 'New list': '新しいリスト', 'No lists yet': 'リストはまだありません', Lists: 'リスト' },
+  'zh-Hans': { … },
+  'zh-Hant': { … },
+};
+```
+
+Of `tn(n, '{n} card', '{n} cards')` they need only the second text. A language may also be a function that fetches its words
+(`ja: () => import('./texts-ja.js')`). Without words of yours for a language, all of the module is in English. What the kit says
+itself (Cancel, Undo, Delete, Save, Today…, all in `kit/words.js`)
+needs no translation. A test, `texts.test.js` in the module's folder, finds what is missing or left over. Run it with
+`npx vitest run --dir hello`:
+
+```js
+import { expect, it } from 'vitest';
+import { checkWords } from 'notes-kit/testing';
+import { texts } from './texts.js';
+
+it('has every word in every language', () => expect(checkWords(import.meta.dirname, texts)).toEqual([]));
+```
+
+It looks for `t('…')` and `tn(n, '…', '…')`. Give it the words that get there in another way, like `t(SORTS[by])`, as a list behind
+`texts`: `checkWords(import.meta.dirname, texts, Object.values(SORTS))`.
+
+### Without anything to install
+
+A module may also be plain files, without JSX, MUI and the kit: `index.html`, scripts and styles that go into the package as they
+are. Then not even `npm ci` is needed. `examples/hello-plain` is the first module in this way:
+
+```html
+<script type="module" src="./app.js"></script>
+```
+
+```js
+import { connect, notes } from './notes-sdk.js';
+
+await connect(); // says hello to the app, which then shows this page in its own colours
+const { notes: latest } = await notes.list({ limit: 5 });
+```
+
+Scripts can't be written in the page itself (see [above](#what-doesnt-work-in-the-sandbox)), and the look is up to you:
+`connect()` sets the app's colours as [CSS variables](#the-look).
 
 ## notes-sdk.js
 
@@ -275,9 +500,11 @@ await notes.create({ title: 'New card', tags: ['Board/To do'], reminder_at: '202
 await notes.list({ label: 'Board', nested: true, limit: 200 }); // with everything under Board/
 await notes.updateMany(ids, { add_labels: ['Board/Done'], remove_labels: ['Board/Doing'] }); // one change, up to 200 notes
 await labels.rename('Board/Doing', 'Board/In progress'); // on every note, with the labels under it
+const all = await labels.list(); // [{ name, count }]
 bar.set({ title: 'Work', actions: [{ id: 'filter', icon, label: 'Filter', onPress: openFilter }] }); // a page's title and buttons
 ui.toast('Saved');
 ui.openNote(note.id);
+ui.navigate('/m/kanban'); // a page of the app: here your own, from a side panel (its id is connect()'s `module.id`)
 ui.close(); // a side panel or a note menu action
 ui.reveal(cell); // scroll the note until this element of a code block can be seen
 onContext(({ code }) => draw(code)); // now, and whenever what the slot shows changes
@@ -285,6 +512,8 @@ await block.update(newCode); // a code block, while context().editable
 block.draft(field.value, withIt); // what is typed in it and isn't in its text yet, and its text with that in it
 await storage.set('view', { sort: 'title' }); // kept on the server for this person
 const view = await storage.get('view', { sort: 'date' }); // the second value when nothing is kept yet
+await storage.delete('view');
+const { items } = await storage.list('order/'); // [{ key, size, updated_at }] of the keys that start with this, or of all
 const { url } = await uploads.add(file); // a picture, as one of the person's files
 await ui.saveFile(blob, 'Board.png'); // a picture your page made, for the person to keep
 notes.onChange((changes) => refresh(changes)); // [{ id, type: 'created' | 'updated' | 'deleted', updated_at }]
@@ -547,28 +776,49 @@ remember each `webhook-id` for a day.
 node module-sdk/pack.mjs module-sdk/examples/kanban    # -> kanban-<version>.zip
 ```
 
-The script adds the current `notes-sdk.js` to the package and checks the folder: with something in it that the server would
-refuse there is no zip, and mistakes that would install and then do nothing (a script in a page, a file that isn't there) are
-listed. So are texts of `module.json` that lack a language which others there have. Hidden files and .md files are left out,
-and so are tests (`*.test.js`), `node_modules` and earlier zips.
+A module that uses JSX, MUI, the kit or another library is joined first: each page gets one small script, what several pages use
+is in one file for all of them, and nothing that isn't used goes along. Files with JSX in them end in .jsx. A page needs no
+.html of its own: `panel.html` in `module.json` stands for `panel.jsx` (or `.js`) in an empty page with `<div id="root">`. Make
+the .html file when you want something else in it. Files that your scripts only name while they run (`fetch('words/en.txt')`) go
+in a folder `public`, and are in the package without that part of their name, so none may be called like a page or like
+`js/index.js`. Libraries of your own are installed with npm in the folder of the module; React and MUI are always those of this
+repository, as there can be only one of each. The licences of what went in come along in `licenses.txt`, those of fonts too when
+they lie beside them (`OFL.txt`, `LICENSE`). Packing ends with how much each page fetches to open: a code block should stay
+small, because a note can have ten.
+
+Any other module goes in as it is, with the current `notes-sdk.js` added.
+
+Either way the package is checked: with something in it that the server would refuse there is no zip, and mistakes that would
+install and then do nothing (a script in a page, a file that isn't there) are listed. So are texts of `module.json` that lack a
+language which others there have. Hidden files and .md files are left out, and so are tests (`*.test.js`), `node_modules` and
+earlier zips.
 
 Packages may hold .html, .js, .mjs, .css, .json, .svg, .png, .jpg, .webp, .gif, .ico, .woff2, .wasm, .txt and .map files, up to
-10 MB zipped, 25 MB unpacked and 500 files. `module.json` may be up to 100 KB with all its translations: it goes to the app of
-everyone, each time it starts.
+10 MB zipped, 25 MB unpacked and 500 files. Name them with the letters a to z: the server doesn't find `größe.png`.
+`module.json` may be up to 100 KB with all its translations: it goes to the app of everyone, each time it starts.
+
+## Small examples
+
+| | |
+| --- | --- |
+| `examples/hello` | [The first module](#your-first-module), in React and MUI |
+| `examples/reading-list` | Books to read: two pages, the app bar with a search, a menu, dialogs, Undo, what is kept, a side panel, four languages and a test. The one to start from |
+| `examples/parts` | Every part of the kit that works without React, and a code block that can be changed |
+| `examples/hello-plain` | The first module as plain files, without anything to install |
 
 ## Example: Kanban
 
-`examples/kanban` is a full size module without a build step or libraries: boards of notes. A board is a label
-(`Work`), its columns are labels under it (`Work/Doing`), and a card is a note with a column's label, so everything
-also makes sense in the rest of the app and stays when the module goes.
+`examples/kanban` is a full size module on [the kit](#the-kit) without React: boards of notes. A board is a label (`Work`),
+its columns are labels under it (`Work/Doing`), and a card is a note with a column's label, so everything also makes sense in
+the rest of the app and stays when the module goes.
 
-It uses every slot: a page (`index.html`), a ` ```kanban ` code block (`block.html`), a side panel with the note's
-board, column, date and labels (`panel.html`) and an "Add to board" menu action (`action.html`), which only opens a
+It uses every slot: a page (`index.js`), a ` ```kanban ` code block (`block.js`), a side panel with the note's
+board and column and what else is there (`panel.js`), and an "Add to board" menu action (`action.js`), which only opens a
 dialog when there is something to choose.
 
 A block's text is a list: other lines name columns, lines starting with `- ` are cards, `- [x]` is a ticked one and
 `📅 2026-12-30` at the end is its date, as everywhere in Notes. In a note that can be edited, cards can be dragged,
-ticked, typed in and added right there.
+ticked, typed in and added right there, and Ctrl+Z and Ctrl+Y take that back and bring it back.
 
 On the board page the arrow keys go from card to card, and with Shift they move one. Enter opens the note, M the card's
 menu, F2 types a new title, Delete archives, N adds a card and / searches.
@@ -577,14 +827,17 @@ Where to look, for a module of your own:
 
 | File | What it shows |
 | --- | --- |
-| `board.js`, `lanes.js`, `checklist.js`, `store.js` | The rules, without a page or the app, so `kanban.test.js` can test them (`npx vitest run module-sdk`) |
-| `state.js` | Drawing first and saving after: changes to one note in turn and others at once, following changes made elsewhere |
+| `board.js`, `lanes.js`, `checklist.js` | The rules, without a page or the app, so `kanban.test.js` can test them (`npx vitest run module-sdk`) |
+| `store.js` | Reading and saving: a change to the boards is a function, made again on the newer ones when another device was faster (`updatedAt`) |
+| `state.js` | Drawing first and saving after: changes to one note in turn and others at once, following changes made elsewhere, and how the page looks with `kept()` |
 | `actions.js` | Every change to a board, each with its undo; what can't be saved stays on screen to try again, and a note opens once all is saved (leaving the page drops calls that haven't left) |
-| `changes.js` | Changes to a code block's text, made again on the newer text when someone else was faster; what was typed is never dropped |
+| `index.js`, `columns.js`, `cards.js` | Drawing again without losing the focus or what is being typed: `keepFocus`, `place` and `refill` |
+| `menus.js` | Menus and dialogs of the kit: one menu inside another, a row of colours of its own, and looking a card up again once the answer is there |
+| `block.js` | A code block that several people change at once, with `changesTo` and `historyOf`; what was typed is never dropped |
 | `drag.js`, `motion.js` | Dragging with a mouse, a finger (press and hold first) or the arrow keys, and cards that slide to their places |
 | `toolbar.js` | The boards, the search and the filters in the app bar, and in a bar of its own where the app is older |
-| `ui.js`, `dom.js` | Menus (sheets on phones), dialogs and messages that work with keys and screen readers |
-| `i18n.js`, `texts-*.js` | Texts in the app's language, with English as the key |
+| `texts.js`, `texts-*.js` | Texts in the app's language, each fetched only where it is spoken, with English as the key |
+| `colours.css`, `drag.css` | The colours of columns and notes, and what is dragged, for the pages that need them; the rest of the look is the kit's |
 
 What is kept with `storage`: `boards` (names, columns, colours, limits), `order/<board>` (the order of the cards) and
 `view` (the open board, folded columns).
@@ -605,15 +858,17 @@ A: A poem of three lines:
 5, 7 and 5 syllables
 ```
 
-A note with such a block is a deck, and its headings are the deck's topics. The page (`index.html`) has the decks, a page
+A note with such a block is a deck, and its headings are the deck's topics. The page (`index.js`) has the decks, a page
 for each with a search, filters and a dialog for every card, the statistics, and the studying: by thinking of the
-answer, choosing from four, or typing it. The code block (`block.html`) lists the cards and changes them right there (half
-a card is kept, too, as a line that a press goes on with), and
-the side panel (`panel.html`) does the same for the open note, studies it, and offers to make cards of tables and
-"word - meaning" lines it finds there.
+answer, choosing from four, or typing it. The code block (`block.js`) lists the cards and changes them right there (half
+a card is kept, too, as a line that a press goes on with), and the side panel (`panel.js`) does the same for the open note,
+studies it, and offers to make cards of tables and "word - meaning" lines it finds there.
 
 What a person has learnt, and how they study a deck, is kept with `storage`, one value for each deck, never in the note,
 so people who share a note each have their own progress. A changed card keeps its progress.
+
+Elements, buttons, dialogs, menus, the message with Undo, undo in the block, dates and trying again come from
+[the kit](#the-kit), without React; the files here are what is special about cards.
 
 The parts that decide things are plain functions with tests beside them (`*.test.js`, which aren't packed; `npm test`
 runs them):
@@ -625,21 +880,20 @@ runs them):
 | `session.js` | One sitting: the order of the cards, what an answer does, undo |
 | `decks.js` | Finds the decks, keeps the progress and settings, saves them and tries again when that fails |
 | `answers.js`, `kana.js`, `maths.js` | Whether a typed answer is right, three wrong ones to choose from; kana and readings; numbers and sums, so 12.5 is 12.50 |
-| `changes.js` | Changes to the code block's text, the same file as in the Kanban example |
 | `import.js` | Cards out of text, CSV and Anki's text files |
 | `figures.js` | The numbers of the statistics |
 | `speech.js` | Which language a text is in and which of the device's voices reads it aloud |
-| `words.js`, `texts.js` | The texts in the app's languages, chosen by the `language` that `connect()` gives |
+| `words.js`, `texts.js` | What it writes in a way of its own (when a card comes back, what went wrong), and its texts in the other languages; `words.test.js` checks them with `checkWords` |
 
 These draw, and are shared by the page, the panel and the block:
 
 | File | What it draws |
 | --- | --- |
 | `study.js` | A sitting: another way to answer goes in here |
-| `home.js`, `deck.js`, `stats.js` | The three pages. `app.js` goes from one to another; a page is `{ node, draw, bar, back, leave }`, where `bar()` is what it has in the app bar |
+| `home.js`, `deck.js`, `stats.js` | The three pages. `index.js` goes from one to another; a page is `{ node, draw, bar, back, leave }`, where `bar()` is what it has in the app bar |
 | `cardlist.js` | A deck's cards with search and filters, drawn a screen at a time |
 | `fields.js`, `cardform.js`, `form.js`, `settings.js` | A card's fields, its dialog, adding and importing, the settings |
-| `dom.js`, `ui.js`, `parts.js` | Making elements, animations that keep to the person's motion setting, dialogs, menus and the message with Undo |
+| `rich.js`, `parts.js` | A card's text with its pictures, code, readings and gaps; chips, meters and headings |
 
 ## Example: Tables and charts
 
@@ -683,7 +937,7 @@ Left = 2500 - Rent - Food
 total                     everything above it; average, median, min, max and count, too
 ```
 
-The side panel (`panel.html`) lists the note's tables, turns a Markdown table into one that calculates and back again, and
+The side panel (`panel.js`) lists the note's tables, turns a Markdown table into one that calculates and back again, and
 has every way to calculate with an example.
 
 A formula is read into a tree and worked out from that. Nothing in it ever runs as code. These parts decide things and have
@@ -699,17 +953,21 @@ their tests beside them:
 | `sums.js` | The same for the lines of a calculation |
 | `chartdata.js` | What a chart shows of a table: which columns, the scale, the parts of a pie |
 | `mdtables.js` | Finds the tables in a note and turns one kind into the other |
-| `changes.js`, `history.js` | Changes to the block's text, the same file as in the Kanban example, and undoing them |
 
-And these draw:
+And these draw, with [the kit](#the-kit) without React:
 
 | File | What it draws |
 | --- | --- |
-| `block.js` | The page of the table and chart blocks: the bar with its buttons, messages, what happens with a change |
-| `grid.js`, `field.js`, `menus.js` | The table with selecting, keys, copying and dragging; the field one types in, with suggestions; the menus of rows, columns and the chart |
-| `chart.js` | The chart, as SVG, with a tip for the pointer and for the arrow keys. A new kind goes in here and in `chartdata.js` |
+| `block.js` | The page of the table and chart blocks: the bar with its buttons, messages, what happens with a change. Changes to the text and undoing them are the kit's `changesTo()` and `historyOf()` |
+| `grid.js`, `field.js`, `menus.js`, `rich.js` | The table with selecting, keys, copying and dragging; the field one types in, with suggestions; the cards of a column and a row; a cell's bold, code and links |
+| `chart.js` | The chart, as SVG, with its settings and a tip for the pointer and for the arrow keys. A new kind goes in here and in `chartdata.js` |
 | `calc.js`, `panel.js` | The calculation block and the side panel |
-| `dom.js`, `ui.js`, `i18n.js`, `texts-*.js` | Making elements, menus and motion, and the texts in the app's languages. `texts.test.js` finds a text that has no translation |
+| `i18n.js`, `texts-*.js` | The texts in the app's languages, what is wrong with a formula in words, and how numbers are written. `texts.test.js` finds a text that has no translation |
+| `base.css` | What all three pages have over the kit's styles: the colours for paper, above all |
+
+A note can hold many blocks, and each of them fetches its page anew. So each page has one script of its own, what two of them
+need is in a file that both load, and a language's texts are only fetched for that language. A block draws before these texts
+are there, so that it has its height at once: `start()` calls `run()` first and `again()` once the words have come.
 
 ## Example: Mood garden
 
@@ -737,13 +995,16 @@ the number of days.
 | File | What it does |
 | --- | --- |
 | `moods.js` | The five moods, and the plant of each. |
-| `plants.js`, `visitors.js`, `land.js` | The drawings, as SVG made from numbers: a plant from its date (`random.js`), the animals and when they come, the hills of a month for any size. The colours of the land are in `garden.css`, by day and by night |
+| `plants.js`, `visitors.js`, `land.js` | The drawings, as SVG made from numbers: a plant from its date (`random.js`), the animals and when they come, the hills of a month for any size. The colours of the land are in `garden.css`, by day and by night. `picture.js` puts a drawing on the page |
 | `garden.js` | The garden on the page: a button for each day, growing, swaying, the butterfly, keys and swipes |
 | `store.js` | Reading and saving months: at once on screen, tried again until it is saved, two devices put together |
-| `days.js`, `figures.js` | Days, weeks and months without time zones, and counting them |
+| `days.js`, `figures.js` | Days, weeks and months without time zones and how they are written, and counting them |
 | `month.js`, `day.js`, `year.js` | The month with its cards, the card of a day, and the year |
 | `app.js` | Starts, reads, changes pages and says what is wrong |
-| `words.js`, `texts.js` | The texts in the app's languages. `texts.test.js` finds one that has no translation |
+| `texts.js` | The texts in the app's languages. `texts.test.js` finds one that has no translation |
+
+What isn't the garden's own comes from [the kit](#the-kit), without React: elements, buttons, messages with Undo, the line that
+says what is wrong, and noticing a new day.
 
 A new animal is one more entry in `VISITORS`, a new language one more list in `texts.js`.
 
@@ -759,8 +1020,8 @@ A thing on the board is a few numbers and what it is: `{ kind, x, y, turn, size,
 it is and what it consists of (its parts: a picture, a shape, a line of words). From the same parts `parts.js` makes elements for
 the board and paints a canvas for the picture, so both always look the same. A new kind of thing is one more entry there.
 
-What is kept with `storage`: the list of boards in `boards`, each board in `b:<id>`, and in `view` which one was open. Each thing
-says when it was changed last. `store.js` writes a board only over what it has seen (`updatedAt`); when another device was
+What is kept with `storage`: the list of boards in `boards`, each board in `b:<id>`, and in `view` which one was open and which
+stickers were used last (that one with `kept()` of the kit). Each thing says when it was changed last. `store.js` writes a board only over what it has seen (`updatedAt`); when another device was
 faster, it puts the two together, thing by thing, and tries again. What was taken away is remembered for three months, so that a
 device that slept doesn't bring it back. `store.test.js` lets three devices do anything at random and checks that they end up
 the same.
@@ -781,9 +1042,10 @@ packed as text. A photo is on the board at once and is uploaded meanwhile; until
 | `packs/` | The stickers. Its `README.md` says how to draw one |
 | `draw.js`, `strokes.js` | Drawing by hand, and lines as curves |
 | `photos.js`, `shrink.js`, `picture.js` | Adding photos, and saving the board as a picture |
-| `tray.js`, `papers-panel.js`, `panel.js`, `wordsform.js`, `dialog.js`, `snack.js` | The panels, the dialogs and the message at the bottom |
+| `tray.js`, `papers-panel.js`, `panel.js`, `wordsform.js` | The panels, and the dialog for writing words. The other dialogs and the message at the bottom are the kit's |
 | `papers.js`, `colours.js`, `emoji.js`, `writing.js` | The papers, by day and by night; colours; emoji; lines of words |
-| `i18n.js`, `texts.js` | The texts in the app's languages. `texts.test.js` finds one that has no translation |
+| `texts.js`, `trouble.js` | The texts in the app's languages, and what errors mean here. `texts.test.js` finds a text that has no translation |
+| `page.css` | What only a board has. Colours, buttons, dialogs, fields and the message come from the kit |
 
 A new set of stickers is a file in `packs/`, a new paper one more entry in `PAPERS`. The handwriting is
-[Mali](https://fonts.google.com/specimen/Mali), under the SIL Open Font License (`fonts/OFL.txt`).
+[Mali](https://fonts.google.com/specimen/Mali), under the SIL Open Font License (`fonts/OFL.txt`, which goes into `licenses.txt` of the package).

@@ -1,26 +1,18 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { checkWords } from 'notes-kit/testing';
 import { describe, expect, it } from 'vitest';
+import ja from './texts-ja.js';
+import hans from './texts-zh-Hans.js';
+import hant from './texts-zh-Hant.js';
 
 describe('texts', () => {
-  const here = new URL('./', import.meta.url);
-  const code = readdirSync(here).filter((f) => f.endsWith('.js') && !f.endsWith('.test.js') && !f.startsWith('texts-')).map((f) => readFileSync(new URL(f, here), 'utf8')).join('\n');
-  const str = String.raw`'((?:[^'\\]|\\.)*)'`;
-  const texts = new Set();
-  for (const m of code.matchAll(new RegExp(String.raw`\bt\(${str}`, 'g'))) texts.add(m[1]);
-  for (const m of code.matchAll(new RegExp(String.raw`\btn\([^,]+,\s*${str},\s*${str}`, 'g'))) texts.add(m[2]);
-
-  it('stand in the code as they are, so that this finds them', () => {
-    expect(texts.size).toBeGreaterThan(200);
+  it('are all there in every language, with the same {names}', () => {
+    expect(checkWords(import.meta.dirname, { ja, 'zh-Hans': hans, 'zh-Hant': hant })).toEqual([]);
+  });
+  it('stand in the code as they are, so that the check finds them', () => {
+    const files = readdirSync(import.meta.dirname).filter((f) => f.endsWith('.js') && !/\.test\.js$|^texts-/.test(f));
+    const code = files.map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
     expect(code.match(/(?<![\w.])t\((?!')/g)).toBe(null);
     expect(code.match(/(?<![\w.])tn\((?![^,]+,\s*'(?:[^'\\]|\\.)*',\s*')/g)).toBe(null);
   });
-  for (const id of ['ja', 'zh-Hans', 'zh-Hant']) {
-    it(`are all in ${id}, with the same {names}`, async () => {
-      const { default: words } = await import(`./texts-${id}.js`);
-      expect(Object.keys(words).filter((k) => !texts.has(k))).toEqual([]);
-      expect([...texts].filter((k) => !words[k])).toEqual([]);
-      const names = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
-      expect([...texts].filter((k) => names(k) !== names(words[k]))).toEqual([]);
-    });
-  }
 });

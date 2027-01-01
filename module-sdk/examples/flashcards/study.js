@@ -1,4 +1,4 @@
-// A sitting on the screen: one card at a time, its answer, and how well it was known. The page (app.js) and the note's
+// A sitting on the screen: one card at a time, its answer, and how well it was known. The page (index.js) and the note's
 // side panel (panel.js) both use it. session.js decides what comes next; this draws it and listens.
 //
 // A card is answered in the way its deck is set to: think of it and look, choose from four, or type it. However it was,
@@ -8,16 +8,26 @@
 // choose or answer; Z takes the last answer back; R reads aloud; E opens the card; the arrows scroll a long card; Escape
 // leaves.
 // On touch screens the answered card can also be swiped: left for "Again", right for "Good".
+import { amount, animate, button, EASE, el, hideSnack, icon, isComposing, language, makeNotice, num, openMenu, place, reduced, snack, t, titleOf, tn } from 'notes-kit';
+import BACK from 'notes-kit/icons/ArrowBack';
+import CHECK from 'notes-kit/icons/Check';
+import KNOWN from 'notes-kit/icons/DoneAll';
+import EDIT from 'notes-kit/icons/EditOutlined';
+import MORE from 'notes-kit/icons/MoreVert';
+import OPEN from 'notes-kit/icons/OpenInNew';
+import ASIDE from 'notes-kit/icons/PauseCircleOutlined';
+import UNDO from 'notes-kit/icons/Undo';
+import SAY from 'notes-kit/icons/VolumeUpOutlined';
+import { bar as appBar } from 'notes-sdk';
 import { checkAsk, choices, isReading, plainText, RIGHT, WRONG } from './answers.js';
 import { openCard } from './cardform.js';
 import { OPTIONS } from './decks.js';
-import { el, gapped, icon, isComposing, outlined, reduced, rich } from './dom.js';
 import { AGAIN, dayOf, EASY, GOOD, HARD, REVIEW } from './fsrs.js';
 import { withoutReadings } from './kana.js';
-import { bar as appBar } from './notes-sdk.js';
+import { gapped, rich } from './rich.js';
 import { canSay, hush, languageOf, onVoices, say } from './speech.js';
-import { hideSnack, openMenu, snack } from './ui.js';
-import { amount, language, relative, t, tn } from './words.js';
+import './study.css';
+import { relative } from './words.js';
 
 const GRADES = [
   [AGAIN, () => t('Again')],
@@ -31,14 +41,14 @@ const SWIPE = 84;
 // Longer answers are too much to type.
 const TYPED = 60;
 
-const IN = 'cubic-bezier(0.05, 0.7, 0.1, 1)';
-const OUT = 'cubic-bezier(0.3, 0, 0.8, 0.15)';
+const IN = EASE.emphasizedDecelerate;
+const OUT = EASE.emphasizedAccelerate;
 
 /** "10 min", "3 days", "2 mths": how long until a card comes back. */
 function gap({ due, days }, now) {
   if (!days) return amount(Math.max(1, Math.round((due - now) / 60)), 'minute');
   if (days < 30) return amount(days, 'day');
-  return days < 365 ? amount(days / 30.4, 'month') : amount(days / 365, 'year');
+  return days < 365 ? amount(days / 30.4, 'month') : amount(days / 365, 'year', { maximumFractionDigits: days < 3650 ? 1 : 0 });
 }
 
 /** How a card is asked: 'show', 'choose' or 'type'. */
@@ -77,7 +87,6 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
   let putBack = null; // undoes that a card was left out, until the next answer
 
   const deckOf = ({ deck }) => store.get(deck);
-  const titleOf = (item) => deckOf(item)?.title || t('Untitled');
   // (A deck can go while it is studied, when its note is deleted.)
   const optionsNow = () => (deckOf(session.current) ? store.options(deckOf(session.current)) : OPTIONS);
 
@@ -86,27 +95,28 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
   const bar = el('i');
   const progress = el('div', { class: 'progress', role: 'progressbar', 'aria-label': t('Progress'), 'aria-valuemin': '0', 'aria-valuemax': String(session.total) }, bar);
   const left = el('span', { class: 'left' });
-  const undoButton = el('button', { class: 'icon-button', type: 'button', 'aria-label': t('Undo'), title: t('Undo'), onclick: undo }, icon('undo'));
+  const undoButton = button(t('Undo'), { icon: UNDO, round: true, onclick: undo });
   const from = el('span', { class: 'from' });
-  const sayButton = el('button', { class: 'icon-button', type: 'button', 'aria-label': t('Read aloud'), title: t('Read aloud'), hidden: true, onclick: (e) => (speak(), e.detail && toEntry()) }, icon('say'));
-  const moreButton = el('button', { class: 'icon-button', type: 'button', 'aria-label': t('More'), title: t('More'), 'aria-haspopup': 'menu', onclick: (e) => settled(e) && openMore() }, icon('more'));
+  const sayButton = button(t('Read aloud'), { icon: SAY, round: true, hidden: true, onclick: (e) => (speak(), e.detail && toEntry()) });
+  const moreButton = button(t('More'), { icon: MORE, round: true, 'aria-haspopup': 'menu', onclick: (e) => settled(e) && openMenu(moreButton, cardItems(), { label: t('This card') }) });
   const question = el('div', { class: 'question rich', id: 'question' });
-  const entry = el('input', { class: 'field entry', type: 'text', maxLength: 200, autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', dir: 'auto', 'aria-label': t('Your answer'), 'aria-describedby': 'question', placeholder: t('Your answer'), oninput: () => drawCheck() });
+  const entry = el('input', { type: 'text', maxLength: 200, autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', dir: 'auto', 'aria-label': t('Your answer'), 'aria-describedby': 'question', placeholder: t('Your answer'), oninput: () => drawCheck() });
   const said = el('p', { class: 'said', role: 'status' });
   const answer = el('div', { class: 'answer rich', id: 'answer' });
   const verdict = el('span', { class: 'verdict', 'aria-hidden': 'true' });
-  const inner = el('div', { class: 'flash-inner' }, question, entry, said, answer);
+  const typed = el('div', { class: 'field entry' }, entry);
+  const inner = el('div', { class: 'flash-inner' }, question, typed, said, answer);
   const card = el('article', { class: 'flash', tabIndex: -1, 'aria-labelledby': 'question' }, inner, verdict);
   const stage = el('div', { class: 'stage' }, card);
   const actions = el('footer', { class: 'actions' });
-  const status = el('p', { class: 'unsaved', role: 'status', hidden: true });
+  const notice = makeNotice();
   const view = el(
     'section',
     { class: 'study' },
-    !appBar.here && el('header', { class: 'study-top' }, el('button', { class: 'icon-button', type: 'button', 'aria-label': t('Stop studying'), title: t('Stop studying'), onclick: onExit }, icon('back')), progress, left, undoButton),
+    !appBar.here && el('header', { class: 'study-top' }, button(t('Stop studying'), { icon: BACK, round: true, onclick: onExit }), progress, left, undoButton),
     el('div', { class: 'study-sub' }, from, sayButton, !appBar.here && moreButton),
     stage,
-    status,
+    notice.el,
     actions,
   );
 
@@ -120,10 +130,10 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
       depth,
       back: onExit,
       progress: session.total ? 1 - session.left / session.total : 1,
-      actions: outlined([
-        { id: 'undo', icon: 'undo', label: t('Undo'), disabled: !canUndo, stay: true, onPress: undo },
-        !done && session.current && { id: 'more', icon: 'more', label: t('This card'), menu: outlined(cardItems()) },
-      ]),
+      actions: [
+        { id: 'undo', icon: UNDO, label: t('Undo'), disabled: !canUndo, stay: true, onPress: undo },
+        !done && session.current && { id: 'more', icon: MORE, label: t('This card'), menu: cardItems() },
+      ],
     });
     progress.setAttribute('aria-valuemax', String(session.total));
     const finished = session.total - session.left;
@@ -147,7 +157,7 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
       box.classList.toggle('long', plain.length > 60 || wide > 12);
       box.classList.toggle('longer', plain.length + wide > 200);
     }
-    const title = mixed ? titleOf(item) : topicOf(item);
+    const title = mixed ? titleOf(deckOf(item) || {}) : topicOf(item);
     from.textContent = practice ? t('Practice') : item.card ? title : title ? t('New · {deck}', { deck: title }) : t('New');
     card.classList.toggle('shown', shown);
     drawAnswer();
@@ -162,13 +172,13 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
     answer.hidden = !shown;
     // (A sentence is read once, with its gap filled.)
     question.hidden = shown && want != null;
-    entry.hidden = shown || way !== 'type';
-    card.classList.toggle('typing', !entry.hidden);
+    typed.hidden = shown || way !== 'type';
+    card.classList.toggle('typing', !typed.hidden);
     said.hidden = shown ? given?.text == null : !read;
     if (said.hidden) return said.replaceChildren();
     const { result, text } = shown ? given : { result: RIGHT };
     said.className = `said ${result}`;
-    said.replaceChildren(...(result === RIGHT ? [icon('check'), shown ? t('Right') : t('That’s how it’s read. What does it mean?')] : [result !== WRONG ? t('Almost. You wrote') : way === 'type' ? t('You wrote') : t('You chose'), ' ', el('q', null, rich(text))]));
+    said.replaceChildren(...(result === RIGHT ? [icon(CHECK), shown ? t('Right') : t('That’s how it’s read. What does it mean?')] : [result !== WRONG ? t('Almost. You wrote') : way === 'type' ? t('You wrote') : t('You chose'), ' ', el('q', null, rich(text))]));
     return undefined;
   }
 
@@ -192,10 +202,10 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
     if (shown) return drawGrades();
     const show = (label, more) => el('button', { class: 'button primary show', type: 'button', onclick: (e) => settled(e) && reveal() }, label, more);
     if (way === 'choose') {
-      actions.className = 'actions choices';
+      actions.className = 'actions answers';
       actions.replaceChildren(
         ...options.map((o, i) => el('button', { class: `button choice rich${o.text.length > 22 ? ' long' : ''}`, type: 'button', lang: deckOf(session.current)?.script || null, onclick: (e) => settled(e) && pick(i) }, hint(String(i + 1)), el('span', null, rich(o.text)))),
-        el('button', { class: 'button text dunno', type: 'button', onclick: (e) => settled(e) && reveal({ result: WRONG }) }, t('I don’t know')),
+        button(t('I don’t know'), { class: 'text dunno', onclick: (e) => settled(e) && reveal({ result: WRONG }) }),
       );
     } else {
       actions.className = 'actions';
@@ -207,8 +217,8 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
 
   /** The button under a card to type: it looks at what was typed, if anything was. */
   function drawCheck() {
-    const button = actions.querySelector('.show');
-    if (way === 'type' && !shown && button) button.replaceChildren(entry.value.trim() ? t('Check') : t('Show answer'), hint('Enter'));
+    const show = actions.querySelector('.show');
+    if (way === 'type' && !shown && show) show.replaceChildren(entry.value.trim() ? t('Check') : t('Show answer'), hint('Enter'));
   }
 
   function drawGrades() {
@@ -264,13 +274,12 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
     drawActions();
     slow = false;
     if (optionsNow().aloud) speak();
-    if (reduced()) return swap();
     // Half a turn with the front, half a turn with the back. (Not two faces back to back: WebKit doesn't scroll those.)
-    card.animate([{ transform: 'none' }, { transform: 'rotateY(90deg)' }], { duration: 110, easing: OUT }).onfinish = () => {
+    animate(card, [{ transform: 'none' }, { transform: 'rotateY(90deg)' }], { duration: 110, easing: OUT }).then(() => {
       if (mine !== turn) return;
       swap();
-      card.animate([{ transform: 'rotateY(-90deg)' }, { transform: 'none' }], { duration: 240, easing: IN });
-    };
+      animate(card, [{ transform: 'rotateY(-90deg)' }, { transform: 'none' }], { duration: 240, easing: IN });
+    });
   }
 
   function pick(i) {
@@ -290,8 +299,7 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
     Object.assign(ghost.style, { left: `${box.left - inside.left}px`, top: `${box.top - inside.top}px`, width: `${card.offsetWidth}px`, height: `${card.offsetHeight}px`, transform: 'none' });
     view.append(ghost);
     const way = g === AGAIN ? -1 : 1;
-    const go = ghost.animate([{ transform: start, opacity: 1 }, { transform: `translateX(${way * 60}%) rotate(${way * 8}deg)`, opacity: 0 }], { duration: 220, easing: start === 'none' ? OUT : 'linear', fill: 'forwards' });
-    go.onfinish = go.oncancel = () => ghost.remove();
+    animate(ghost, [{ transform: start, opacity: 1 }, { transform: `translateX(${way * 60}%) rotate(${way * 8}deg)`, opacity: 0 }], { duration: 220, easing: start === 'none' ? OUT : 'linear', fill: 'forwards' }).then(() => ghost.remove());
   }
 
   function grade(g, start) {
@@ -324,7 +332,7 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
     focus(card);
     toEntry();
     if (optionsNow().aloud === 'both') speak();
-    if (!reduced()) card.animate([{ transform: 'scale(0.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: IN, delay: 40, fill: 'backwards' });
+    animate(card, [{ transform: 'scale(0.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: IN, delay: 40, fill: 'backwards' });
   }
 
   /** (Not while the keyboard is on Undo in the app bar, for the next one: it would be taken away from there.) */
@@ -377,7 +385,7 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
     drawTop();
     drawCard();
     drawActions();
-    if (!reduced()) card.animate([{ transform: 'translateX(-40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: IN });
+    animate(card, [{ transform: 'translateX(-40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: IN });
     return undefined;
   }
 
@@ -417,21 +425,19 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
   const canWrite = () => deckOf(session.current)?.note.permission !== 'view';
 
   const cardItems = () => [
-    { label: canWrite() ? t('Edit card') : t('About this card'), icon: 'edit', onPick: edit },
-    { label: t('Set aside'), icon: 'aside', onPick: () => leaveOut('aside', t('Set aside, not asked any more')) },
-    { label: t('I know this already'), icon: 'known', onPick: () => leaveOut('known', t('Asked again in a month or more')) },
+    { label: canWrite() ? t('Edit card') : t('About this card'), icon: EDIT, onPick: edit },
+    { label: t('Set aside'), icon: ASIDE, onPick: () => leaveOut('aside', t('Set aside, not asked any more')) },
+    { label: t('I know this already'), icon: KNOWN, onPick: () => leaveOut('known', t('Asked again in a month or more')) },
     onOpen && { divider: true },
-    onOpen && { label: t('Open note'), icon: 'note', onPick: () => onOpen(session.current.deck) },
+    onOpen && { label: t('Open note'), icon: OPEN, onPick: () => onOpen(session.current.deck) },
   ];
-  const openMore = () => openMenu(moreButton, cardItems(), { label: t('This card') });
 
   function leaveOut(how, text) {
     const deck = deckOf(session.current);
     if (!deck || done) return;
     const mine = deck.asks.filter((a) => a.pair === session.current.ask.pair);
     const unmark = store.mark(deck, mine, how);
-    const back = without(deck, new Set(mine.map((a) => a.id)), unmark);
-    snack(text, back);
+    snack(text, { undo: without(deck, new Set(mine.map((a) => a.id)), unmark) });
   }
   /** The deck's note was changed: ask what its cards say now, in their new places. `map` as from store.edit(). */
   const follow = (deck, map = new Map()) =>
@@ -502,19 +508,18 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
       button.disabled = false;
     };
     view.classList.add('over');
-    const back = el('button', { class: `button ${more ? '' : 'primary'}`, type: 'button', onclick: (e) => settled(e) && onExit() }, t('Done'));
     stage.replaceChildren(
       el(
         'div',
         { class: 'finish', role: 'status' },
-        el('div', { class: 'badge' }, icon('check')),
+        el('div', { class: 'badge' }, icon(CHECK)),
         el('h2', null, practice ? t('Practice done') : t('Done for now')),
-        el('p', null, cards ? tn(cards, '{n} card, {right} known the first time', '{n} cards, {right} known the first time', { right }) : t('There is nothing to ask right now.')),
-        !practice && next ? el('p', null, t('Next cards {when}', { when: relative(next, clock()) })) : null,
+        el('p', null, cards ? tn(cards, '{n} card, {right} known the first time', '{n} cards, {right} known the first time', { right: num(right) }) : t('There is nothing to ask right now.')),
+        !practice && next && el('p', null, t('Next cards {when}', { when: relative(next, clock()) })),
       ),
     );
     actions.className = 'actions ends';
-    actions.replaceChildren(...[more && el('button', { class: 'button primary', type: 'button', onclick: goOn }, more.label), back].filter(Boolean));
+    place(actions, [more && button(more.label, { class: 'primary', onclick: goOn }), button(t('Done'), { class: more ? '' : 'primary', onclick: (e) => settled(e) && onExit() })]);
     since = performance.now();
     actions.lastChild.focus({ preventScroll: true });
   }
@@ -523,7 +528,7 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
 
   // Space and Enter are handled here for every button but the round ones, so holding one down can't answer card after
   // card, and it doesn't matter where the focus is.
-  const own = (e) => (e.key === ' ' || e.key === 'Enter') && !e.target.closest?.('.icon-button, .snack, .dunno');
+  const own = (e) => (e.key === ' ' || e.key === 'Enter') && !e.target.closest?.('.round, .snack, .dunno');
   function onKey(e) {
     if (busy || isComposing(e)) return;
     if (e.target === entry) {
@@ -586,7 +591,7 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
     const mine = turn;
     let dx = 0;
     let swiping = false;
-    const place = () => `translateX(${dx}px) rotate(${dx / 28}deg)`;
+    const lean = () => `translateX(${dx}px) rotate(${dx / 28}deg)`;
     const follow = (e) => {
       if (e.pointerId !== down.pointerId) return;
       dx = e.clientX - down.clientX;
@@ -596,7 +601,7 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
         card.setPointerCapture?.(e.pointerId);
         card.getAnimations().forEach((a) => a.finish());
       }
-      card.style.transform = place();
+      card.style.transform = lean();
       const g = dx < 0 ? AGAIN : GOOD;
       verdict.textContent = g === AGAIN ? t('Again') : practice ? t('Got it') : t('Good');
       verdict.className = `verdict on g${g}${Math.abs(dx) > SWIPE ? ' sure' : ''}`;
@@ -607,11 +612,11 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
       card.removeEventListener('pointerup', end);
       card.removeEventListener('pointercancel', end);
       if (!swiping || mine !== turn) return;
-      const at = place();
+      const at = lean();
       if (e.type === 'pointerup' && Math.abs(dx) > SWIPE) return grade(dx < 0 ? AGAIN : GOOD, at);
       card.style.transform = '';
       verdict.className = 'verdict';
-      if (!reduced()) card.animate([{ transform: at }, { transform: 'none' }], { duration: 260, easing: IN });
+      animate(card, [{ transform: at }, { transform: 'none' }], { duration: 260, easing: IN });
     };
     card.addEventListener('pointermove', follow);
     card.addEventListener('pointerup', end);
@@ -628,10 +633,7 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
 
   return {
     /** Whether the answers reach the server: say so when they don't. */
-    unsaved(message) {
-      status.textContent = message || '';
-      status.hidden = !message;
-    },
+    unsaved: notice.show,
     get over() {
       return done;
     },

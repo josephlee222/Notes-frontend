@@ -2,14 +2,13 @@
 export default {
   Yes: '是',
   No: '否',
-  Undo: '撤销',
   Undone: '已撤销',
   Copy: '复制',
-  Copied: '已复制',
   'Couldn’t copy it': '无法复制',
   'Couldn’t save that. Try again.': '无法保存。请重试。',
   Total: '合计',
   Table: '表格',
+  'Tables and charts': '表格和图表',
   'Table with sums': '计算表格',
   Chart: '图表',
   Calculation: '计算',
@@ -44,7 +43,6 @@ export default {
   'Show all {n} rows': '显示全部 {n} 行',
   '{n} cells': '{n} 个单元格',
   'Not counted: this isn’t read as a number': '未计入：无法识别为数字',
-  Name: '名称',
   Sort: '排序',
 
   // Typing in it
@@ -86,7 +84,6 @@ export default {
   'Latest first': '从晚到早',
   'A to Z': '升序',
   'Z to A': '降序',
-  Rename: '重命名',
   'Change formula': '更改公式',
   'Add a formula': '添加公式',
   'Move left': '左移',
@@ -154,7 +151,6 @@ export default {
   // The side panel
   'The table was changed or deleted meanwhile, so it stays as it is.': '表格刚刚被更改或删除，因此保持原样。',
   'That was a lot of changes at once. Wait a minute and try again.': '短时间内更改太多。请稍等一分钟再试。',
-  'You can only view this note.': '你只能查看这条笔记。',
   'Couldn’t change the note. Try again.': '无法更改笔记。请重试。',
   'Let it calculate': '让它计算',
   'Add a chart': '添加图表',

@@ -1,5 +1,5 @@
+import { addDays } from 'notes-kit';
 import { describe, expect, it } from 'vitest';
-import { addDays } from './days.js';
 import { brightest, tally, weekdays } from './figures.js';
 
 const run = (from, moods) => moods.map((mood, i) => ({ day: addDays(from, i), mood, words: '' })).filter((d) => d.mood);

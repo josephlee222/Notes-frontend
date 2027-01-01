@@ -1,55 +1,39 @@
 // The columns of a board: heads, the cards in them, and the box a new card is typed in.
-import { addCard, addNote, fold, findNotes } from './actions.js';
+import { button, el, grow, icon, onKeys, place, t, titleOf, tn } from 'notes-kit';
+import ADD from 'notes-kit/icons/Add';
+import LABEL from 'notes-kit/icons/LabelOutlined';
+import MORE from 'notes-kit/icons/MoreVert';
+import { addCard, addNote, fold, findNotes, roomForColumn } from './actions.js';
 import { strayColumns } from './board.js';
 import { makeCard, updateCard } from './cards.js';
-import { grow, h, icon } from './dom.js';
-import { t, tn } from './i18n.js';
 import { isFiltering, isFolded, isShown, render, state } from './state.js';
-import { onKeys } from './ui.js';
 
 /** A card's node by the note's id. Kept between draws. */
 export const cardNodes = new Map();
 const columnNodes = new Map();
 
-export function makeColumn(id) {
+function makeColumn(id) {
   const parts = {
-    dot: h('span', { class: 'dot' }),
-    name: h('h2', {}),
-    count: h('span', { class: 'count' }),
-    list: h('ul', { class: 'cards' }),
-    empty: h('p', { class: 'empty', hidden: true }),
-    add: h('button', { type: 'button', class: 'add', 'data-do': 'add' }, icon('add'), t('Add a card')),
+    dot: el('span', { class: 'dot' }),
+    name: el('h2'),
+    count: el('span', { class: 'count' }),
+    more: button(t('More'), { icon: MORE, round: true, class: 'more', 'aria-haspopup': 'menu', 'data-do': 'column' }),
+    empty: el('p', { class: 'empty', hidden: true }),
+    list: el('ul', { class: 'cards' }),
+    add: button(t('Add a card'), { icon: ADD, class: 'add', 'data-do': 'add' }),
   };
-  const more = h('button', { type: 'button', class: 'more', 'aria-haspopup': 'menu', 'data-do': 'column', title: t('More') }, icon('more'));
-  const node = h(
-    'section',
-    { class: 'column', 'data-column': id },
-    h('header', {}, parts.dot, parts.name, parts.count, more),
-    parts.list,
-    h('div', { class: 'foot' }, parts.add),
-  );
-  parts.list.before(parts.empty);
-  node.parts = { ...parts, more };
+  const node = el('section', { class: 'column', 'data-column': id }, el('header', null, parts.dot, parts.name, parts.count, parts.more), parts.empty, parts.list, el('div', { class: 'foot' }, parts.add));
+  node.parts = parts;
   return node;
 }
 
-/** Bring the columns up to date. Gives the nodes of the cards that show, and the last column's. */
-export function updateColumns(root) {
+/** Bring the columns up to date, with `end` after the last one. Gives the nodes of the cards that show. */
+export function updateColumns(root, end) {
   const { board, cards, lists, loaded } = state;
-  const used = new Set();
   const shown = [];
-  let after = null;
-  // (Moving a node takes its focus away, so only what is out of place moves.)
-  const put = (parent, node, prev) => {
-    const next = prev ? prev.nextSibling : parent.firstChild;
-    if (next !== node) parent.insertBefore(node, next);
-  };
   for (const column of board.columns) {
-    let node = columnNodes.get(column.id);
-    if (!node) columnNodes.set(column.id, (node = makeColumn(column.id)));
-    used.add(column.id);
-    put(root, node, after);
-    after = node;
+    if (!columnNodes.has(column.id)) columnNodes.set(column.id, makeColumn(column.id));
+    const node = columnNodes.get(column.id);
     const { dot, name, count, list, empty, add, more } = node.parts;
     const ids = lists[column.id] || [];
     const visible = ids.filter((id) => cards.has(id) && isShown(id));
@@ -69,38 +53,30 @@ export function updateColumns(root) {
     unfold(node, column, folded);
 
     // (A folded one draws none of its cards: a long list of finished ones costs nothing.)
-    const drawn = folded ? [] : visible;
-    if (!loaded && !visible.length) {
-      if (!list.children.length) list.append(...Array.from({ length: 1 + (board.columns.indexOf(column) % 3) }, () => h('li', { class: 'skeleton' })));
-    } else list.querySelectorAll('.skeleton').forEach((n) => n.remove());
-    let prev = null;
-    for (const id of drawn) {
+    const drawn = (folded ? [] : visible).map((id) => {
       const card = cards.get(id);
-      let c = cardNodes.get(id) || (card.was && cardNodes.get(card.was));
-      if (!c) c = makeCard(id);
-      if (card.was) cardNodes.delete(card.was);
+      const c = cardNodes.get(id) || cardNodes.get(card.was) || makeCard(id);
+      cardNodes.delete(card.was);
       cardNodes.set(id, c);
       updateCard(c, card, column);
-      put(list, c, prev);
-      prev = c;
-      shown.push(c);
-    }
+      return c;
+    });
+    shown.push(...drawn);
+    if (loaded || visible.length) place(list, drawn);
+    else if (!list.children.length) list.append(...Array.from({ length: 1 + (board.columns.indexOf(column) % 3) }, () => el('li', { class: 'skeleton' })));
     empty.hidden = !loaded || !!visible.length || folded;
     if (!empty.hidden) empty.textContent = isFiltering() ? (ids.length ? t('No card matches') : t('No cards')) : cards.size || column !== board.columns[0] ? t('No cards') : t('Add the first card below. Each card is a note, so it is in Notes, too.');
     adding(node, column, add);
   }
-  for (const [id, node] of columnNodes) {
-    if (used.has(id)) continue;
-    node.remove();
-    columnNodes.delete(id);
-  }
+  for (const id of columnNodes.keys()) if (!board.columns.some((c) => c.id === id)) columnNodes.delete(id);
+  place(root, [...board.columns.map((c) => columnNodes.get(c.id)), end]);
   const now = new Set(shown);
   for (const [id, n] of cardNodes) {
     if (now.has(n)) continue;
     cardNodes.delete(id);
     n.remove();
   }
-  return { shown, after };
+  return shown;
 }
 
 /** A folded column opens with a click or Enter anywhere on it. */
@@ -134,21 +110,21 @@ export function startAdding(column) {
   columnNodes.get(column.id)?.querySelector('.new textarea')?.focus();
 }
 
-function adding(node, column, button) {
+function adding(node, column, add) {
   const box = node.querySelector('.new');
   const on = state.adding?.column === column.id;
-  button.hidden = on;
+  add.hidden = on;
   if (on === !!box) return;
-  if (on) button.before(newCard(column));
+  if (on) add.before(newCard(column));
   else box.remove();
 }
 
 function newCard({ id }) {
   // (The column may be renamed meanwhile.)
   const column = () => state.board.columns.find((c) => c.id === id);
-  const area = grow(h('textarea', { rows: 2, placeholder: t('What needs doing?'), 'aria-label': t('New card in {column}', { column: column().name }), maxLength: 2000, enterkeyhint: 'done' }));
-  const found = h('ul', { class: 'found', hidden: true, 'aria-label': t('Notes you have') });
-  const root = h('div', { class: 'new' }, area, found, h('p', { class: 'hint' }, t('Enter to add, Shift+Enter for a new line')));
+  const area = grow(el('textarea', { rows: 2, placeholder: t('What needs doing?'), 'aria-label': t('New card in {column}', { column: column().name }), maxLength: 2000, enterkeyhint: 'done' }));
+  const found = el('ul', { class: 'found', hidden: true, 'aria-label': t('Notes you have') });
+  const root = el('div', { class: 'new' }, area, found, el('p', { class: 'hint' }, t('Enter to add, Shift+Enter for a new line')));
   const end = (focus) => {
     if (state.adding?.column !== id) return;
     state.adding = null;
@@ -186,11 +162,7 @@ function newCard({ id }) {
     timer = setTimeout(async () => {
       const list = await findNotes(query).catch(() => []);
       if (asked !== query || !root.isConnected) return;
-      found.replaceChildren(
-        ...list.map((n) =>
-          h('li', {}, h('button', { type: 'button', onclick: () => (clear(), addNote(column(), n)) }, icon('add'), h('span', {}, n.title?.trim() || t('Untitled')))),
-        ),
-      );
+      found.replaceChildren(...list.map((n) => el('li', null, el('button', { type: 'button', onclick: () => (clear(), addNote(column(), n)) }, icon(ADD), el('span', null, titleOf(n))))));
       found.hidden = !list.length;
     }, 250);
   });
@@ -209,10 +181,11 @@ function newCard({ id }) {
 
 // ---- After the last column -------------------------------------------------------------------------------------------
 
-/** Labels under the board that aren't columns yet, to make into one. */
-export function strays() {
-  if (!state.loaded) return [];
-  return strayColumns(state.board, [...state.cards.values()]).map((s) =>
-    h('button', { type: 'button', class: 'stray', 'data-do': 'stray', 'data-name': s.name, title: t('Notes have this label, but it isn’t a column yet') }, icon('label'), h('span', {}, s.name), h('small', {}, tn(s.count, '{n} note', '{n} notes'))),
+/** What is there to make columns with: labels under the board that aren't one yet, and a button for a new one. */
+export function tail() {
+  if (!state.loaded || !roomForColumn()) return [];
+  const strays = strayColumns(state.board, [...state.cards.values()]).map((s) =>
+    el('button', { type: 'button', class: 'stray', 'data-do': 'stray', 'data-name': s.name, title: t('Notes have this label, but it isn’t a column yet') }, icon(LABEL), el('span', null, s.name), el('small', null, tn(s.count, '{n} note', '{n} notes'))),
   );
+  return [...strays, button(t('Add a column'), { icon: ADD, class: 'add-column', 'data-do': 'add-column' })];
 }

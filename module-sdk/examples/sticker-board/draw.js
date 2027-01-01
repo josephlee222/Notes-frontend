@@ -1,12 +1,14 @@
 // Drawing by hand: the pens, and the line under the finger. A line is drawn on a canvas over the board while it grows, which stays quick
 // however long it gets; let go, it becomes a few smooth curves (strokes.js) in a thing on the board.
+import MARKER from 'notes-kit/icons/BorderColorOutlined';
+import PEN from 'notes-kit/icons/CreateOutlined';
+import { button, el, t } from 'notes-kit';
 import { penColour, PENS } from './colours.js';
-import { el, iconButton } from './dom.js';
-import { t } from './i18n.js';
 import { clamp, turned } from './geometry.js';
 import { strokesAt } from './kinds.js';
 import { doodleOf, write } from './strokes.js';
 
+const ERASER = 'm16.24 3.56 4.95 4.94c.78.79.78 2.05 0 2.84L12 20.53a4.01 4.01 0 0 1-5.66 0L2.81 17c-.78-.79-.78-2.05 0-2.84l10.6-10.6c.79-.78 2.05-.78 2.83 0M4.22 15.58l3.54 3.53c.78.79 2.04.79 2.83 0l3.53-3.53-4.95-4.95z';
 const WIDTHS = { pen: [3, 6, 12], marker: [12, 20, 34] };
 /** A drawing with more lines than this goes on as another one. */
 const MOST = 250;
@@ -30,12 +32,12 @@ export function createDrawing({ canvas, board, newId, ink, onEnd }) {
 
   // ---- Its bar ----
 
-  const pick = (name, label, props) => iconButton(name, label, () => set({ tool: props.value }), { 'data-tool': props.value });
-  const tools = [pick('pen', t('Pen'), { value: 'pen' }), pick('marker', t('Marker'), { value: 'marker' }), pick('eraser', t('Eraser'), { value: 'eraser' })];
+  const pick = (name, path, label) => button(label, { icon: path, round: true, 'data-tool': name, onclick: () => set({ tool: name }) });
+  const tools = [pick('pen', PEN, t('Pen')), pick('marker', MARKER, t('Marker')), pick('eraser', ERASER, t('Eraser'))];
   const colours = PENS.map((p) => el('button', { type: 'button', class: 'dot', 'aria-label': t(p.name), title: t(p.name), 'data-colour': p.id, style: { '--dot': p.colour === 'ink' ? 'var(--ink)' : p.colour }, onclick: () => set({ colour: p.id }) }));
   const names = [t('Thin'), t('Medium'), t('Thick')];
-  const widths = names.map((label, i) => el('button', { type: 'button', class: 'round width', 'aria-label': label, title: label, onclick: () => set({ width: i }) }, el('span', { style: { '--thick': `${[4, 8, 14][i]}px` } })));
-  const node = el('div', { class: 'float pens', role: 'group', 'aria-label': t('Drawing'), hidden: true }, el('div', { class: 'row colours' }, colours), el('div', { class: 'row' }, tools, el('span', { class: 'line' }), widths, el('button', { type: 'button', class: 'text primary', onclick: () => drawing.stop() }, t('Done'))));
+  const widths = names.map((label, i) => el('button', { type: 'button', class: 'button round width', 'aria-label': label, title: label, onclick: () => set({ width: i }) }, el('span', { style: { '--thick': `${[4, 8, 14][i]}px` } })));
+  const node = el('div', { class: 'float pens', role: 'group', 'aria-label': t('Drawing'), hidden: true }, el('div', { class: 'row colours' }, colours), el('div', { class: 'row' }, tools, el('span', { class: 'line' }), widths, button(t('Done'), { class: 'primary', onclick: () => drawing.stop() })));
 
   function set(next) {
     if (next.tool) tool = next.tool;

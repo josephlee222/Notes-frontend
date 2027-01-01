@@ -1,87 +1,83 @@
 // The side panel: which column the open note is in, and what else is there. Picking a column moves the note.
+import { animate, el, icon, keepFocus, oncePerFrame, refill, start, t, titleOf } from 'notes-kit';
+import LOCK from 'notes-kit/icons/LockOutlined';
+import { notes, onContext, ui } from 'notes-sdk';
 import { columnOf, moveLabels, withLabels } from './board.js';
-import { animate, h, icon } from './dom.js';
-import { speak, t, titleOf } from './i18n.js';
-import { boardPills, columnButtons, placeOf } from './note.js';
-import { connect, notes, onContext, ui } from './notes-sdk.js';
-import { readBoards, readColumn, readView } from './store.js';
+import { pickers, placeOf } from './note.js';
+import { lastBoard, problem, readBoards, readColumn } from './store.js';
+import { texts } from './texts.js';
 
-const where = document.getElementById('where');
-const more = document.getElementById('more');
+const where = el('section', { id: 'where' });
+const more = el('section', { id: 'more', 'aria-live': 'polite' });
 let boards = [];
 let board = null; // the one shown; the note may be on another, or on none
 let note = null; // the note as last read
 let id = null;
 let saving = false;
-let kept = null; // the button that had the focus before a move: buttons are off while it is saved
-let others = ''; // what is drawn below, so a refresh with the same cards doesn't blink
+let drawn = ''; // the board and the column whose cards are listed
 
-const skeletons = (n) => Array.from({ length: n }, () => h('div', { class: 'skeleton' }));
+const columnNow = () => board.columns[columnOf(board, note.tags)];
 
-function draw() {
-  const at = board.columns[columnOf(board, note.tags)];
-  const focus = document.activeElement?.dataset;
-  const key = focus?.column ? `[data-column="${focus.column}"]` : focus?.board ? `[data-board="${focus.board}"]` : document.activeElement === document.body && document.hasFocus() ? kept : null;
-  kept = saving ? key : null;
-  where.replaceChildren(
-    ...[
-      boardPills(boards, board, (b) => ((board = b), (others = ''), draw(), drawOthers())),
-      columnButtons(board, at, move, saving),
-      at && h('button', { type: 'button', class: 'off', 'data-column': 'off', disabled: saving, onclick: () => move(null) }, icon('off'), t('Take off the board')),
-      !board.columns.length && h('p', {}, t('This board has no columns yet.')),
-    ].filter(Boolean),
-  );
-  if (key) (where.querySelector(key) || where.querySelector('[data-column]'))?.focus();
-}
+// (The buttons are made anew: not in the middle of a press, which would be lost.)
+const draw = oncePerFrame(
+  () => {
+    if (!note) return; // (another one was opened since)
+    const onBoard = (b) => {
+      board = b;
+      draw();
+      drawOthers().catch(() => {});
+    };
+    keepFocus(where, () => where.replaceChildren(...pickers(boards, { board, column: columnNow() }, { onBoard, onColumn: move, busy: saving })), () => where.querySelector('.pick button'));
+  },
+  { hold: true },
+);
 
 async function drawOthers() {
-  const column = board.columns[columnOf(board, note.tags)];
+  const column = columnNow();
+  const at = column && `${board.id}/${column.id}`;
   if (!column) {
-    others = '';
-    more.replaceChildren(...(board.columns.length ? [h('p', {}, t('Pick a column to put this note on the board.'))] : []));
+    drawn = '';
+    const hint = board.columns.length ? t('Pick a column to put this note on the board.') : '';
+    refill(more, hint, () => (hint ? el('p', null, hint) : null));
     return;
   }
   const now = board;
   const list = await readColumn(board, column);
-  if (board !== now || columnOf(board, note.tags) !== board.columns.indexOf(column)) return;
+  if (board !== now || columnNow() !== column) return;
   const rest = list.filter((n) => n.id !== id);
-  const key = JSON.stringify([board.id, column.id, column.name, rest.map((n) => [n.id, n.title])]);
-  if (others === key) return;
-  const fresh = !others.startsWith(JSON.stringify([board.id, column.id]).slice(0, -1));
-  others = key;
-  more.replaceChildren(
-    h('h2', {}, t('Also in {column}', { column: column.name })),
-    rest.length ? h('div', { class: 'others' }, rest.map((n) => h('button', { type: 'button', 'data-color': n.color || '', onclick: () => ui.openNote(n.id) }, n.locked && icon('lock'), h('span', { class: 'label' }, titleOf(n))))) : h('p', {}, t('Nothing else yet.')),
-  );
-  if (fresh) animate(more, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }]);
+  // (With the same cards it doesn't blink.)
+  const others = () => rest.map((n) => el('button', { type: 'button', class: 'button', 'data-color': n.color || '', onclick: () => ui.openNote(n.id) }, n.locked && icon(LOCK), el('span', { class: 'label' }, titleOf(n))));
+  refill(more, JSON.stringify([at, column.name, rest.map((n) => [n.id, n.title])]), () => [el('h2', null, t('Also in {column}', { column: column.name })), rest.length ? el('div', { class: 'others' }, others()) : el('p', null, t('Nothing else yet.'))]);
+  if (at !== drawn) animate(more, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }]);
+  drawn = at;
 }
 
 async function load(now) {
   if (now.id !== id) {
     note = null;
-    others = '';
-    where.replaceChildren(...skeletons(3));
-    more.replaceChildren();
+    drawn = '';
+    where.replaceChildren(...Array.from({ length: 3 }, () => el('div', { class: 'skeleton' })));
+    refill(more, '', () => null);
   }
   id = now.id;
   try {
     const first = !boards.length;
-    const [read, kept, view] = await Promise.all([notes.get(now.id), readBoards(), first ? readView() : null]);
+    const [read, all, last] = await Promise.all([notes.get(now.id), readBoards(), first && lastBoard()]);
     if (now.id !== id || saving) return;
-    boards = kept;
-    board = boards.find((b) => b.id === (board?.id || view?.board)) || boards[0];
+    boards = all;
+    board = boards.find((b) => b.id === (board?.id || last)) || boards[0];
     // The board the note is on, unless the person is looking at another for this note.
     if (!note) board = placeOf(boards, read.tags, board).board;
     note = read;
     draw();
     await drawOthers();
   } catch (e) {
-    if (now.id === id && !note) where.replaceChildren(h('p', {}, e.code === 'locked' ? t('Locked notes stay off the board.') : t("Couldn't read this note. It loads again when it changes.")));
+    if (now.id === id && !note) where.replaceChildren(el('p', null, e.code === 'locked' ? t('Locked notes stay off the board.') : t("Couldn't read this note. It loads again when it changes.")));
   }
 }
 
 async function move(column) {
-  if (saving || column === board.columns[columnOf(board, note.tags)]) return;
+  if (saving || column?.id === columnNow()?.id) return;
   const was = note;
   const fields = moveLabels(board, [note], column);
   saving = true;
@@ -89,21 +85,24 @@ async function move(column) {
   draw();
   try {
     const { notes: saved, failed } = await notes.updateMany([note.id], fields);
-    if (failed.length) throw new Error(failed[0].code);
+    if (failed.length) throw failed[0];
     if (saved[0].id === id) note = { ...note, ...saved[0] };
   } catch (e) {
     if (was.id === id) note = was;
-    ui.toast(e.code === 'rate_limited' ? t('That was a lot of changes at once. Wait a minute and try again.') : t("Couldn't move the note. Try again."));
+    ui.toast(problem(e, t("Couldn't move the note. Try again.")));
   }
   saving = false;
-  if (!note) return;
+  if (!note) return void load({ id }); // (another note is open by now)
   draw();
   drawOthers().catch(() => {});
 }
 
-connect().then(async ({ language }) => {
-  await speak(language);
-  onContext((c) => c.note && load(c.note));
-  // Cards moved elsewhere: the list of what else is in this column. (The open note itself comes with the context.)
-  notes.onChange((list) => note && !saving && list.some((n) => n.id !== id) && drawOthers().catch(() => {}));
+start({
+  texts,
+  run() {
+    document.body.append(el('main', null, where, more));
+    onContext((c) => c.note && load(c.note));
+    // Cards moved elsewhere: the list of what else is in this column. (The open note itself comes with the context.)
+    notes.onChange((list) => note && !saving && list.some((n) => n.id !== id) && drawOthers().catch(() => {}));
+  },
 });

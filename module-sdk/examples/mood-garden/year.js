@@ -1,12 +1,14 @@
 // The year: a small garden for each month, and what the year was like. A small garden is a few shapes for all its days
 // together, so a whole year is drawn in a moment.
-import { daysOf, monthOf, monthsOf, weekdayOf, weeksOf } from './days.js';
-import { el, ICONS, picture, rise, say } from './dom.js';
+import BEFORE from 'notes-kit/icons/ChevronLeft';
+import AFTER from 'notes-kit/icons/ChevronRight';
+import { commas, el, enter, keepFocus, num, refill, say, t, tn } from 'notes-kit';
+import { daysOf, monthName, monthOf, monthShort, monthsOf, weekdayName, weekdayOf, weeksOf, yearName, yearOf } from './days.js';
 import { brightest, weekdays } from './figures.js';
 import { plantPicture } from './garden.js';
 import { bouquet } from './month.js';
 import { MOODS, moodOf } from './moods.js';
-import { monthName, monthShort, num, t, tn, together, weekdayName, yearName } from './words.js';
+import { picture } from './picture.js';
 
 const n = (x) => Math.round(x * 10) / 10;
 const dot = (x, y, r) => `M${n(x - r)} ${n(y)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
@@ -48,22 +50,21 @@ function smallGarden(month, days, ready, today) {
 }
 
 export function createYearPage({ store, go, today, openMonth }) {
-  let year = today().slice(0, 4);
-  let drawn = '';
+  let year = yearOf(today());
   const months = el('div', { class: 'months' });
   const below = el('div', { class: 'year-cards' });
   const node = el('div', { class: 'year-page', role: 'group', tabindex: '-1' }, months, below);
 
-  const now = () => today().slice(0, 4);
+  const now = () => yearOf(today());
   const first = () => {
-    const [oldest] = store.months;
-    return oldest && oldest.slice(0, 4) < now() ? oldest.slice(0, 4) : now();
+    const oldest = yearOf(store.months[0] || now());
+    return oldest < now() ? oldest : now();
   };
   function show(next, way = 0) {
     year = next;
     go.read(monthsOf(year));
     draw();
-    if (way) rise(node);
+    if (way) enter(node);
   }
 
   function turn(way) {
@@ -84,10 +85,24 @@ export function createYearPage({ store, go, today, openMonth }) {
         { class: 'bouquet week-days' },
         week.map((w, i) => {
           const mood = w.days ? MOODS[Math.round(w.mean) - 1] : null;
-          return el('li', { class: i === best ? 'best' : '' }, el('span', { class: 'pot' }, mood && plantPicture(mood.id, `week ${i}`)), el('span', { 'aria-hidden': 'true' }, weekdayName(i, 'short')), el('span', { class: 'sr' }, together(weekdayName(i, 'long'), mood ? t(mood.name) : t('nothing planted'))));
+          return el('li', { class: i === best ? 'best' : '' }, el('span', { class: 'pot' }, mood && plantPicture(mood.id, `week ${i}`)), el('span', { 'aria-hidden': 'true' }, weekdayName(i, 'short')), el('span', { class: 'sr' }, commas(weekdayName(i, 'long'), mood ? t(mood.name) : t('nothing planted'))));
         }),
       ),
     );
+  }
+
+  const smallMonth = (m, days, day) => {
+    const ready = store.ready(m);
+    return el(
+      'button',
+      { class: `small${m === monthOf(day) ? ' now' : ''}`, type: 'button', disabled: m > monthOf(day), 'data-key': m, 'aria-label': commas(monthName(m), ready && tn(days.length, '{n} day planted', '{n} days planted')), onclick: () => openMonth(m) },
+      el('span', { class: 'small-head' }, el('strong', null, monthShort(m)), days.length > 0 && el('span', null, num(days.length))),
+      smallGarden(m, days, ready, day),
+    );
+  };
+  function about(all) {
+    if (!all.length) return el('section', { class: 'card quiet' }, el('h2', null, t('Nothing grows here yet')), el('p', null, t('Every day you plant shows here, a small garden for each month.')));
+    return [el('section', { class: 'card' }, el('h2', null, yearName(year)), el('p', { class: 'when' }, tn(all.length, '{n} day planted', '{n} days planted')), bouquet(all)), all.length >= 7 && weekCard(all)];
   }
 
   function draw() {
@@ -95,32 +110,8 @@ export function createYearPage({ store, go, today, openMonth }) {
     const here = names.map((m) => store.daysIn(m));
     const day = today();
     const is = JSON.stringify([year, day, here.map((d) => d.map((x) => [x.day, x.mood])), names.map(store.ready)]);
-    if (is !== drawn) {
-      drawn = is;
-      const focused = months.contains(document.activeElement) ? document.activeElement.dataset.month : null;
-      months.replaceChildren(
-        ...names.map((m, i) => {
-          const later = m > monthOf(day);
-          const count = here[i].length;
-          return el(
-            'button',
-            { class: `small${m === monthOf(day) ? ' now' : ''}`, type: 'button', disabled: later, 'data-month': m, 'aria-label': together(monthName(m), store.ready(m) && tn(count, '{n} day planted', '{n} days planted')), onclick: () => openMonth(m) },
-            el('span', { class: 'small-head' }, el('strong', null, monthShort(m)), count > 0 && el('span', null, num(count))),
-            smallGarden(m, here[i], store.ready(m), day),
-          );
-        }),
-      );
-      if (focused) months.querySelector(`[data-month="${focused}"]`)?.focus({ preventScroll: true });
-      const all = here.flat();
-      const ready = names.every(store.ready);
-      below.replaceChildren(
-        ...(!ready
-          ? []
-          : all.length
-            ? [el('section', { class: 'card' }, el('h2', null, yearName(year)), el('p', { class: 'when' }, tn(all.length, '{n} day planted', '{n} days planted')), bouquet(all)), all.length >= 7 && weekCard(all)].filter(Boolean)
-            : [el('section', { class: 'card quiet' }, el('h2', null, t('Nothing grows here yet')), el('p', null, t('Every day you plant shows here, a small garden for each month.')))]),
-      );
-    }
+    keepFocus(months, () => refill(months, is, () => names.map((m, i) => smallMonth(m, here[i], day))));
+    refill(below, is, () => names.every(store.ready) && about(here.flat()));
     go.bar();
   }
 
@@ -133,8 +124,8 @@ export function createYearPage({ store, go, today, openMonth }) {
       title: yearName(year),
       depth: 1,
       actions: [
-        { id: 'before', icon: ICONS.before, label: t('Previous year'), stay: true, disabled: year <= first(), onPress: () => turn(-1) },
-        { id: 'after', icon: ICONS.after, label: t('Next year'), stay: true, disabled: year >= now(), onPress: () => turn(1) },
+        { id: 'before', icon: BEFORE, label: t('Previous year'), stay: true, disabled: year <= first(), onPress: () => turn(-1) },
+        { id: 'after', icon: AFTER, label: t('Next year'), stay: true, disabled: year >= now(), onPress: () => turn(1) },
       ],
     }),
   };
