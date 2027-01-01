@@ -83,9 +83,13 @@ describe('what a module runs on', () => {
     await kitFiles(withPart('clock', 'card'));
     expect(fetch).toHaveBeenCalledTimes(6);
   });
-  it('stays small, as every module has it in its package', async () => {
+  it('gives the same names in both, and stays small, as every module has it in its package', async () => {
     const root = join(import.meta.dirname, '..');
     const files = await buildAlone(root, JSON.parse(readFileSync(join(root, 'module.json'), 'utf8')));
+    // (Whoever runs on one of them can run on the other.)
+    const given = (name) => /export\s*\{([^{}]*)\};?\s*$/.exec(new TextDecoder().decode(files.get(`standalone/${name}`)))[1].split(',').map((one) => one.split(' as ').at(-1).trim()).sort();
+    expect(given('made.js')).toEqual(expect.arrayContaining(['start', 'when', '$onData']));
+    expect(given('made-all.js')).toEqual(given('made.js'));
     const size = (name) => gzipSync(files.get(`standalone/${name}`)).length / 1024;
     expect(size('made.js')).toBeLessThan(36);
     expect(size('made.css')).toBeLessThan(7);
