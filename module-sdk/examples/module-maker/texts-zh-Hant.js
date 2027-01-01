@@ -2337,4 +2337,7 @@ export default {
   'Keeps how it stands in': '狀態儲存到',
   'Then it goes on when the module is closed and opened again.': '這樣關閉模組再開啟後，計時也會繼續。',
   'Show its buttons': '顯示按鈕',
+  Photo: '相片',
+  'A picture that the person adds, from their device or the camera.': '由使用者加入的圖片，來自裝置或相機。',
+  'Keeps its address in': '網址儲存到',
 };

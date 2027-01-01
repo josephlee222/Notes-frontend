@@ -90,6 +90,7 @@ describe('the package', () => {
     expect(permissionsOf(setLogic(p, 'main', { text: "// notes.create\nlabels.list(); say('notes.update')" }))).toEqual(['labels.read', 'storage']);
     expect(permissionsOf(putPart(p, newPart(p, 'notes'), { screen: 'main' }))).toEqual(['notes.read', 'storage', 'events']);
     // (Two slashes in a text are no comment, and what is in ${…} is done, too.)
+    expect(permissionsOf(putPart(p, newPart(p, 'photo'), { screen: 'main' }))).toEqual(['storage', 'uploads']);
     const needs = (text) => permissionsOf(setLogic({ ...p, data: {} }, 'main', { text }));
     expect([needs('go(`https://a.example/${x}`); labels.list();'), needs('t(`${await labels.list()}`);'), needs('notes?.get(id);')]).toEqual([['labels.read'], ['labels.read'], ['notes.read']]);
     expect([needs("toast('{note.title} was counted');"), needs("// '{note.title}'\nt('{notes}');")]).toEqual([['notes.read'], []]);

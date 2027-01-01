@@ -6,6 +6,7 @@ import { LONG } from '../words/languages.js';
 import { callLine } from './calls.js';
 import { makePlayer } from './player.js';
 import { labelOf, languageFor, makeRun } from './run.js';
+import { smaller } from './shrink.js';
 
 const AFTER = 700; // ms after the last change
 const ANSWER = 40; // ms that the made-up server takes
@@ -79,8 +80,9 @@ export function usePlayer({ project, store, state: settings, place, language, to
           return store.server.answer(method, params);
         },
         upload: async (file) => {
-          const size = await createImageBitmap(file).catch(() => null);
-          return { id: 'picture', url: await readFile(file), width: size?.width, height: size?.height, size: file.size, mime_type: file.type };
+          const small = await smaller(file);
+          const size = await createImageBitmap(small).catch(() => null);
+          return { id: 'picture', url: await readFile(small), width: size?.width, height: size?.height, size: small.size, mime_type: small.type };
         },
         onCall(call) {
           const line = callLine(call, latest.was);
