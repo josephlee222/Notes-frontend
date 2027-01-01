@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { connectModule, isAbout, isWrite, makesNote, safeAppPath, SERVER_METHODS } from './bridge';
+import { connectModule, isAbout, isWrite, makesNote, safeAppPath, SERVER_METHODS, wentInside } from './bridge';
 import { fileName, isPackage, packageName, pictureType, sendInTurn } from './pictures';
 import { codeRenderers, customNav, missingConsent, noteMenuItems } from './info';
 import { permissionLong, permissionShort, slotText } from './words';
@@ -27,6 +27,12 @@ function setup(over = {}) {
 const req = (id, method, params) => ({ jsonrpc: '2.0', id, method, params });
 
 describe('module bridge', () => {
+  it('knows in Safari, too, that the focus went from the app’s own button into a module', () => {
+    const body = {};
+    const at = (activeElement, here = true) => wentInside({ body, hasFocus: () => here, activeElement });
+    // Safari goes on naming the button; the others name the frame, or nothing yet. And without the focus the whole window lost it.
+    expect([at({ tagName: 'BUTTON' }), at({ tagName: 'IFRAME' }), at(body), at(null), at({ tagName: 'BUTTON' }, false)]).toEqual([true, false, false, false, false]);
+  });
   it('says hello with the host API, theme and permissions', async () => {
     const t = setup();
     await t.send(req(1, 'host.hello'));

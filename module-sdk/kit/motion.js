@@ -19,8 +19,8 @@ export function animate(node, frames, options) {
 export const enter = (node, { way = 0, delay = 0 } = {}) =>
   animate(node, [{ opacity: 0, transform: way ? `translateX(${way * 24}px)` : 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { delay, fill: 'backwards' });
 
-/** Something goes: it can't be used any more, fades, and is taken off the page. */
-export function leave(node, { frames = [{ opacity: 1 }, { opacity: 0 }], duration = 120 } = {}) {
+/** Something goes: it can't be used any more, fades, and is taken off the page. The rest is for animate(): duration, easing. */
+export function leave(node, { frames = [{ opacity: 1 }, { opacity: 0 }], ...rest } = {}) {
   node.inert = true;
-  return animate(node, frames, { duration, fill: 'forwards' }).then(() => node.remove());
+  return animate(node, frames, { duration: 120, ...rest, fill: 'forwards' }).then(() => node.remove());
 }

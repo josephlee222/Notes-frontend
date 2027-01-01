@@ -9,7 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const quiet = (name) => name === 'node_modules' || name === '.git' || name === '.DS_Store' || /\.zip$|\.test\.(?:m?js|jsx)$/.test(name);
 
 /**
- * { files, leftOut }: Map of path -> bytes, and what was left out of it. A module that uses JSX or a library is joined first (build.mjs, which throws
+ * { files, leftOut, pages }: Map of path -> bytes, what was left out of it, and how much each page fetches (of one that was joined). A module that uses JSX or a library is joined first (build.mjs, which throws
  * when that can't be done). Any other goes in as it is, with the newest notes-sdk.js.
  */
 export async function filesOf(root) {
@@ -35,5 +35,5 @@ export async function filesOf(root) {
   } catch {
     return { files, leftOut }; // (rules.mjs says what is wrong with it)
   }
-  return { files: await build(root, manifest), leftOut: [] };
+  return { leftOut: [], ...(await build(root, manifest)) };
 }

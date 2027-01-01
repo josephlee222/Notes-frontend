@@ -8,7 +8,7 @@ import { VISITORS } from './visitors.js';
 
 describe('the texts', () => {
   it('have a translation each in every language, and none is left over', () => {
-    expect(checkWords(import.meta.dirname, TEXTS, ['Mood garden', ...MOODS.flatMap((m) => [m.name, m.day]), ...VISITORS.flatMap((v) => [v.name, v.came])])).toEqual([]);
+    expect(checkWords(import.meta.dirname, TEXTS, [...MOODS.flatMap((m) => [m.name, m.day]), ...VISITORS.flatMap((v) => [v.name, v.came])])).toEqual([]);
   });
   it('write days, months and years as the language does', async () => {
     vi.stubGlobal('document', { documentElement: {} });
