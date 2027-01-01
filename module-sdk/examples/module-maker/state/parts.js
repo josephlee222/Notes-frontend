@@ -5,7 +5,7 @@
 import { storage } from 'notes-sdk';
 import { kept } from 'notes-kit';
 import { shrink, unpack } from './packed.js';
-import { mergeCards, newKey, useCards } from './store.js';
+import { indexKept, mergeCards, newKey, useCards } from './store.js';
 
 export const parts = kept('parts', {}, { merge: mergeCards, store: storage });
 /** They are read along with the project, so that the list of parts has them as it shows. */
@@ -28,12 +28,6 @@ export function partBody(key) {
   return body;
 }
 
-/** Once the list is kept as it is now. Rejects when that fails. */
-async function listKept() {
-  do await parts.flush();
-  while (parts.saving && !parts.error); // (another device wrote meanwhile)
-  if (parts.error) throw parts.error;
-}
 const setCard = (key, card) => parts.set((all) => (card ? { ...all, [key]: card } : Object.fromEntries(Object.entries(all).filter(([one]) => one !== key))));
 /** card: what of it isn't known by the part itself (name, icon, from, part). over: the key of one whose place it takes. Gives a function that makes that undone. */
 export async function savePart(own, card, over) {
@@ -53,7 +47,7 @@ export async function savePart(own, card, over) {
     setCard(key, before);
   };
   try {
-    await listKept();
+    await indexKept(parts);
   } catch (e) {
     if (e.code !== 'storage_full') return back; // (it is tried again by itself)
     await back().catch(() => {}); // (nobody would find it without its card)
@@ -69,7 +63,7 @@ export async function removePart(key) {
   const value = await storage.get(`o:${key}`);
   setCard(key, null);
   // (A card without what it stands for would be worse than the other way round.)
-  await listKept().then(() => storage.delete(`o:${key}`)).catch((e) => {
+  await indexKept(parts).then(() => storage.delete(`o:${key}`)).catch((e) => {
     setCard(key, card);
     throw e;
   });
