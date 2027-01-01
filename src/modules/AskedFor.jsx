@@ -11,7 +11,7 @@ import { lazyDialog } from '../lazyDialog';
 import { useLatest } from '../useLatest';
 import { useLoad } from '../useReset';
 import { Asks } from './packageAsks';
-import { Quote, Tile } from './PackageParts';
+import { Quote, Renames, Tile } from './PackageParts';
 import { translated } from './custom/info';
 import { permissionShort, slotText } from './custom/words';
 
@@ -176,6 +176,7 @@ function AskedCard({ asked, onAsk, onTry }) {
         </Box>
         {!was && <Chip size="small" label={t('New', { ctx: 'module' })} sx={{ bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', fontWeight: 600 }} />}
       </Box>
+      <Renames info={asked} sx={{ mt: 1.5 }} />
       {asked.words && <Quote sx={{ mt: 1.5 }}>{asked.words}</Quote>}
       {asked.summary && (
         <Typography variant="body2" sx={{ mt: 1.5, overflowWrap: 'anywhere' }}>

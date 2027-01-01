@@ -1024,6 +1024,7 @@
   "Sending…": "正在傳送…",
   "Save zip": "儲存 zip",
   "Switch it on for me": "為我開啟",
+  "ID: {id}": "ID：{id}",
   "It may": "它可以",
   "It asks for nothing": "不需要任何權限",
   "New since {version}": "{version} 之後新增",
