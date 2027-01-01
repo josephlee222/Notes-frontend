@@ -102,6 +102,12 @@ suite('taking a part', () => {
     const all = takePart(p, 'add', { also: also.map(({ id }) => id) });
     expect([topBlocks(all.own.logic.main.blocks).length, all.brings.data]).toEqual([3, ['glasses', 'goal']]);
   });
+  it('takes all data for what does something with all of it', () => {
+    const { also, own } = takePart(templates.notestats, 'headingsCard', { code });
+    expect([also.map(({ block, on }) => [block.type, on]), Object.keys(own.data)]).toEqual([[['when_note_change', false]], ['headings']]);
+    const all = takePart(templates.notestats, 'headingsCard', { code, also: [also[0].id] });
+    expect(all).toMatchObject({ needs: 'note', own: { data: templates.notestats.data }, brings: { files: ['stats.js'] } });
+  });
   it('leaves out what the data starts with', () => {
     const { own, brings } = takePart(templates.picker, 'pickOne', { start: false });
     expect([own.data.choices.start, own.data.picked.start]).toEqual([[], '']);
@@ -242,6 +248,16 @@ suite('putting it into another module', () => {
     const at = { screen: 'main' };
     expect([needsCode(blank, blocks, at), needsCode(templates.habit, blocks, at), needsCode(written(blank, 'main', 'let a;'), blocks, at), needsCode(blank, coded, at)]).toEqual([false, false, true, true]);
     expect(needsCode(written(blank, 'shared', 'export const a = 1;'), blocks, at)).toBe(false);
+  });
+  it('what can only be in one kind of part is a column elsewhere', () => {
+    const tabs = putPart(blank, newPart(blank, 'tabs'), { screen: 'main' });
+    const shape = (parts) => parts.map(({ type, name, parts: inner }) => [type, name, ...(inner?.length ? [shape(inner)] : [])]);
+    const [{ name, parts: [first] }] = tabs.screens.main.parts;
+    expect(shape(takePart(tabs, first.name).own.screens.main.parts)).toEqual([['column', first.name]]);
+    // Tabs beside tabs: each has its own, and a part that is put to them goes into the one that shows.
+    const two = put(tabs, takePart(tabs, name).own).project;
+    expect(shape(two.screens.main.parts)).toEqual([['tabs', 'tabs', [['tab', 'tab'], ['tab', 'tab2']]], ['tabs', 'tabs2', [['tab', 'tab3'], ['tab', 'tab4']]]]);
+    expect(findPart(put(tabs, takePart(templates.counter, 'today', { code }).own, {}, { inside: name }).project, 'today').path.map((part) => part.name)).toEqual([name, first.name]);
   });
   it('unknown parts are counted', () => {
     const raw = { screens: { main: { parts: [{ type: 'column', parts: [{ type: 'hologram', parts: [{ type: 'text' }] }, { type: 'text' }] }] } }, logic: { main: { blocks: { blocks: { blocks: [{ type: 'when_pressed', next: { block: { type: 'teleport', inputs: { A: { block: { type: 'text' } } } } } }] } } } } };

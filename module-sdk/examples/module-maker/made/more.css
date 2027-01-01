@@ -653,6 +653,9 @@
       forced-color-adjust: none;
       background: CanvasText;
     }
+    .week [aria-selected='true'] .marks i {
+      background: HighlightText;
+    }
     .face circle {
       stroke: GrayText;
     }
@@ -664,6 +667,7 @@
     }
     .stars .on .icon {
       fill: Highlight;
+      stroke: CanvasText;
     }
     .pile,
     .ticket {

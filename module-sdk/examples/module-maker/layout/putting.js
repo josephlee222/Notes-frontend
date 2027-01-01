@@ -1,6 +1,6 @@
 // Puts a part of one's own onto the screen: it is fetched, what has to be asked is asked before anything changes, and then all of it is one step.
 import { confirm, snack, t, trouble } from 'notes-kit/react';
-import { clashOf, needsCode, putOwn, turnsToCode, unknownIn } from '../model/own.js';
+import { clashOf, inBlocks, needsCode, putOwn, turnsToCode, unknownIn } from '../model/own.js';
 import { FORMAT, tidy } from '../model/project.js';
 import { partBody, readParts } from '../state/parts.js';
 import { screenTitle } from '../ui/screenTitle.js';
@@ -39,6 +39,7 @@ export async function putIn({ key, editor, show, undo }, { own: id, name, from }
     if (raw.format > FORMAT || unknown.root) return void sayNewer(name);
     own = tidy(raw);
     if (needsCode(project, own, to(project))) code = await import('../model/ownCode.js');
+    if (turnsToCode(project, own, to(project)).length) own = inBlocks(project, own, to(project), (await import('../blocks/read/index.js')).withBlocks);
   } catch (e) {
     if (e?.code === 'gone') readParts(); // (the list still had it)
     return void snack(trouble(e, t("That couldn't be fetched. Try again."), { gone: t('“{name}” was deleted on another device.', { name }) }));

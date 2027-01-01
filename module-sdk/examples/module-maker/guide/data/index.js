@@ -21,6 +21,7 @@ import build from './build.js';
 import errors from './errors.js';
 import files from './files.js';
 import functions from './functions.js';
+import gallery from './gallery.js';
 import keep from './keep.js';
 import keys from './keys.js';
 import language from './language.js';
@@ -51,6 +52,7 @@ const BOOK = [
   [{ id: 'the-notes', title: 'Notes and labels', icon: 'StickyNote2Outlined', about: 'Find, read, make and change notes.' }, notes],
   [{ id: 'keeping', title: 'Storage', icon: 'SaveOutlined', about: 'Keep more than the data of the module.' }, keep],
   [{ id: 'pictures-files', title: 'Pictures and files', icon: 'ImageOutlined', about: 'Add pictures, save them, hand over modules.' }, files],
+  [{ id: 'sharing', title: 'Sharing with others', icon: 'GroupsOutlined', about: 'What people make in your module, for others to take.' }, gallery],
   [{ id: 'the-app', title: 'The app around it', icon: 'WebAssetOutlined', about: 'The app bar, other pages, colours, where it runs.' }, app],
   [{ id: 'code-block', title: 'A block in a note', icon: 'ViewDayOutlined', about: 'Read and change the text of a block by hand.' }, block],
   [{ id: 'by-hand', title: 'Drawing by hand', icon: 'BrushOutlined', about: 'Make elements for a free area.' }, build],

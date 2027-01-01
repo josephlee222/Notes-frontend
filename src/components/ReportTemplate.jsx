@@ -1,34 +1,38 @@
 import { useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Radio, RadioGroup, TextField, Typography } from '@mui/material';
-import { Api } from '../api';
 import { useShell } from './shell';
 import { t } from '../i18n';
 import { OTHER, REASONS, reportOf, TEXT_MAX } from '../templateReports';
 
-/** Why a template should not be in the marketplace, for the admins (Admin › Marketplace). Not in the templates module, as
- *  that is kept for offline use, and reporting needs the internet. */
-export default function ReportTemplate({ template, open, onClose }) {
+/**
+ * Why a template should not be in the marketplace, or something in a module's gallery, for the admins (Admin › Marketplace). Not in the templates
+ * module, as that is kept for offline use, and reporting needs the internet.
+ *   title, send(reason)
+ *   onClose(sent)   whether it was sent
+ */
+export default function ReportTemplate({ title, send, open, onClose }) {
   const { toast } = useShell();
   const [reason, setReason] = useState('');
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const send = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError('');
     try {
-      await Api.report(template.id, reportOf(reason, text));
+      await send(reportOf(reason, text));
       toast(t('Thanks, an admin will take a look'));
-      onClose();
+      onClose(true);
     } catch (err) {
       setError(err.message);
     }
     setBusy(false);
   };
+  const close = () => onClose(false);
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" aria-labelledby="report-title" slotProps={{ paper: { component: 'form', onSubmit: send } }}>
-      <DialogTitle id="report-title">{t('What is wrong with this template?')}</DialogTitle>
+    <Dialog open={open} onClose={close} fullWidth maxWidth="xs" aria-labelledby="report-title" slotProps={{ paper: { component: 'form', onSubmit: submit } }}>
+      <DialogTitle id="report-title">{title}</DialogTitle>
       <DialogContent>
         <RadioGroup aria-labelledby="report-title" value={reason} onChange={(e) => setReason(e.target.value)}>
           {REASONS.map((r) => (
@@ -57,7 +61,7 @@ export default function ReportTemplate({ template, open, onClose }) {
         )}
       </DialogContent>
       <DialogActions>
-        <Button color="inherit" onClick={onClose}>
+        <Button color="inherit" onClick={close}>
           {t('Cancel')}
         </Button>
         <Button type="submit" variant="contained" disabled={busy || !reason || (reason === OTHER && !text.trim())}>

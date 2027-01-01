@@ -110,7 +110,7 @@ export const calendar = {
       const hadFocus = weeks.contains(document.activeElement);
       say(title, dateText(`${month}-01`, { month: 'long', year: 'numeric' }));
       grid.setAttribute('aria-label', title.textContent);
-      back.style.visibility = month === monthOf(now) ? 'hidden' : '';
+      back.hidden = month === monthOf(now);
       names.forEach((name, i) => {
         say(name, dateText(days[i], { weekday: 'narrow' }));
         name.setAttribute('aria-label', dateText(days[i], { weekday: 'long' }));
