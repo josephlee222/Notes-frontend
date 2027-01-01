@@ -43,7 +43,6 @@ export default function LogicTab() {
         <ScreenPicker shared />
         {!isFile && (
           <Segments
-            small={!wide}
             label={t('Blocks or code')}
             value={shown}
             onChange={turn}

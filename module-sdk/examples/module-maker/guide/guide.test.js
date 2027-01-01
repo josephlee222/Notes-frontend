@@ -66,7 +66,6 @@ describe('everything there is', () => {
     for (const entry of inCode) {
       const call = entry.id.replace(/^(note|kept)$/, '$1()');
       const needs = NEEDS.filter(([pattern]) => pattern.test(call)).map(([, permission]) => permission);
-      if (entry.id === 'when.newDay') needs.push('storage'); // (see needsOf)
       if (needs.join() !== [entry.permission || []].flat().join()) wrong.push(`${entry.id}: ${entry.permission} and not ${needs}`);
     }
     expect(wrong).toEqual([]);
@@ -196,10 +195,6 @@ describe('the examples', () => {
     expect(manifestProblems(whole, ['page.html', 'icon.svg'])).toEqual([]);
     const fields = ENTRIES.filter(({ chapter, kind }) => chapter === 'module-json' && kind === 'field').map(({ code }) => code);
     for (const name of Object.keys(whole)) expect(fields.some((field) => name === field || name.endsWith(field)), name).toBe(true);
-  });
-  it('send copies of lists and objects, as data itself can\'t be sent', () => {
-    const sent = /storage\.set\([^,]+, data\.(?:days|years|books|recipes|log|photos|week|names|cards|titles)\b/;
-    expect(CODE.filter(({ code }) => sent.test(code)).map(({ id }) => id)).toEqual([]);
   });
   it('are shown whole in colours', () => {
     for (const { code } of CODE) expect(piecesOf(code).map(({ text }) => text).join('')).toBe(code);

@@ -1,7 +1,7 @@
 // What a screen does, as the text of its file: written by hand, or made from its blocks.
 import { codeFrom } from '../blocks/generate.js';
 
-const made = new WeakMap(); // blocks -> what they gave last, for the project they were made in
+const made = new WeakMap(); // blocks -> name of the screen -> what they gave last, for the project they were made in
 const NOTHING = { code: '', use: 'code', problems: [], functions: [] };
 
 /** Whether any code is there at all. */
@@ -16,11 +16,12 @@ export function codeOf(project, name) {
   if (!logic) return NOTHING;
   if (logic.use === 'code') return { ...NOTHING, code: logic.text, functions: functionsIn(logic.text) };
   if (!logic.blocks) return { ...NOTHING, use: 'blocks' };
-  const shared = name === 'shared' ? null : project.logic.shared?.blocks;
-  const last = made.get(logic.blocks);
+  const shared = name === 'shared' ? null : project.logic.shared;
+  const all = made.get(logic.blocks) || made.set(logic.blocks, new Map()).get(logic.blocks);
+  const last = all.get(name);
   if (last && last.data === project.data && last.screens === project.screens && last.shared === shared) return last.result;
   const result = { use: 'blocks', ...codeFrom(logic.blocks, { project, name }) };
-  made.set(logic.blocks, { data: project.data, screens: project.screens, shared, result });
+  all.set(name, { data: project.data, screens: project.screens, shared, result });
   return result;
 }
 /** The names of the functions that code gives to others. */

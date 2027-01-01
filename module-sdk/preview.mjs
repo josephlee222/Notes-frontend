@@ -144,8 +144,8 @@ const server = await vite.createServer({
   root: repo,
   base: '/',
   appType: 'custom',
-  // (One for each module: several previews can be open.)
-  cacheDir: join(repo, 'node_modules/.vite-module-preview', createHash('sha1').update(`${root} ${!!packed}`).digest('hex').slice(0, 12)),
+  // (One for each that is open: two would take things away from each other.)
+  cacheDir: join(repo, 'node_modules/.vite-module-preview', createHash('sha1').update(`${root} ${!!packed} ${options.port}`).digest('hex').slice(0, 12)),
   plugins: [pages, standIn, ...config.plugins],
   optimizeDeps: {
     entries: [join(here, 'preview/{start.js,App.jsx,Shell.jsx}'), ...(packed ? [] : [join(root, '**/*.{js,jsx}')])].map((p) => p.replaceAll('\\', '/')),

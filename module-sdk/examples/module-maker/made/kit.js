@@ -7,8 +7,8 @@ export * from 'notes-sdk';
 export * from 'notes-kit';
 export * from './functions.js';
 export { addDays, daysBetween } from './functions.js'; // (these take nothing for an answer, too)
-export { back, given, go, note, part, screen, start } from './app.js';
-export { data, newId, plain, reset } from './data.js';
+export { back, bar, given, go, note, part, screen, start } from './app.js';
+export { data, newId, plain, reset, storage } from './data.js';
 export { ask, choose, confirm, tell, toast } from './messages.js';
 export { show as textOf, t, tn } from './texts.js';
 export { when } from './when.js';

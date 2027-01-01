@@ -35,8 +35,8 @@ function items({ project, change, view, setView }, { shared, pick }) {
   const { screen, place } = view;
   const isFirst = project.places[place].screens[0] === screen;
   return [
-    ...places.flatMap(({ id, name, icon }) => [
-      many && { heading: t(name), icon },
+    ...places.flatMap(({ id, name }) => [
+      many && { heading: t(name) },
       ...project.places[id].screens.map((s) => ({ label: screenTitle(project, s), checked: s === now, onPick: () => pick(s) })),
     ]),
     shared && { divider: true },

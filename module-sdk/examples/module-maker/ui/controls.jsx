@@ -29,7 +29,7 @@ export function Segments({ value, onChange, options, label, small = false, sx })
             sx={{
               ...{ minHeight: small ? 32 : 40, minWidth: small ? 36 : 44, px: o.label ? 1.75 : 1, gap: 1, borderRadius: small ? '9px' : '12px', fontSize: '0.875rem', fontWeight: 600, whiteSpace: 'nowrap', color: on ? 'text.primary' : 'text.secondary' },
               transition: 'background-color 200ms, color 200ms, box-shadow 200ms',
-              ...(on && { bgcolor: 'background.paper', boxShadow: '0 1px 3px rgba(0, 0, 0, 0.16)' }),
+              ...(on && { bgcolor: ({ palette }) => (palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.16)' : 'background.paper'), boxShadow: '0 1px 3px rgba(0, 0, 0, 0.16)' }),
             }}
           >
             {o.icon && <Icon of={o.icon} sx={{ fontSize: small ? 20 : 20 }} />}

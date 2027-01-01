@@ -234,9 +234,12 @@ export function copyPart(project, name) {
 
 export const setBar = (project, screen, bar) => setScreen(project, screen, { bar });
 
+// (A screen is a file, too.)
+const filesOf = (project) => Object.keys(project.files).map((file) => file.replace(/\.js$/, ''));
+
 /** A new screen in a place: { project, name }. */
 export function addScreen(project, place, title = '', screen = emptyScreen(title)) {
-  const name = freeName(nameFrom(title, 'screen'), [...Object.keys(project.screens), ...RESERVED]);
+  const name = freeName(nameFrom(title, 'screen'), [...Object.keys(project.screens), ...filesOf(project), ...RESERVED]);
   return { project: setPlace({ ...project, screens: { ...project.screens, [name]: screen } }, place, { screens: [...project.places[place].screens, name] }), name };
 }
 /** A screen with its parts and what it does once more, under new names: { project, name }. */
@@ -268,7 +271,7 @@ export const moveScreen = (project, name, to) => {
 /** A new place with a screen of its own. */
 export function addPlace(project, id, more = {}) {
   if (project.places[id]) return project;
-  const name = freeName(`${id}Screen`, [...Object.keys(project.screens), ...RESERVED]);
+  const name = freeName(`${id}Screen`, [...Object.keys(project.screens), ...filesOf(project), ...RESERVED]);
   const places = { ...project.places, [id]: { title: project.name, screens: [name], ...more } };
   return { ...project, screens: { ...project.screens, [name]: emptyScreen() }, places: Object.fromEntries(PLACES.filter((p) => places[p.id]).map((p) => [p.id, places[p.id]])) };
 }
@@ -307,7 +310,7 @@ function renameInLogic(logic, field, from, to) {
     const fields = Object.entries(block.fields || {}).map(([key, value]) => {
       if (key === field && value === from) return [key, to];
       // (Words with sums in them, and sums.)
-      if (field === 'DATA' && key === 'TEXT') return [key, renameInText(value, from, to)];
+      if (field === 'DATA' && (key === 'TEXT' || key === 'ONE')) return [key, renameInText(value, from, to)];
       return field === 'DATA' && key === 'SUM' ? [key, renameIn(value, from, to)] : [key, value];
     });
     return block.fields ? { ...block, fields: Object.fromEntries(fields) } : block;
@@ -339,7 +342,7 @@ export function renamePart(project, from, to) {
   return inAllLogic(mapParts(project, (part) => (part.name === from ? { ...part, name: to } : part)), 'PART', from, to);
 }
 export function renameScreen(project, from, to) {
-  if (from === to || !isName(to) || RESERVED.includes(to) || project.screens[to]) return project;
+  if (from === to || !isName(to) || RESERVED.includes(to) || project.screens[to] || filesOf(project).includes(to)) return project;
   const opens = mapParts(project, (part) => (part.props?.opens === from ? { ...part, props: { ...part.props, opens: to } } : part.opens === from ? { ...part, opens: to } : part));
   const places = Object.fromEntries(Object.entries(project.places).map(([id, p]) => [id, { ...p, screens: p.screens.map((s) => (s === from ? to : s)) }]));
   return inAllLogic({ ...opens, screens: renamed(opens.screens, from, to), logic: renamed(project.logic, from, to), places }, 'SCREEN', from, to);
@@ -348,6 +351,8 @@ export function renameScreen(project, from, to) {
 export function renameData(project, from, to) {
   if (from === to || !isName(to) || project.data[to]) return project;
   const inWords = (text) => renameInText(text, from, to);
+  const kept = new Set(); // texts in which the name is that of a field, so they stay
+  const keep = (props) => Object.values(props || {}).flat().forEach((text) => kept.add(text));
   const change = (props, type) =>
     Object.fromEntries(
       Object.entries(props || {}).map(([key, value]) => {
@@ -357,10 +362,22 @@ export function renameData(project, from, to) {
         return [key, ['sum', 'yesSum', 'list', 'data'].includes(kind) ? renameIn(value, from, to) : value];
       }),
     );
-  const now = mapParts(project, (part) => (part.type ? { ...part, props: change(part.props, part.type) } : { ...part, label: inWords(part.label) }));
-  const screens = Object.fromEntries(Object.entries(now.screens).map(([name, s]) => [name, { ...s, title: inWords(s.title), ...(s.search === from && { search: to }) }]));
-  const words = Object.fromEntries(Object.entries(project.words).map(([l, all]) => [l, Object.fromEntries(Object.entries(all).map(([a, b]) => [inWords(a), inWords(b)]))]));
-  return inAllLogic({ ...now, screens, words, data: renamed(project.data, from, to) }, 'DATA', from, to);
+  // In a list whose things have a field of the same name it is that one: {title} is the book's.
+  const go = (part, inside) => {
+    if (!part.type) return { ...part, label: inWords(part.label) };
+    let { props } = part;
+    const own = !inside && !!kindOf(part.type).repeats && !!fieldsOf(project, props?.items)?.[from];
+    if (inside) keep(props);
+    else props = own ? { ...props, ...change({ items: props.items, empty: props.empty ?? '' }, part.type) } : change(props, part.type);
+    return { ...part, props, ...(part.parts && { parts: part.parts.map((p) => go(p, inside || own)) }) };
+  };
+  const screens = Object.fromEntries(
+    Object.entries(project.screens).map(([name, s]) => [name, { ...s, title: inWords(s.title), ...(s.search === from && { search: to }), ...(s.searchHint && { searchHint: inWords(s.searchHint) }), parts: s.parts.map((p) => go(p, false)), bar: s.bar.map((b) => go(b, false)) }]),
+  );
+  const words = Object.fromEntries(
+    Object.entries(project.words).map(([l, all]) => [l, Object.fromEntries(Object.entries(all).flatMap(([a, b]) => (inWords(a) === a ? [[a, b]] : [[inWords(a), inWords(b)], ...(kept.has(a) ? [[a, b]] : [])])))]),
+  );
+  return inAllLogic({ ...project, screens, words, data: renamed(project.data, from, to) }, 'DATA', from, to);
 }
 /** The words of a text change: its translations stay with it, unless the old one is still used somewhere (used: all texts of the project after the change). */
 export function keepWords(project, from, to, used) {

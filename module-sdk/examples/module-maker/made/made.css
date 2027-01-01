@@ -15,7 +15,7 @@
   }
   body[data-slot='codeblock'] main {
     max-width: none;
-    padding: 2px;
+    padding: 8px 12px 12px;
   }
   body[data-slot='panel'] main,
   body[data-slot='note_action'] main {

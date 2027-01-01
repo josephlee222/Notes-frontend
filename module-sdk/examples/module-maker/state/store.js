@@ -38,6 +38,7 @@ async function grow({ z, json }) {
   return tidy(JSON.parse(await new Response(stream).text()));
 }
 
+const gone = new Set(); // (one that is still open on the page may want to save itself)
 const newKey = () => Math.random().toString(36).slice(2, 10);
 /** What the first page shows of a project. */
 const cardOf = (project, size) => ({ name: project.name, names: Object.fromEntries(Object.entries(project.words).map(([l, all]) => [l, all[project.name]]).filter(([, name]) => name)), summary: project.summary, color: project.color, icon: project.icon?.d || '', version: project.version, places: Object.keys(project.places), at: Date.now(), size });
@@ -59,6 +60,7 @@ export async function readProject(key) {
 }
 /** Write it over the one with this stamp; gives the new stamp. Rejects with code 'conflict' and { project, stamp } of the other when another device wrote meanwhile. */
 export async function writeProject(key, project, stamp) {
+  if (gone.has(key)) return stamp;
   const value = await shrink(project);
   try {
     const { updated_at } = await storage.set(`p:${key}`, value, stamp === undefined ? {} : { updatedAt: stamp });
@@ -72,12 +74,14 @@ export async function writeProject(key, project, stamp) {
 /** Take a project away. Gives a function that brings it back. */
 export async function removeProject(key) {
   const card = index.value[key];
+  gone.add(key);
   const { value } = await storage.entry(`p:${key}`);
   const { items } = await storage.list(`v:${key}:`);
   const old = await Promise.all(items.map(async (i) => [i.key, await storage.get(i.key)]));
   index.set((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== key)));
   await Promise.all([`p:${key}`, ...items.map((i) => i.key)].map((k) => storage.delete(k)));
   return async () => {
+    gone.delete(key);
     if (value) await storage.set(`p:${key}`, value);
     await Promise.all(old.map(([k, v]) => storage.set(k, v)));
     index.set((all) => ({ ...all, [key]: card }));

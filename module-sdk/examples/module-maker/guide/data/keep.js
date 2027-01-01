@@ -17,7 +17,7 @@ export default [
         'It stays while the module is switched off. It goes when the person deletes it in Settings, or when the module is removed.',
       ] },
     ],
-    example: "await storage.set('year 2026', plain(data.days));\nconst days = await storage.get('year 2026', []);", see: ['data', 'kept', 'limits-calls', 'permission:storage'],
+    example: "await storage.set('year 2026', data.days);\nconst days = await storage.get('year 2026', []);", see: ['data', 'kept', 'limits-calls', 'permission:storage'],
   },
   {
     id: 'storage.get', code: 'await storage.get(key, fallback)', permission: 'storage', server: true, find: 'read load value saved',
@@ -32,12 +32,12 @@ export default [
     text: 'Keeps a value.',
     params: [
       KEY,
-      need('value', 'any value', 'Texts, numbers, yes or no, lists and objects of these. Give data as `plain(data.days)`.'),
+      need('value', 'any value', 'Texts, numbers, yes or no, lists and objects of these. Also data as it is, such as `data.days`.'),
       ...inside('options', p('updatedAt', 'time', 'The `updated_at` of what you read, or `null` when nothing was there. When another device kept something else since, nothing is saved, and you hear `conflict`. Without it, the last one to save wins.')),
     ],
     gives: gives('object', '', [p('updated_at', 'time', 'When it was kept: now.'), p('used', 'number', 'How many bytes the module keeps for this person.'), p('limit', 'number', 'How many there may be.')]),
     errors: [no('conflict', 'Something else was kept there since. `error.data.value` and `error.data.updated_at` are what is there now.'), no('storage_full', 'It doesn\'t fit. `error.data.used` and `error.data.limit` are in bytes.'), WRONG],
-    example: "when.pressed('save', async () => {\n  await storage.set('year 2026', plain(data.days));\n  toast('Saved');\n});", see: ['storage.get', 'storage.entry', 'kept', 'plain'],
+    example: "when.pressed('save', async () => {\n  await storage.set('year 2026', data.days);\n  toast('Saved');\n});", see: ['storage.get', 'storage.entry', 'kept'],
   },
   {
     id: 'storage.entry', code: 'await storage.entry(key)', permission: 'storage', server: true, find: 'read when saved time updated_at version',

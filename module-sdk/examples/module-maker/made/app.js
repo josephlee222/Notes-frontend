@@ -1,6 +1,6 @@
 // Runs a made module: start(project, 'page') says hello to the app, reads the data, draws the first screen and keeps it right.
 import BACK from 'notes-kit/icons/ArrowBack';
-import { bar, context, fitHeight, notes, onContext, ui } from 'notes-sdk';
+import { bar as appBar, context, fitHeight, notes, onContext, ui } from 'notes-sdk';
 import { atMost, button, el, enter, makeNotice, oncePerFrame, retrying, start as begin, t as own, trouble } from 'notes-kit';
 import { begin as beginData, canChange, data, load, onData, onDay, plain, problems, takeBlock } from './data.js';
 import { now } from './now.js';
@@ -16,6 +16,8 @@ let slot = '';
 let granted = [];
 let root = null;
 let draw = () => {};
+let opened = false; // whether the first screen shows, and the module has heard of it
+const waiting = []; // what has to wait for that
 const stack = []; // the screens that are open, the one that shows last: { name, given, screen, scroll }
 const set = new Map(); // part -> what the code said about it: { hidden, disabled, props }
 const made = new Map(); // part -> its instances on the page (several in a list)
@@ -66,7 +68,12 @@ const world = {
   file: (path) => project.files?.[path] || path,
   changed: (name) => set.get(name),
   listens: (name) => handlers('pressed', name).length > 0,
-  press: (one, event, scope) => run(handlers('pressed', one.name), scope?.item, scope?.index, event),
+  press(one, event, scope) {
+    const own = handlers('pressed', one.name);
+    // (A note opens, unless the module has something else to do with it.)
+    if (one.type === 'notes' && !own.length && !one.props?.opens) return run([() => ui.openNote(scope.item.id)]);
+    return run(own, scope?.item, scope?.index, event);
+  },
   edited: (one, value, scope) => void run(handlers('edited', one.name), value, scope?.item, scope?.index),
   open: (screen, given) => go(screen, given),
   notes: (query) => findNotes(query),
@@ -79,11 +86,13 @@ const world = {
 /** Open another screen: go('book', book). What it brings along is `given` there, in the sums of its parts too. */
 export function go(name, given) {
   if (!Object.hasOwn(project.screens, name)) throw new Error(`There is no screen called "${name}"`);
+  if (!opened) return void waiting.push(() => go(name, given));
   const top = stack.at(-1);
   if (top) top.scroll = document.scrollingElement.scrollTop;
   stack.push({ name, given });
   show(1);
   run([...handlers('opens', name)], given);
+  return undefined;
 }
 /** Go back to the screen before this one. On the first one it does nothing, or closes a side panel or a dialog. */
 export function back() {
@@ -120,6 +129,18 @@ function update() {
 
 let notice = null;
 let line = null;
+let more = {}; // what the code wants in the bar
+/** The bar of the app, as in the SDK. What bar.set() gives here goes over what the screen has there itself, until it is given something else: bar.set({}) is only that again. */
+export const bar = Object.defineProperties({}, {
+  ...Object.getOwnPropertyDescriptors(appBar),
+  set: {
+    enumerable: true,
+    value(what) {
+      more = what || {};
+      draw();
+    },
+  },
+});
 function head({ name }) {
   const { title, bar: buttons = [], search, searchHint, wide } = project.screens[name];
   document.body.dataset.wide = String(!!wide);
@@ -131,13 +152,14 @@ function head({ name }) {
     if (b.opens) Promise.resolve(done).then(() => go(b.opens));
   };
   const words = title ? t(title) : '';
-  if (slot === 'page' && bar.here) {
-    bar.set({
+  if (slot === 'page' && appBar.here) {
+    appBar.set({
       title: words || undefined,
       depth: stack.length - 1,
       back,
       search: search ? { value: String(data[search] ?? ''), placeholder: searchHint ? t(searchHint) : own('Search'), onInput: (text) => (data[search] = text) } : undefined,
       actions: shown.slice(0, 6).map((b) => ({ id: b.name, icon: outline(b.icon), label: t(set.get(b.name)?.props?.label ?? b.label), disabled: !!set.get(b.name)?.disabled, onPress: () => press(b) })),
+      ...more,
     });
     return;
   }
@@ -189,7 +211,7 @@ async function readNote() {
   if (noteStamp !== stamp) return; // (another one by now)
   now.note = note || at;
   draw();
-  run(handlers('noteChange'), now.note);
+  if (opened) run(handlers('noteChange'), now.note);
 }
 /** The note beside the side panel, or whose menu it was, with its text: note().title. Nothing elsewhere. */
 export const note = () => now.note;
@@ -202,6 +224,7 @@ const before = new Map(); // what data was, for when.changes
 let rounds = 0;
 function told(changed) {
   draw();
+  if (!opened) return undefined; // (being read isn't a change)
   const after = new Set(changed);
   for (const name of names('changes')) {
     if (!after.has(name)) continue;
@@ -243,11 +266,11 @@ async function open(hello) {
   const isBlock = slot === 'codeblock';
   onContext(({ code }) => {
     if (isBlock) takeBlock(code);
-    else readNote().catch(fail);
+    else if (opened) readNote().catch(fail);
     draw();
   });
   // What is kept is mostly here before anyone could see that something is missing; else the screen waits for it, and doesn't jump.
-  const loading = load({ isBlock, told: draw });
+  const loading = Promise.all([load({ isBlock, told: draw }), isBlock ? null : readNote().catch(fail)]);
   const slow = await Promise.race([loading.then(() => false), new Promise((done) => setTimeout(done, 300, true))]);
   if (slow) {
     root.replaceChildren(el('div', { class: 'spinner loading', role: 'progressbar', 'aria-label': own('Loading') }));
@@ -257,15 +280,16 @@ async function open(hello) {
   const [first] = project.places[place] || Object.keys(project.screens);
   stack.push({ name: first });
   show(0);
+  opened = true;
   ticks();
   onWhen((kind) => kind === 'every' && ticks());
   if (may('events')) notes.onChange((changes) => (refind(), run(handlers('notesChange'), changes)));
-  const done = Promise.all([run(handlers('opens', '')), run(handlers('opens', first))]);
+  const done = Promise.all([run(handlers('opens', '')), run(handlers('opens', first)), now.note && run(handlers('noteChange'), now.note)]);
+  waiting.splice(0).forEach((fn) => fn());
   if (slot !== 'note_action') return;
   // A menu action with nothing on its screen does its work and is gone; one with something opens in a dialog.
   if (project.screens[first]?.parts?.length) fitHeight();
   else {
-    await readNote().catch(fail);
     await done;
     setTimeout(() => stack.length === 1 && !document.querySelector('dialog[open]') && ui.close(), 50);
   }

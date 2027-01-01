@@ -11,7 +11,7 @@ export const NEEDS = [
   [/\bblock\s*\.\s*update\b/, 'notes.write'],
   [/\blabels\s*\.\s*rename\b/, 'notes.write'],
   [/\blabels\s*\.\s*list\b/, 'labels.read'],
-  [/\bstorage\s*\.\s*(?:get|entry|set|delete|list)\b|\bkept\s*\(/, 'storage'],
+  [/\bstorage\s*\.\s*(?:get|entry|set|delete|list)\b|\bkept\s*\(|\bwhen\s*\.\s*newDay\b/, 'storage'],
   [/\buploads\s*\.\s*(?:add|again)\b/, 'uploads'],
   [/\bnotes\s*\.\s*onChange\b|\bwhen\s*\.\s*notesChange\b/, 'events'],
   [/\bwhen\s*\.\s*noteChange\b|\bnote\s*\(\s*\)/, 'notes.read'],
@@ -47,7 +47,6 @@ export function needsOf(project) {
   }
   for (const { name, code } of allCode(project)) {
     const plain = bareCode(code);
-    if (/\bwhen\s*\.\s*newDay\b/.test(plain)) add('storage', name);
     for (const [pattern, permission] of NEEDS) if (pattern.test(plain)) add(permission, name);
   }
   for (const permission of project.asks) if (!needs[permission]) needs[permission] = [];

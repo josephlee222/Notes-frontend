@@ -10,11 +10,28 @@ import { allParts } from './project.js';
 const STRING = `'(?:[^'\\\\\\n]|\\\\.)*'|"(?:[^"\\\\\\n]|\\\\.)*"|\`[^\`$\\\\]*\``;
 const read = (s) => s.slice(1, -1).replace(/\\n/g, '\n').replace(/\\(.)/g, '$1');
 const ONE = new RegExp(`\\b(?:t|toast|confirm|ask|tell|choose)\\(\\s*(${STRING})(?:\\s*,\\s*(${STRING}))?`, 'g');
-const TWO = new RegExp(`\\btn\\([^'"]+?,\\s*(${STRING}),\\s*(${STRING})`, 'g');
+const WHOLE = new RegExp(`^(?:${STRING})$`);
 const LIST = new RegExp(`\\bchoose\\(\\s*(?:${STRING})\\s*,\\s*\\[([^\\]]*)\\]`, 'g');
 const MORE = new RegExp(`\\b(?:ok|text|label|hint)\\s*:\\s*(${STRING})`, 'g');
 
 const withoutComments = (code) => String(code || '').replace(new RegExp(`${STRING}|\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*`, 'g'), (all) => (all[0] === '/' ? ' ' : all));
+/** What every tn() in the code is given: [one, several]. (Its first argument may be anything, with brackets and words of its own.) */
+function pairsIn(plain) {
+  const pairs = [];
+  for (const { index, 0: start } of plain.matchAll(/\btn\(/g)) {
+    const given = [''];
+    let deep = 0;
+    for (const [piece] of plain.slice(index + start.length).matchAll(new RegExp(`${STRING}|[\\s\\S]`, 'g'))) {
+      if (!deep && piece === ')') break;
+      if (!deep && piece === ',') given.push('');
+      else given[given.length - 1] += piece;
+      deep += '([{'.includes(piece) ? 1 : ')]}'.includes(piece) ? -1 : 0;
+    }
+    const words = given.slice(1, 3).map((one) => one.trim());
+    if (words.length === 2 && words.every((one) => WHOLE.test(one))) pairs.push(words.map(read));
+  }
+  return pairs;
+}
 /** The words in code that are shown to people: what t(), toast() and the other messages are given, as it is written there. */
 export function textsInCode(code) {
   const plain = withoutComments(code);
@@ -23,13 +40,13 @@ export function textsInCode(code) {
     found.add(read(one));
     if (two && /^tell/.test(all)) found.add(read(two));
   }
-  for (const [, , several] of plain.matchAll(TWO)) found.add(read(several));
+  for (const [, several] of pairsIn(plain)) found.add(several);
   for (const [, list] of plain.matchAll(LIST)) for (const [one] of list.matchAll(new RegExp(STRING, 'g'))) found.add(read(one));
   if (/\b(?:confirm|ask|choose)\(/.test(plain)) for (const [, one] of plain.matchAll(MORE)) found.add(read(one));
   return [...found];
 }
 /** What tn() is given, by the text for several: that is the one which gets translated. */
-const onesInCode = (code) => new Map([...withoutComments(code).matchAll(TWO)].map(([, one, several]) => [read(several), read(one)]));
+const onesInCode = (code) => new Map(pairsIn(withoutComments(code)).map(([one, several]) => [several, one]));
 
 const QUOTED = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
 const COMPARED = new RegExp(`(?:[=<>]|\\bcontains\\b)\\s*(?:${QUOTED.source})`, 'g');

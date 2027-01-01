@@ -101,11 +101,34 @@ describe('the package', () => {
 describe('the words', () => {
   it('are found in the layout and in the code', () => {
     expect(textsOf(water()).map((t) => t.text)).toEqual(['Water tracker', 'Count glasses', '{glasses} of {goal} glasses', 'Add a glass', 'Goal reached!']);
-    expect(textsInCode("confirm('Sure?', { ok: 'Yes, go' }); tn(n, '{n} cup', '{n} cups'); choose('Size', ['S', \"L\"]); // t('no')\n// t('no')")).toEqual(['Sure?', 'Size', '{n} cups', 'S', 'L', 'Yes, go'].sort((a, b) => 0));
+    expect(textsInCode("confirm('Sure?', { ok: 'Yes, go' }); tn(n, '{n} cup', '{n} cups'); choose('Size', ['S', \"L\"]); // t('no')\n// t('no')")).toEqual(['Sure?', 'Size', '{n} cups', 'S', 'L', 'Yes, go']);
   });
   it('know how far they are', () => {
     expect(progressOf(water(), 'ja')).toMatchObject({ done: 2, total: 5, wrong: [] });
     expect(sameHoles('{a} of {b + 1}', '{b+1} {a}')).toBe(true);
     expect(sameHoles('{a}', 'a')).toBe(false);
+  });
+});
+
+describe('names and words', () => {
+  it('data of the same name as a field of a list is left alone in it', () => {
+    let p = addData(newProject(), 'title', { kind: 'text' }).project;
+    p = addData(p, 'books', { kind: 'records', fields: { title: { kind: 'text' } } }).project;
+    p = putPart(p, newPart(p, 'text', { text: 'Called {title}' }), { screen: 'main' });
+    const list = newPart(p, 'list', { items: 'books', only: 'title != ""', empty: 'None for {title}' });
+    p = putPart(p, list, { screen: 'main' });
+    p = putPart(p, { ...newPart(p, 'text', { text: 'Called {title}', showWhen: 'title' }), name: 'inside' }, { screen: 'main', inside: list.name });
+    p = { ...p, words: { ja: { 'Called {title}': '{title}です' } } };
+    const now = renameData(p, 'title', 'heading');
+    expect(findPart(now, 'text').part.props.text).toBe('Called {heading}');
+    expect(findPart(now, 'inside').part.props).toEqual({ text: 'Called {title}', look: 'normal', align: 'start', showWhen: 'title' });
+    expect(findPart(now, 'list').part.props).toMatchObject({ items: 'books', only: 'title != ""', empty: 'None for {heading}' });
+    expect(now.words.ja).toEqual({ 'Called {heading}': '{heading}です', 'Called {title}': '{title}です' });
+  });
+  it('tn() is found whatever it counts', () => {
+    expect(textsInCode("tn(data.books.filter((b) => b.kind === 'a, b').length, '{n} book', '{n} books'); tn(count(data.books, 'done', 'yes'), 'One', 'Several')")).toEqual(['{n} books', 'Several']);
+  });
+  it('a screen is not called what a file is', () => {
+    expect(addScreen({ ...newProject(), files: { 'week.js': '' } }, 'page', 'Week').name).toBe('week2');
   });
 });

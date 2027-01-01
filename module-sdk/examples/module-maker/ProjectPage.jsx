@@ -12,6 +12,7 @@ import TranslateOutlined from '@mui/icons-material/TranslateOutlined';
 import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import UndoOutlined from '@mui/icons-material/UndoOutlined';
 import { Icon, isTyping, Load, t, TopBar, undoKey } from 'notes-kit/react';
+import { GuidePage } from './guide/GuidePage.jsx';
 import { projectMenu } from './home/projectMenu.js';
 import { useProblems } from './problems/useProblems.js';
 import { ProjectProvider, useOpening, useProject } from './state/useProject.jsx';
@@ -22,7 +23,6 @@ const LogicTab = lazy(() => import('./logic/LogicTab.jsx'));
 const WordsTab = lazy(() => import('./words/WordsTab.jsx'));
 const DetailsTab = lazy(() => import('./details/DetailsTab.jsx'));
 const PreviewFull = lazy(() => import('./preview/PreviewFull.jsx'));
-const GuideBody = lazy(() => import('./guide/GuideBody.jsx'));
 
 const TABS = [
   { value: 'layout', name: 'Layout', icon: DashboardCustomizeOutlined, Tab: LayoutTab },
@@ -83,9 +83,8 @@ function Inside() {
   const { problems: p, guide, ...a } = actions;
   return (
     <ToolsPlace value={tools}>
-      {over ? (
-        <TopBar title={over === 'guide' ? t('Guide') : t('Try it')} depth={2} back={() => setView({ guide: null, preview: false })} />
-      ) : (
+      {/* (What is over it has a bar of its own.) */}
+      {!over && (
         <TopBar title={project.name} menu={projectMenu(open)} menuLabel={t('This module')} actions={wide ? [a.undo, a.redo, p, a.pack, guide, a.preview] : [a.undo, a.preview, a.pack, p, guide, a.redo]} />
       )}
       <Box inert={!!over} sx={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
@@ -100,9 +99,12 @@ function Inside() {
         </Box>
         {!wide && <BottomTabs value={view.tab} onChange={(tab) => setView({ tab })} />}
       </Box>
-      {over && (
+      {over === 'guide' && <GuidePage at={view.guide} under={2} leave={() => setView({ guide: null })} />}
+      {over === 'preview' && (
         <Box sx={{ position: 'fixed', inset: 0, zIndex: 'appBar', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
-          <Suspense fallback={<Load from={{ loading: true }} />}>{over === 'guide' ? <GuideBody at={view.guide} onGo={(at) => setView({ guide: at })} /> : <PreviewFull />}</Suspense>
+          <Suspense fallback={<Load from={{ loading: true }} />}>
+            <PreviewFull />
+          </Suspense>
         </Box>
       )}
     </ToolsPlace>

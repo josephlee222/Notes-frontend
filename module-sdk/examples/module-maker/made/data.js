@@ -7,8 +7,9 @@
 //   keep    'person' (the default), 'block' or 'open'
 //   daily   it is as at first again each day
 import { changesTo, kept, mergeFields, onNewDay, today } from 'notes-kit';
-import { block, context, storage } from 'notes-sdk';
+import { block, context, storage as appStorage } from 'notes-sdk';
 
+const KEY = '$data'; // what all of it is kept under, so that the module's own code can keep things of its own, too
 const DAY = '$day'; // (the day that the daily ones are of)
 const WRITE_AFTER = 300;
 
@@ -271,7 +272,7 @@ export async function load({ isBlock = false, told = () => {} } = {}) {
     takeBlock(context().code);
   }
   if (!personal().length && !dayListeners.size) return;
-  store = kept('data', {}, { merge: mergeData, store: storage });
+  store = kept(KEY, {}, { merge: mergeData, store: appStorage });
   store.onChange(() => {
     if (store.ready) takeFromStore();
     if (problems.storage !== store.error) {
@@ -288,3 +289,6 @@ export async function load({ isBlock = false, told = () => {} } = {}) {
     if (store.ready) lookAtDay(day);
   });
 }
+
+/** storage of the SDK, which also takes the module's data as it is: storage.set('copy', data.books). */
+export const storage = { ...appStorage, set: (key, value, options) => appStorage.set(key, bare(value), options) };
