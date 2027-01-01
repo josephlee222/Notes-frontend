@@ -26,7 +26,8 @@ export const Asks = {
   ask: (via, file, words) => api(`/api/ext/${encodeURIComponent(via)}/packages/ask`, sending({ words, file })).then((r) => r.result.asked),
   // One that waits, or one that was decided and isn't to be read any more. Like the next one it gives what is left.
   takeBack: (ask) => api(own(ask), { method: 'DELETE' }).then(askedIn),
-  seen: () => api('/api/module-asks/seen', { method: 'POST', body: {} }).then(askedIn),
+  // The person was told how these were decided.
+  seen: (asks) => api('/api/module-asks/seen', { method: 'POST', body: { asks } }).then(askedIn),
   waiting: () => api('/api/admin/module-asks').then(askedIn),
   // { sure: the yes to a question, see installQuestions.js; on: switch it on for who asked } -> { installed, modules, asked }
   install: (ask, how) => api(admins(ask, 'install'), { method: 'POST', body: how }),

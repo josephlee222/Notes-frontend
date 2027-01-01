@@ -16,7 +16,7 @@ export function newsOf(news, user) {
   if (a.state === 'declined') return [t('{name} was declined', { name }), t('Why?'), FEATURES];
   const m = customEntry(user, a.id);
   const said = t('{name} is installed', { name });
-  if (m && !m.enabled) return [said, t('Turn on'), FEATURES];
+  if (m && !m.enabled) return m.locked ? [said] : [said, t('Turn on'), FEATURES]; // (locked: an admin has to do that first)
   return pageSlot(m?.custom) ? [said, t('Open'), modulePath(m.id)] : [said];
 }
 
@@ -31,7 +31,7 @@ export function tellNews(now) {
     news.forEach((a) => told.add(a.ask));
     const [text, label, to] = newsOf(news, user);
     toast(text, to && { label, onClick: () => navTransition('fade', () => navigate(to)) });
-    Asks.seen().then((asked) => updateUser((u) => ({ ...u, asked })), () => {});
+    Asks.seen(news.map((a) => a.ask)).then((asked) => updateUser((u) => ({ ...u, asked })), () => {});
   };
   document.addEventListener('visibilitychange', tell);
   tell();

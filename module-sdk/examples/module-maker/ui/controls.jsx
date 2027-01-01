@@ -194,7 +194,7 @@ export const ToggleChip = ({ on, icon, children, sx, ...rest }) => (
     aria-pressed={!!on}
     {...rest}
     sx={[
-      { minHeight: 36, px: 1.75, gap: 1, borderRadius: R, fontSize: '0.875rem', fontWeight: 600, border: 1, borderColor: on ? 'transparent' : 'divider', whiteSpace: 'nowrap', flex: 'none', transition: 'background-color 200ms' },
+      { minHeight: 36, px: 1.75, gap: 1, borderRadius: R, fontSize: '0.875rem', fontWeight: 600, border: 1, borderColor: on ? 'transparent' : 'divider', whiteSpace: 'nowrap', flex: 'none', transition: 'background-color 200ms', position: 'relative', '&::after': { content: '""', position: 'absolute', inset: '-5px 0' } }, // (44px for a finger)
       on && { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' },
       sx,
     ].flat()}
