@@ -1,5 +1,5 @@
 // A slider: a number, picked by pulling. Like all that is filled in, it shows the data it belongs to, or keeps the number itself.
-import { el, num } from 'notes-kit';
+import { el, num, t as own } from 'notes-kit';
 import { keeper, numberOf, say } from './tools.js';
 
 export const slider = {
@@ -37,7 +37,7 @@ export const slider = {
         name.hidden = !label;
         number.hidden = p.props.number === false;
         name.parentNode.hidden = name.hidden && number.hidden;
-        input.setAttribute('aria-label', label); // (the number beside it would be a part of its name)
+        input.setAttribute('aria-label', label || own('Number')); // (the number beside it would be a part of its name)
         input.disabled = p.locked;
         draw();
       },

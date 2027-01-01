@@ -45,6 +45,11 @@ const nameAt = (name, x, isMarked) => el('small', { class: isMarked && 'marked',
 
 /** What stands for a number when it is pointed at, and for who can't see it. */
 export const named = (name, value) => (name ? `${name}: ${num(value)}` : num(value));
+/** If the number of a dot belongs below it: the line comes down to it, so it would be drawn through the number above. */
+export function isLow(at, i) {
+  const beside = [at[i - 1], at[i + 1]].filter(Boolean);
+  return at[i].y < 76 && beside.length > 0 && beside.every(({ y }) => y < at[i].y - 4);
+}
 const fade = (node) => animate(node, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
 
 /** what: { rows: [{ value, name, long }], marked, low, nothing, soft }. Gives the plot too, as x is the share of its width. */
@@ -57,7 +62,7 @@ export function line(node, { rows, marked, low, nothing, soft }) {
   const dots = at.map((point, i) => {
     if (!point) return null;
     const words = num(values[i]);
-    return el('i', { class: i === marked ? 'dot marked' : 'dot', style: { left: `${point.x}%`, top: `${point.y}%` } }, i === marked && el('b', { style: { transform: aside(point.x, words) } }, words));
+    return el('i', { class: i === marked ? 'dot marked' : 'dot', style: { left: `${point.x}%`, top: `${point.y}%` } }, i === marked && el('b', { class: isLow(at, i) && 'low', style: { transform: aside(point.x, words) } }, words));
   });
   const plot = el(
     'div',

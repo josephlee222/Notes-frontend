@@ -555,6 +555,10 @@
     text-shadow: 0 0 2px var(--notes-paper), 0 0 2px var(--notes-paper), 0 0 4px var(--notes-paper);
     white-space: nowrap;
   }
+  .dot .low {
+    top: 15px;
+    bottom: auto;
+  }
   .picked .dot b {
     opacity: 0;
   }
