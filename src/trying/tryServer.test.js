@@ -36,3 +36,14 @@ it('makes a picture so small that its address can be all of it', async () => {
   expect(drawImage.mock.calls[0].slice(1)).toEqual([0, 0, 480, 270]);
   await expect(upload('water', new File(['x'], 'a.txt', { type: 'text/plain' }))).rejects.toMatchObject({ code: 'not_a_picture' });
 });
+it('speaks the language of the person in its notes, but for the labels', async () => {
+  vi.stubGlobal('localStorage', { getItem: () => 'ja', setItem() {}, removeItem() {} });
+  vi.stubGlobal('document', { documentElement: {} });
+  const { startLanguage } = await import('../i18n');
+  const first = server().notes.data.notes;
+  await startLanguage();
+  const { notes } = server().notes.data;
+  const words = notes.map(({ title, content }) => `${title} ${content.replace(/\(data:.*?\)/, '')}`);
+  expect(words.filter((text) => /[a-z]{3}/i.test(text))).toEqual([]);
+  expect(notes.map((n) => [n.id, n.tags])).toEqual(first.map((n) => [n.id, n.tags]));
+});

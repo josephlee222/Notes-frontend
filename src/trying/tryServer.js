@@ -1,8 +1,9 @@
 // The server of a module that is tried without being installed (TryModule.jsx): made-up notes and what the module keeps, all in the memory of
 // this page. Nothing of it gets to the app's server, or to the notes on this device.
-import { madeUpServer } from '../../module-sdk/preview/made-up.js';
+import { freshNotes, madeUpServer } from '../../module-sdk/preview/made-up.js';
 import { ApiError } from '../api';
 import { t } from '../i18n';
+import { madeUpNotes } from './madeUpNotes';
 
 const ON_THE_WAY = 40; // ms, as if it came from somewhere
 const SMALL = 480; // px, the longer side of a picture that the module adds: its address is all of it, and has to fit in what a module may keep
@@ -24,7 +25,7 @@ async function pictureAt(file) {
  *   openNote(id), navigate(path)   the module sends them there; id is null when there is no such note
  */
 export function tryServer({ consent, openNote, navigate }) {
-  const notes = madeUpServer();
+  const notes = madeUpServer({ notes: freshNotes(madeUpNotes()) });
   const answer = async (make) => {
     await new Promise((done) => setTimeout(done, ON_THE_WAY));
     return { result: await make() };

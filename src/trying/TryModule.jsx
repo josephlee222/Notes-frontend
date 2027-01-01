@@ -26,7 +26,7 @@ import TryNote from './TryNote';
 import { tryServer } from './tryServer';
 
 const quiet = () => {};
-const FIRST_NOTE = 'sample-2'; // the one it begins with: some text, and things to do with a date (module-sdk/preview/samples.js)
+const FIRST_NOTE = 'sample-2'; // the one it begins with: some text, and things to do with a date (madeUpNotes.js)
 const FEATURES = ['reminders', 'tasks'].map((id) => ({ id, enabled: true }));
 const IN_A_NOTE = ['codeblock', 'panel', 'note_action'];
 const LOW = '(max-height: 480px) and (orientation: landscape)'; // a phone that is held sideways
