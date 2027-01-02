@@ -7,6 +7,35 @@ The English text in the code is the key. `t('Settings')` is "Settings" in Englis
 `locales/<language>.json` in the others, so English needs no download, the code stays readable, and a text
 without a translation still shows in English. Each other language is one file, fetched before the app is drawn.
 
+## What a text says
+
+These rules hold for the app, its modules, the server's messages and every translation.
+
+- **Standard software terms**, never a metaphor or a description of one: Error, Warning, Data type, Default value, Storage, Export, Package. `GLOSSARY.md`
+  has the app's.
+- **The noun or the count first** in a banner, a header or a status: "1 error found", "6 suggestions", "3 files pending".
+- **Labels of 1 to 3 words**, without articles and not as a sentence or a question.
+- **A standard verb on a button**: Export, Save, Create variable, Add description.
+- **No filler.** State the limit or what happens in neutral English, as short as it can be, and leave out what one sees anyway.
+- **What people need before they decide stays**: what is deleted for good, who can see something, what a PIN does not protect.
+- **One thing has one name, and one message one wording**, in every language.
+
+| Text | Shape | Not this, but this |
+| --- | --- | --- |
+| Button, menu item | verb, or verb and noun | Take away → Remove |
+| Label, heading, tab | noun | What to look at → Issues |
+| Option | 1 or 2 words | All of the room → Cover |
+| Hint | one phrase or short sentence, at most about 10 words | Stands after the number, such as km. → Shown after the number, e.g. km |
+| Example in a field | e.g. … | such as: Count glasses → e.g. Count glasses |
+| Toast, status | noun and participle | “{name}” was made → “{name}” created |
+| What is wrong | noun and status | There is no file “{name}” in this module → File “{name}” not found |
+| Failed action | Couldn't, verb, noun without article; "Try again." only where that helps | Couldn't add the card. Try again. → Couldn't add card. Try again. |
+| Offline | always the same | Connect to the internet to see comments. → Internet connection required |
+| Empty list | No … | Nothing here yet → No modules |
+| Question before something is done | Delete “{name}”? and what is lost, in one sentence | |
+
+No full stop after a label, a toast, an option or a hint that isn't a whole sentence; two sentences, or a whole one, have theirs.
+
 ## Writing text
 
 ```jsx
@@ -27,8 +56,6 @@ aside(name, num(count))                               // Edited a note (3)
 sentences(t('Note locked.'), t('Only you can open it.'))
 ```
 
-- **Short and simple.** Say a thing in as few words as possible, in every language: a button in one or two, a hint in one short sentence. Leave out
-  what one sees anyway, and the whole hint if nobody would miss it. Keep what people have to know before they decide.
 - **Whole sentences.** Other languages order words differently, so never build a sentence from pieces
   (`'Delete ' + n + ' notes'`, a word that changes inside a template, text split around an element). Two
   sentences side by side can be two texts.

@@ -5,11 +5,11 @@ import { localized, t } from '../i18n';
 // whose Update button was used.
 const QUESTIONS = {
   __proto__: null,
-  other_module: (m, on) => [t('Install {name} {version}?', m), t('This zip holds another module than {name}, which stays as it is.', { name: on }), t('Install')],
-  older: (m) => [t('Go back to {name} {version}?', m), t('This is older than {installed}, which is installed now.', m), t('Go back')],
+  other_module: (m, on) => [t('Install {name} {version}?', m), t('This package contains a different module. {name} is not changed.', { name: on }), t('Install')],
+  older: (m) => [t('Downgrade {name} to {version}?', m), t('The installed version {installed} is newer.', m), t('Downgrade')],
   same_version: (m) => [
     t('Replace {name} {version}?', m),
-    t("This version is already installed. The new file takes its place. Everyone's settings and saved data stay."),
+    t('This version is already installed and will be replaced. All settings and data are kept.'),
     t('Replace'),
   ],
 };

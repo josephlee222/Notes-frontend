@@ -143,7 +143,7 @@ const OWNER_ONLY = ['folder', 'is_template', 'locked', 'encrypted', 'deleted'];
 const PERSONAL = ['pinned', 'archived', 'color', 'tags', 'reminder_at', 'reminder_repeat'];
 
 // Text from before this device heard that the note was locked elsewhere, or a locked note edited on two devices.
-const needsKey = () => new ApiError(t('it was also changed on another device and has to be unlocked here first'), 409);
+const needsKey = () => new ApiError(t('changed on another device, must be unlocked here first'), 409);
 
 // Puts fields in the note if it is still as it was read; undefined when it was edited again (the next sync sees to it).
 async function replace(n, fields) {
@@ -361,7 +361,7 @@ async function keepEdit(n) {
 export async function keepRefused(n, e, guard = () => {}) {
   const lost = [403, 404, 409].includes(e.status) && n.permission && n.permission !== 'owner';
   if (!lost) {
-    const sync_error = e.status === 500 ? t('the server had a problem with this note') : e.message || t('Not saved ({status})', { status: e.status });
+    const sync_error = e.status === 500 ? t('server error') : e.message || t('Request failed ({status})', { status: e.status });
     await db.changeNote(n.id, (now) => (now && now.sync_error !== sync_error ? { ...now, sync_error } : undefined));
     return;
   }
@@ -437,7 +437,7 @@ async function runSync() {
     if (changes.length) serverListeners.forEach((fn) => fn(changes));
   } catch (e) {
     if (e === SIGNED_OUT || epoch !== sessionEpoch()) return;
-    // Shown as the details of "Something went wrong on the server", so the number says more than the same words again.
+    // Shown as the details of "Server error", so the number says more than the same words again.
     const error = e.status >= 500 ? t('Request failed ({status})', { status: e.status }) : e.message;
     // No answer at all: offline if the device says so, otherwise the server can't be reached.
     set({ status: e.status === 0 ? (navigator.onLine ? 'unreachable' : 'offline') : 'error', error });

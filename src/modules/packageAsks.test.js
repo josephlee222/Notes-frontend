@@ -9,18 +9,18 @@ const at = (asked, more) => standing({ version: '1.1.0', code: null, installed: 
 
 describe('what the window of a package says to somebody who can’t install it', () => {
   it('is how to get it', () => {
-    expect(at(null)).toEqual({ main: 'Ask the admin' });
+    expect(at(null)).toEqual({ main: 'Request install' });
     expect(at(undefined)).toEqual({ text: 'An admin can install it in Admin › Features.' }); // (a server that doesn't know of asking)
   });
   it('is what they asked for before', () => {
-    expect(at(ask, { version: '1.0.0' })).toEqual({ text: 'Waiting for an admin · Dec 30, 2026', back: true });
-    expect(at(ask)).toEqual({ text: 'Replaces your request for version 1.0.0.', main: 'Ask the admin' });
+    expect(at(ask, { version: '1.0.0' })).toEqual({ text: 'Pending approval · Dec 30, 2026', back: true });
+    expect(at(ask)).toEqual({ text: 'Replaces your request for version 1.0.0.', main: 'Request install' });
     const decided = { ...ask, decided_at: '2027-01-02T08:00:00Z' };
-    expect(at({ ...decided, state: 'declined', answer: 'Not before March' })).toEqual({ text: 'Version 1.0.0 was declined.', quote: 'Not before March', main: 'Ask again' });
-    expect(at({ ...decided, state: 'installed' })).toEqual({ main: 'Ask the admin' });
+    expect(at({ ...decided, state: 'declined', answer: 'Not before March' })).toEqual({ text: 'Version 1.0.0 was declined.', quote: 'Not before March', main: 'Request again' });
+    expect(at({ ...decided, state: 'installed' })).toEqual({ main: 'Request install' });
   });
   it('is that it runs already, and then there is nothing to ask for', () => {
-    expect(at(null, { code: 'older', installed: { version: '2.0.0' } })).toEqual({ text: 'This is older than 2.0.0, which is installed now.' });
+    expect(at(null, { code: 'older', installed: { version: '2.0.0' } })).toEqual({ text: 'The installed version 2.0.0 is newer.' });
     expect(at({ ...ask, version: '1.1.0' }, { code: 'same_version', installed: { version: '1.1.0' } })).toEqual({ text: 'Already installed.' });
   });
 });

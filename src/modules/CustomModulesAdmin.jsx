@@ -162,13 +162,13 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
         />
       </Box>
       <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
-        {t("Add features made outside this app from a module's zip file. A module runs in its own sandbox, apart from the app and its sign-in, and asks each person before it uses their notes. Install only modules you trust: one that can read notes could also pass them on.")}
+        {t('Custom modules run in a sandbox and ask each user for permission. Install only modules you trust. Modules that can read notes can also send them elsewhere.')}
       </Typography>
       {problem?.at === TOP && <Problem problem={problem} onClose={() => setProblem(null)} sx={{ mb: 2, ...enterSx }} />}
       <Stack spacing={1.5}>
         {list.length === 0 && (
           <Typography variant="body2" color="textSecondary" sx={{ py: 3, textAlign: 'center', border: 1, borderColor: 'divider', borderStyle: 'dashed', borderRadius: '16px' }}>
-            {t('No custom modules installed.')}
+            {t('No custom modules')}
           </Typography>
         )}
         {list.map((m) => {
@@ -189,8 +189,8 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
                     {info.installed_by ? t('installed {date} by {name}', { date, name: info.installed_by }) : t('installed {date}', { date })}
                   </Typography>
                   <Typography variant="caption" color="textSecondary" component="div">
-                    {tn(m.users_total, '{on} of {n} person has it on', '{on} of {n} people have it on', { on: num(m.users_on) })}
-                    {info.saved?.people > 0 && ` · ${tn(info.saved.people, 'keeps {size} for {n} person', 'keeps {size} for {n} people', { size: formatBytes(info.saved.bytes) })}`}
+                    {tn(m.users_total, 'On for {on} of {n} user', 'On for {on} of {n} users', { on: num(m.users_on) })}
+                    {info.saved?.people > 0 && ` · ${tn(info.saved.people, '{size} stored for {n} user', '{size} stored for {n} users', { size: formatBytes(info.saved.bytes) })}`}
                   </Typography>
                   {info.webhook?.last_error && (
                     <Typography variant="caption" color="error" component="div" sx={{ overflowWrap: 'anywhere' }}>
@@ -206,22 +206,22 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
               </Box>
               {info.files_missing && (
                 <Alert severity="warning" sx={{ mt: 1.5, borderRadius: '12px' }}>
-                  {t("Its files are missing on the server, so it can't be opened. Install its zip file again: its settings and saved data are still there.")}
+                  {t('Module files are missing on the server. Reinstall the package; settings and data are kept.')}
                 </Alert>
               )}
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1.5 }} aria-label={t('What it can do')}>
-                {info.permissions.length === 0 && <Chip size="small" variant="outlined" label={t("Doesn't use your notes")} />}
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1.5 }} aria-label={t('Permissions')}>
+                {info.permissions.length === 0 && <Chip size="small" variant="outlined" label={t('No permissions needed')} />}
                 {info.permissions.map((p) => (
                   <Chip key={p} size="small" variant="outlined" label={permissionShort(p)} />
                 ))}
               </Box>
               {info.optional?.length > 0 && (
                 <Typography variant="caption" color="textSecondary" component="div" sx={{ mt: 1 }}>
-                  {t('May ask later: {list}', { list: commas(info.optional.map(permissionShort)) })}
+                  {t('Optional: {list}', { list: commas(info.optional.map(permissionShort)) })}
                 </Typography>
               )}
               <Typography variant="caption" color="textSecondary" component="div" sx={{ mt: 1 }}>
-                {t('Shows as: {places}', { places: info.slots.map(slotText).join(' · ') })}
+                {t('Placement: {places}', { places: info.slots.map(slotText).join(' · ') })}
               </Typography>
               <PolicyPicker policy={m.policy} name={m.name} disabled={busy?.at === m.id} onChange={(v) => setPolicy(m, v)} />
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 0.5, sm: 1 }, mt: 1.5, mx: -1, '& .MuiButton-root': { px: 1, minWidth: 0 } }}>
@@ -234,10 +234,10 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
                   </Button>
                 )}
                 <Button size="small" startIcon={sending(m.id) ? <CircularProgress size={18} /> : <UploadFileOutlined />} disabled={!!busy} onClick={pick(m.id)} sx={{ textTransform: 'none' }}>
-                  {t(info.files_missing ? 'Install again' : 'Update')}
+                  {t(info.files_missing ? 'Reinstall' : 'Update')}
                 </Button>
                 {info.can_undo && (
-                  <Button size="small" disabled={!!busy} onClick={() => act(m, () => Api.undoModuleUpdate(m.id), t('{name} is back to the previous version', { name: m.name }))} sx={{ textTransform: 'none' }}>
+                  <Button size="small" disabled={!!busy} onClick={() => act(m, () => Api.undoModuleUpdate(m.id), t('{name} restored to previous version', { name: m.name }))} sx={{ textTransform: 'none' }}>
                     {t('Undo update')}
                   </Button>
                 )}
@@ -268,11 +268,11 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
             {gone?.custom.saved?.people > 0
               ? tn(
                   gone.custom.saved.people,
-                  "It disappears for everyone, with its files and everyone's setting for it, and what it keeps for {n} person ({size}) is deleted. Notes stay as they are.",
-                  "It disappears for everyone, with its files and everyone's setting for it, and what it keeps for {n} people ({size}) is deleted. Notes stay as they are.",
+                  'The module, its files, all user settings and the data stored for {n} user ({size}) will be permanently deleted. Notes are kept.',
+                  'The module, its files, all user settings and the data stored for {n} users ({size}) will be permanently deleted. Notes are kept.',
                   { size: formatBytes(gone.custom.saved.bytes) },
                 )
-              : t("It disappears for everyone, with its files and everyone's setting for it. Notes stay as they are.")}
+              : t('The module, its files and all user settings will be permanently deleted. Notes are kept.')}
           </Typography>
           {hasGallery(gone?.custom) && (
             <Typography color="textSecondary" sx={{ mt: 1.5 }}>
@@ -281,7 +281,7 @@ export default function CustomModulesAdmin({ list, change, setPolicy, toast }) {
           )}
           {gone?.custom.saved?.people > 0 && (
             <Typography color="textSecondary" sx={{ mt: 1.5 }}>
-              {t('To hide it and keep what it saved, set it to Off instead.')}
+              {t('To keep the data, set the module to Off instead.')}
             </Typography>
           )}
         </DialogContent>

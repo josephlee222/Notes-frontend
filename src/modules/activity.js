@@ -7,34 +7,34 @@ import { msg, serverText, t, tn } from '../i18n';
 const METHOD_WORDS = {
   __proto__: null, // a module can call anything, "constructor" too
   'notes.list': msg('Listed notes'),
-  'notes.get': msg('Opened a note'),
-  'notes.create': msg('Created a note'),
-  'notes.update': msg('Changed a note'),
-  'notes.updateMany': msg('Organised notes'),
+  'notes.get': msg('Opened note'),
+  'notes.create': msg('Created note'),
+  'notes.update': msg('Edited note'),
+  'notes.updateMany': msg('Changed note properties'),
   'labels.list': msg('Listed labels'),
-  'labels.rename': msg('Renamed a label'),
-  'storage.get': msg('Read its saved data'),
-  'storage.list': msg('Listed its saved data'),
-  'storage.set': msg('Saved its data'),
-  'storage.delete': msg('Deleted some of its data'),
-  'uploads.add': msg('Added a picture'),
-  'packages.offer': msg('Offered a module package'),
-  'packages.ask': msg('Asked for a module'),
-  'packages.asked': msg('Checked a request'),
-  'gallery.list': msg('Looked in the gallery'),
-  'gallery.get': msg('Opened a gallery item'),
-  'gallery.take': msg('Copied a gallery item'),
-  'gallery.share': msg('Shared in the gallery'),
-  'gallery.remove': msg('Removed a gallery item'),
-  'gallery.report': msg('Reported a gallery item'),
-  webhook: msg('Sent a change to its server'),
+  'labels.rename': msg('Renamed label'),
+  'storage.get': msg('Read stored data'),
+  'storage.list': msg('Listed stored data'),
+  'storage.set': msg('Saved data'),
+  'storage.delete': msg('Deleted stored data'),
+  'uploads.add': msg('Uploaded image'),
+  'packages.offer': msg('Exported module'),
+  'packages.ask': msg('Requested module'),
+  'packages.asked': msg('Checked request'),
+  'gallery.list': msg('Browsed gallery'),
+  'gallery.get': msg('Opened gallery item'),
+  'gallery.take': msg('Copied gallery item'),
+  'gallery.share': msg('Shared in gallery'),
+  'gallery.remove': msg('Removed gallery item'),
+  'gallery.report': msg('Reported gallery item'),
+  webhook: msg('Sent webhook'),
 };
 export const methodWord = (m) => t(METHOD_WORDS[m] || m);
 
 const OUTCOME_WORDS = {
-  denied: msg('Refused, no permission'),
-  limited: msg('Refused, too many calls'),
-  conflict: msg('Not saved, the note had changed'),
+  denied: msg('Not allowed'),
+  limited: msg('Rate limited'),
+  conflict: msg('Not saved: edit conflict'),
   error: msg('Failed'),
 };
 /** A save that another device was faster with. The module puts both together and saves again, so nothing is wrong. */
@@ -43,8 +43,8 @@ export const isProblem = (o, method) => o !== 'ok' && !isMeanwhile(o, method);
 /** Why a call didn't go through, or '' when it did. */
 export function outcomeWord(o, method) {
   if (o === 'ok') return '';
-  if (isMeanwhile(o, method)) return t('Another device had saved first');
-  return method === 'webhook' ? t('Not received, given up') : t(OUTCOME_WORDS[o] || o);
+  if (isMeanwhile(o, method)) return t('Another device saved first');
+  return method === 'webhook' ? t('Delivery failed') : t(OUTCOME_WORDS[o] || o);
 }
 
 /** The last 7 days: { total, writes, problems, methods: [{ method, count, problems }] }, busiest method first.
@@ -126,13 +126,13 @@ export function hookStatus(hook) {
   const n = hook.waiting;
   if (hook.last_error) {
     const date = dateTime(hook.last_error_at);
-    const note = n ? tn(n, '{date}. {n} message waiting, tried again for about 9 hours', '{date}. {n} messages waiting, tried again for about 9 hours', { date }) : date;
+    const note = n ? tn(n, '{date} · {n} message pending, retried for about 9 hours', '{date} · {n} messages pending, retried for about 9 hours', { date }) : date;
     return { ok: false, text: serverText(hook.last_error), note };
   }
   if (hook.last_ok_at) {
     const date = dateTime(hook.last_ok_at);
-    const note = n ? tn(n, 'Last received {date}. {n} message waiting', 'Last received {date}. {n} messages waiting', { date }) : t('Last received {date}', { date });
+    const note = n ? tn(n, 'Last delivery: {date} · {n} message pending', 'Last delivery: {date} · {n} messages pending', { date }) : t('Last delivery: {date}', { date });
     return { ok: true, text: t('Working'), note };
   }
-  return { ok: null, text: t('Nothing sent yet'), note: n ? tn(n, '{n} message waiting', '{n} messages waiting') : '' };
+  return { ok: null, text: t('No messages sent'), note: n ? tn(n, '{n} message pending', '{n} messages pending') : '' };
 }

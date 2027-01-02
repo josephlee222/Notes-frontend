@@ -11,7 +11,7 @@ export function RawBlockView({ node, editor, selected }) {
   const { readOnly } = useNoteView();
   return (
     <NodeViewWrapper className={`raw-node${selected ? ' is-selected' : ''}`}>
-      <pre className="md-raw" title={readOnly || !editor.isEditable ? undefined : t('Shown as typed. Tap to edit.')}>
+      <pre className="md-raw" title={readOnly || !editor.isEditable ? undefined : t('Markdown source. Tap to edit.')}>
         {node.attrs.src}
       </pre>
     </NodeViewWrapper>

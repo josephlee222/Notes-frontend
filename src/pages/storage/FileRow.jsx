@@ -36,7 +36,7 @@ function Place({ place, user, onOpen }) {
   const inside = (
     <>
       <Icon />
-      <span>{place.type === 'history' ? t('Only in earlier versions of “{title}”', { title }) : short ? aside(title, short) : title}</span>
+      <span>{place.type === 'history' ? t('Only in version history of “{title}”', { title }) : short ? aside(title, short) : title}</span>
     </>
   );
   if (!noteId) return <div className="place">{inside}</div>;
@@ -50,7 +50,7 @@ function Place({ place, user, onOpen }) {
 function Unused({ file }) {
   return (
     <div className="small">
-      {file.state === 'maybe' ? t('Maybe in a locked note') : t('Not used in any note')}
+      {file.state === 'maybe' ? t('Maybe in a locked note') : t('Not used')}
       {file.state === 'unused' && file.delete_on && <div>{t('Will be deleted on {date}', { date: dateOnly(file.delete_on) })}</div>}
     </div>
   );

@@ -91,7 +91,7 @@ function setMeta(title, description) {
 function usePublic(fn, deps) {
   const { data = null, error, cause } = useLoad(true, fn, deps, {
     keepData: false,
-    onError: (e) => (e.status === 404 ? t("This page doesn't exist or isn't published any more.") : e.status === 0 ? t('You are offline.') : e.message),
+    onError: (e) => (e.status === 404 ? t('Page not found or no longer published') : e.status === 0 ? t("You're offline") : e.message),
   });
   return { data: error ? null : data, error, missing: cause?.status === 404 };
 }
@@ -180,7 +180,7 @@ function UserPage({ username }) {
           <Typography color="textSecondary" sx={{ mb: 3 }}>
             {t('Public notebooks')}
           </Typography>
-          {!data.notebooks?.length && <Typography color="textSecondary">{t('No published notebooks yet.')}</Typography>}
+          {!data.notebooks?.length && <Typography color="textSecondary">{t('No public notebooks')}</Typography>}
           <Stack spacing={1.5}>
             {(data.notebooks || []).map((nb) => (
               <Card key={nb.slug} variant="outlined">
@@ -441,7 +441,7 @@ function NotebookPage({ username, slug }) {
   return (
     <Shell back={`/u/${username}`} title={title} wide={chaptered && wide}>
       {!data ? (
-        <Status error={error} missing={missing} links={[[`/u/${username}`, t('See other notebooks by @{name}', { name: username })]]} />
+        <Status error={error} missing={missing} links={[[`/u/${username}`, t('Other notebooks by @{name}', { name: username })]]} />
       ) : (
         <Box sx={chaptered && wide ? { display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: 4, alignItems: 'start' } : undefined}>
           {chaptered && wide && <Contents root={root} username={username} slug={slug} active={active} colors={data.label_colors} label={nb.label} />}
@@ -456,7 +456,7 @@ function NotebookPage({ username, slug }) {
                 : tn(data.notes.length, '{n} note', '{n} notes')}
             </Typography>
             {nb.description && <Typography sx={{ mb: 3, whiteSpace: 'pre-wrap' }}>{nb.description}</Typography>}
-            {!data.notes.length && <Typography color="textSecondary">{t('This notebook has no notes yet.')}</Typography>}
+            {!data.notes.length && <Typography color="textSecondary">{t('No notes')}</Typography>}
 
             {/* Phones and small tablets: chips pick a chapter, and a second row its sub-chapters. */}
             {chaptered && !wide && (
@@ -565,7 +565,7 @@ function NotePage({ username, slug, noteId }) {
   return (
     <Shell back={chapterLink(username, slug, here?.key || '')} title={data ? nbTitle : t('Note')} wide={chaptered && wide}>
       {!data ? (
-        <Status error={error} missing={missing} links={[[`/u/${username}/${slug}`, t('Open the notebook')], [`/u/${username}`, t('Other notebooks by @{name}', { name: username })]]} />
+        <Status error={error} missing={missing} links={[[`/u/${username}/${slug}`, t('Open notebook')], [`/u/${username}`, t('Other notebooks by @{name}', { name: username })]]} />
       ) : (
         <Box sx={chaptered && wide ? { display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: 4, alignItems: 'start' } : undefined}>
         {chaptered && wide && <Contents root={root} username={username} slug={slug} active={here?.key || '__general'} colors={list?.label_colors || data?.label_colors} label={list?.notebook.label} />}

@@ -14,7 +14,7 @@ export function WikiLinkView({ node, selected, editor }) {
       as="span"
       className={`md-wiki${exists ? '' : ' wiki-missing'}${selected ? ' ProseMirror-selectednode' : ''}`}
       role="link"
-      title={exists ? t('Open "{title}"', { title: target }) : t('Create "{title}"', { title: target })}
+      title={exists ? t('Open “{title}”', { title: target }) : t('Create “{title}”', { title: target })}
       data-own-events=""
       tabIndex={keyboard ? 0 : undefined}
       onClick={(e) => {

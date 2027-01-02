@@ -5,7 +5,7 @@ import { defineModule } from '../defineModule';
 export default defineModule({
   id: 'templates',
   name: msg('Templates'),
-  summary: msg('Start new notes from notes you saved as templates'),
+  summary: msg('Create notes from saved templates'),
   Icon: DashboardCustomizeOutlined,
   category: 'organise',
   nav: [

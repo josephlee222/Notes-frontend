@@ -75,7 +75,7 @@ export function useLabelChanges(open, say) {
       const bodies = movesFor({ from, to: target, plan, merging, known: !!known, ...choice });
       const change = await renameLabel(from, target, bodies);
       if (!change) {
-        say(t('That name is too long: labels can have up to {n} characters, with everything they are nested under', { n: num(LABEL_MAX) }));
+        say(t('Label is too long. Maximum {n} characters, including parent labels.', { n: num(LABEL_MAX) }));
         return null;
       }
       done(merging ? t('Merged into {label}', { label: shownLabel(target) }) : text, change, bodies);

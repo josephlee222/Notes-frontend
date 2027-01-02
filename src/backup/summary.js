@@ -6,10 +6,10 @@ const notes = (n) => tn(n, '{n} note', '{n} notes');
 export const filesText = (n) => tn(n, '{n} file', '{n} files');
 
 const SUMMARY = {
-  export: (r) => (r.files ? t('Exported {notes} and {files}', { notes: notes(r.notes), files: filesText(r.files) }) : tn(r.notes, 'Exported {n} note', 'Exported {n} notes')),
+  export: (r) => (r.files ? t('{notes} and {files} exported', { notes: notes(r.notes), files: filesText(r.files) }) : tn(r.notes, '{n} note exported', '{n} notes exported')),
   import(r) {
-    if (r.notes) return r.files ? t('Imported {notes} and {files}', { notes: notes(r.notes), files: filesText(r.files) }) : tn(r.notes, 'Imported {n} note', 'Imported {n} notes');
-    if (r.files) return tn(r.files, 'Added {n} file to notes you already have', 'Added {n} files to notes you already have');
+    if (r.notes) return r.files ? t('{notes} and {files} imported', { notes: notes(r.notes), files: filesText(r.files) }) : tn(r.notes, '{n} note imported', '{n} notes imported');
+    if (r.files) return tn(r.files, '{n} file added to existing notes', '{n} files added to existing notes');
     if (r.error) return t('Import failed');
     if (r.cancelled) return t('Import cancelled');
     return r.here || r.closed || r.locked ? t('Nothing new to import') : t('No notes found');
@@ -17,8 +17,8 @@ const SUMMARY = {
 };
 const counted = (p) => ({ done: num(p.done), total: num(p.total) });
 const PROGRESS = {
-  export: (p) => (p?.total ? t('Getting pictures and files: {done} of {total}', counted(p)) : t('Collecting your notes…')),
-  import: (p) => (p?.total ? t('{done} of {total} notes', counted(p)) : t('Reading the files…')),
+  export: (p) => (p?.total ? t('Getting images and files: {done} of {total}', counted(p)) : t('Reading notes…')),
+  import: (p) => (p?.total ? t('{done} of {total} notes', counted(p)) : t('Reading files…')),
 };
 export const failed = (kind, error) => (kind === 'export' ? t('Export failed: {error}', { error }) : t('Import failed: {error}', { error }));
 

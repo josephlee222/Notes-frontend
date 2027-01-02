@@ -25,7 +25,7 @@ export default memo(function DayPanel({ day, tasks = NONE, reminders = NONE, not
   const openTask = (t, from) => motionNav.openNote(t.note, { from, state: { focusLine: t.line } });
   const tick = async (task, done) => {
     const res = await setDone(task, done);
-    if (!res) toast(t("Couldn't update that note. It may have changed or be view only."));
+    if (!res) toast(t("Couldn't update note. It may have changed or be view only."));
   };
 
   // A note, or with a time its reminder then.
@@ -56,7 +56,7 @@ export default memo(function DayPanel({ day, tasks = NONE, reminders = NONE, not
           checked={task.done}
           disabled={task.note.permission === 'view'}
           onChange={(e) => tick(task, e.target.checked)}
-          slotProps={{ input: { 'aria-label': t(task.done ? 'Mark "{task}" not done' : 'Mark "{task}" done', { task: inlinePlain(task.text) }) } }}
+          slotProps={{ input: { 'aria-label': t(task.done ? 'Mark not done: {task}' : 'Mark done: {task}', { task: inlinePlain(task.text) }) } }}
           sx={{ mt: 0.25 }}
         />
         <CardActionArea onClick={(e) => openTask(task, e.currentTarget.parentElement)} sx={{ py: 1, pr: 1.5, borderRadius: 0, minWidth: 0 }}>
@@ -90,7 +90,7 @@ export default memo(function DayPanel({ day, tasks = NONE, reminders = NONE, not
         {dayItems}
         {!reminders.length && !notes.length && !tasks.length && (
           <Typography variant="body2" color="textSecondary">
-            {t('Nothing on this day.')}
+            {t('No items')}
           </Typography>
         )}
       </Stack>

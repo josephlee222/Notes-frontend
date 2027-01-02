@@ -54,12 +54,12 @@ export default function TryModule({ open, onClose, ask, file, name, version, onF
   const [mode, setMode] = useState(null); // 'dark' or 'light'; null: as the app
   const dark = (mode || app) === 'dark';
   const other = dark ? t('Light', { ctx: 'theme' }) : t('Dark', { ctx: 'theme' });
-  const quietLine = t('Made-up notes, no internet. Nothing is saved.');
+  const quietLine = t('Sample notes, no internet, nothing saved');
   return (
     <FullScreenDialog
       open={open}
       onClose={onClose}
-      title={t('Trying {name} {version}', { name, version })}
+      title={t('Preview: {name} {version}', { name, version })}
       subtitle={narrow && !low ? undefined : quietLine}
       tools={
         <>
@@ -100,7 +100,7 @@ function Trial({ what, name, dark, phone, foot, onFail, onClose }) {
         <Box role="alert">
           <StateView
             Icon={ErrorOutlineRounded}
-            title={t("{name} can't be tried", { name })}
+            title={t("Couldn't preview {name}", { name })}
             actions={
               <Button variant="contained" disableElevation onClick={sure ? onClose : reload} sx={{ borderRadius: 99, px: 3 }}>
                 {sure ? t('Close') : t('Try again')}
@@ -147,11 +147,11 @@ function Running({ info, dark, phone, foot, sx }) {
     tryServer({
       consent: (allow, { optional = [] }) => setGranted((now) => (allow ? [...new Set([...now, ...optional])] : now.filter((p) => !optional.includes(p)))),
       openNote: (to) => {
-        if (!inNote || !to) return toast(t('Would open a note'));
+        if (!inNote || !to) return toast(t('Opens a note when installed'));
         setNote(to);
         return setPlace('note');
       },
-      navigate: (path) => (page && new URL(path, window.location.origin).pathname === modulePath(id) ? setPlace('page') : toast(t('Would go to {path}', { path }))),
+      navigate: (path) => (page && new URL(path, window.location.origin).pathname === modulePath(id) ? setPlace('page') : toast(t('Opens {path} when installed', { path }))),
     }),
   );
   const shell = useMemo(() => ({ openDrawer: quiet, makeFile: quiet, openPdf: quiet, openPicture: quiet, closeViews: quiet, rail: true, taken: phone ? 0 : 96, toast }), [phone, toast]);
@@ -212,7 +212,7 @@ function Page({ user, slot, shown, toast }) {
   const module = useMemo(() => ({ id, info, slot }), [id, info, slot]);
   const [bar, setBar] = useState(null);
   const notHere = async () => {
-    toast(t('Not while trying it'));
+    toast(t('Not available in preview'));
     return null;
   };
   const ui = { bar: setBar, offer: notHere, share: notHere, report: notHere };
@@ -231,10 +231,10 @@ function Page({ user, slot, shown, toast }) {
 function Places({ value, onChange, phone }) {
   const name = useId();
   return (
-    <Box role="radiogroup" aria-label={t('Where it shows')} sx={{ alignSelf: 'center', display: 'flex', my: phone ? 1 : 0, border: 1, borderColor: 'divider', borderRadius: '99px', bgcolor: 'background.paper' }}>
+    <Box role="radiogroup" aria-label={t('Placement')} sx={{ alignSelf: 'center', display: 'flex', my: phone ? 1 : 0, border: 1, borderColor: 'divider', borderRadius: '99px', bgcolor: 'background.paper' }}>
       {[
         ['page', t('Page')],
-        ['note', t('In a note')],
+        ['note', t('Note')],
       ].map(([id, label]) => (
         <Box
           key={id}

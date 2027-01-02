@@ -103,7 +103,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
             onDelete={onClearTitle}
             size="small"
             sx={{ ml: 0.5, mr: 0.5, maxWidth: title.view ? 'none' : '40%', minWidth: 0, '& .MuiChip-icon': { display: { xs: 'none', sm: 'flex' } }, '& .MuiChip-label': { pl: { xs: 1.25, sm: 1 } }, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '& .MuiChip-icon, & .MuiChip-deleteIcon': { color: 'inherit' } }}
-            slotProps={{ deleteIcon: { 'aria-label': t('Leave {name}', { name: title.label }) } }}
+            slotProps={{ deleteIcon: { 'aria-label': t('Close {name}', { name: title.label }) } }}
           />
         )}
         <InputBase
@@ -121,9 +121,9 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
             if (e.key === 'Tab') onTab?.(e);
           }}
           onFocus={() => onFocusChange?.(true)}
-          placeholder={title ? t('Search') : t('Search your notes')}
+          placeholder={title ? t('Search') : t('Search notes')}
           sx={{ flex: 1, minWidth: 56, fontSize: 'max(16px, 1rem)', ml: 0.5 }}
-          inputProps={{ 'aria-label': title ? t('Search {name}', { name: title.label }) : t('Search your notes'), type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}
+          inputProps={{ 'aria-label': title ? t('Search {name}', { name: title.label }) : t('Search notes'), type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}
         />
         {q ? (
           <IconButton

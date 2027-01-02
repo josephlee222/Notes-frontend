@@ -65,7 +65,7 @@ function LabelTree({ notes, found, value, onPick }) {
     <>
       <Box sx={{ m: 1, px: 1.5, minHeight: 40, flexShrink: 0, borderRadius: '20px', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, '&:focus-within': { borderColor: 'primary.main' } }}>
         <SearchRounded sx={{ fontSize: 20, color: 'text.secondary' }} />
-        <InputBase autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a label')} sx={{ flex: 1, fontSize: '0.875rem' }} inputProps={{ 'aria-label': t('Find a label') }} />
+        <InputBase autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search labels')} sx={{ flex: 1, fontSize: '0.875rem' }} inputProps={{ 'aria-label': t('Search labels') }} />
       </Box>
       <Box role="group" aria-label={t('Labels')} sx={{ overflowY: 'auto', px: 0.5, pb: 1 }}>
         <ListItemButton selected={!value} aria-pressed={!value} onClick={() => onPick(null)} sx={{ borderRadius: '20px', minHeight: 40, pl: 5 }}>
@@ -107,7 +107,7 @@ function LabelTree({ notes, found, value, onPick }) {
         })}
         {!rows.length && (
           <Typography variant="body2" color="textSecondary" sx={{ px: 2, py: 1.5 }}>
-            {query ? t('No labels match.') : t('No labels yet.')}
+            {query ? t('No matching labels') : t('No labels')}
           </Typography>
         )}
       </Box>

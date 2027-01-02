@@ -13,7 +13,7 @@ import { cancelJob, dropJob, isRunning, startJob, useJob, useWatchJob } from './
 import { LeftOut, LeftOutList, Progress, UnlockDialog } from './parts';
 import { failed, filesText, jobText, problems } from './summary';
 
-const whyFailed = (e) => (/^(NotReadable|QuotaExceeded)Error$/.test(e?.name) ? t("There's no room left on this device") : e?.message || String(e));
+const whyFailed = (e) => (/^(NotReadable|QuotaExceeded)Error$/.test(e?.name) ? t('Not enough storage on this device') : e?.message || String(e));
 
 /** Saves all notes to a file: what goes in, how far it is, what was left out.
  *  leaving: before signing out, which deletes what only this device has. said: see startJob. */
@@ -57,7 +57,7 @@ export default function ExportDialog({ open, onClose, leaving = false, said }) {
       </Button>
     </div>
   );
-  const lost = (n) => tn(n, "{n} locked note hasn't been synced yet, and signing out deletes it.", "{n} locked notes haven't been synced yet, and signing out deletes them.");
+  const lost = (n) => tn(n, '{n} unsynced locked note will be deleted when you sign out.', '{n} unsynced locked notes will be deleted when you sign out.');
 
   let title = t('Export notes');
   let body = null;
@@ -67,7 +67,7 @@ export default function ExportDialog({ open, onClose, leaving = false, said }) {
     body = (
       <>
         <Progress progress={job.progress} text={jobText(job)} />
-        {!leaving && <Typography variant="body2" color="textSecondary" sx={{ mt: 2 }}>{t('You can close this and go on using the app.')}</Typography>}
+        {!leaving && <Typography variant="body2" color="textSecondary" sx={{ mt: 2 }}>{t('Continues in the background when closed')}</Typography>}
       </>
     );
     actions = (
@@ -82,22 +82,22 @@ export default function ExportDialog({ open, onClose, leaving = false, said }) {
     title = jobText(job);
     body = (
       <Stack spacing={2}>
-        <Typography color="textSecondary">{t('The file is called {name}. Your browser puts it with your other downloads.', { name: result.name })}</Typography>
+        <Typography color="textSecondary">{t('Downloaded as {name}', { name: result.name })}</Typography>
         {problems(result) && (
           <LeftOutList>
             {result.locked > 0 && (
               <LeftOut action={unlock}>
-                {sentences(tn(result.locked, '{n} locked note was left out.', '{n} locked notes were left out.'), leaving && result.unsent > 0 && lost(result.unsent))}
+                {sentences(tn(result.locked, '{n} locked note was skipped.', '{n} locked notes were skipped.'), leaving && result.unsent > 0 && lost(result.unsent))}
               </LeftOut>
             )}
             {result.noFile.length > 0 && (
               <LeftOut names={result.noFile}>
-                {tn(result.noFile.length, "{n} file couldn't be downloaded. Its link in the note still leads to the server.", "{n} files couldn't be downloaded. Their links in the notes still lead to the server.")}
+                {tn(result.noFile.length, "{n} file couldn't be downloaded. Its link still points to the server.", "{n} files couldn't be downloaded. Their links still point to the server.")}
               </LeftOut>
             )}
             {result.tooMuch.length > 0 && (
               <LeftOut names={result.tooMuch}>
-                {tn(result.tooMuch.length, "{n} file didn't fit: a zip file can hold {size}.", "{n} files didn't fit: a zip file can hold {size}.", { size: formatBytes(result.max + 1) })}
+                {tn(result.tooMuch.length, '{n} file was skipped: the zip limit is {size}.', '{n} files were skipped: the zip limit is {size}.', { size: formatBytes(result.max + 1) })}
               </LeftOut>
             )}
           </LeftOutList>
@@ -119,11 +119,11 @@ export default function ExportDialog({ open, onClose, leaving = false, said }) {
     body = (
       <Stack spacing={2}>
         <Typography color="textSecondary">
-          {t('All your notes in one zip, as Markdown files. You can import it here again, or open it in Obsidian and other apps.')}
+          {t('Saves all notes as Markdown files in a zip, for import here or in apps like Obsidian.')}
         </Typography>
         {files > 0 && (
           <SwitchRow
-            title={t('Include pictures and files')}
+            title={t('Include images and files')}
             hint={now.size == null ? filesText(files) : commas([filesText(files), formatBytes(now.size)])}
             checked={withFiles}
             onChange={setWithFiles}
@@ -131,12 +131,12 @@ export default function ExportDialog({ open, onClose, leaving = false, said }) {
         )}
         {now?.locked.length > 0 && (
           <Alert severity={leaving && now.unsent ? 'warning' : 'info'}>
-            {sentences(tn(now.locked.length, '{n} locked note will be left out.', '{n} locked notes will be left out.'), leaving && now.unsent > 0 && lost(now.unsent))}
+            {sentences(tn(now.locked.length, '{n} locked note will be skipped.', '{n} locked notes will be skipped.'), leaving && now.unsent > 0 && lost(now.unsent))}
             {unlock}
           </Alert>
         )}
         <Typography variant="body2" color="textSecondary">
-          {t("Comments, earlier versions, notes in Trash and what modules have saved aren't included.")}
+          {t("Comments, version history, Trash and module data aren't included.")}
         </Typography>
         {job?.error && <Alert severity="error">{failed('export', job.error.message)}</Alert>}
       </Stack>

@@ -129,7 +129,7 @@ it('a file added offline is kept, and goes out when the connection is back', asy
   q.addUploads('a', [file('1.png')], { notify });
   await settle(60_000);
   expect([upload.mock.calls.length, kept.files.size, text()]).toEqual([0, 1, 'Hello']);
-  expect(notify.mock.calls[0][0]).toMatch(/offline/);
+  expect(notify.mock.calls[0][0]).toMatch(/^Offline/);
   navigator.onLine = true;
   on.online();
   await settle();
@@ -155,7 +155,7 @@ it('is tried again by itself with growing pauses while the server is in trouble'
 });
 
 it('what the server refuses says why and waits for the person', async () => {
-  answers = [fails(413, 'Your storage is full')];
+  answers = [fails(413, 'Storage full')];
   const notify = vi.fn();
   const q = await openWindow();
   q.addUploads('a', [file('1.png'), file('2.png')], { notify });
@@ -163,10 +163,10 @@ it('what the server refuses says why and waits for the person', async () => {
   on.online();
   await settle();
   expect(upload).toHaveBeenCalledTimes(2);
-  expect(notify.mock.calls[0][0]).toContain('Your storage is full');
+  expect(notify.mock.calls[0][0]).toContain('Storage full');
   expect(text()).toContain('![2]('); // it doesn't hold up the others
   const [id] = kept.files.keys();
-  expect(kept.files.get(id).info.refused).toBe('Your storage is full');
+  expect(kept.files.get(id).info.refused).toBe('Storage full');
   q.retryUpload(id);
   await settle();
   expect([text().includes('![1]('), kept.files.size]).toEqual([true, 0]);
@@ -221,8 +221,8 @@ it('another account neither sends nor keeps what someone else left', async () =>
 it.each([
   ['in Trash', { deleted: true }, /Trash/],
   ['locked', { encrypted: 'x' }, /locked/],
-  ['view only', { permission: 'view' }, /can't edit/],
-  ['no longer shared', { deleted: true, shared: true }, /isn't shared/],
+  ['view only', { permission: 'view' }, /view only/],
+  ['no longer shared', { deleted: true, shared: true }, /no longer shared/],
 ])('a note that is %s: the file stays, and goes in when the note takes it again', async (_, state, words) => {
   const note = kept.notes.get('a');
   kept.notes.set('a', { ...note, ...state });

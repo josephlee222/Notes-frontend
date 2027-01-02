@@ -19,12 +19,12 @@ export function BackupWarning({ backups, busy, run }) {
     // The space below is its own (mb takes the page's away), so nothing jumps when it is gone.
     <Collapse in={!!backups?.overdue} appear timeout={TIMING.fold} unmountOnExit sx={{ mb: -2 }}>
       <Alert severity="warning" sx={{ borderRadius: '16px', mb: 2 }} data-testid="backup-warning">
-        <AlertTitle>{late.last_success_at ? t('The last good backup is from {date}', { date: dateTime(late.last_success_at) }) : t('There is no good backup yet')}</AlertTitle>
+        <AlertTitle>{late.last_success_at ? t('Last successful backup: {date}', { date: dateTime(late.last_success_at) }) : t('No successful backup')}</AlertTitle>
         {late.last_success_at
-          ? t('If something happens to the server, everything changed since then is lost.')
-          : t('If something happens to the server, everything on it is lost.')}
+          ? t('If the server fails, all changes since then are lost.')
+          : t('If the server fails, all data is lost.')}
         {late.last?.status === 'failed' && late.last.error && (
-          <Box sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>{t('The last try failed: {error}', { error: serverText(late.last.error) })}</Box>
+          <Box sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>{t('Last attempt failed: {error}', { error: serverText(late.last.error) })}</Box>
         )}
         <Button size="small" color="inherit" variant="outlined" onClick={run} disabled={busy} sx={{ mt: 1.5, display: 'block' }}>
           {t(busy ? 'Backing up…' : 'Back up now')}
@@ -67,7 +67,7 @@ export default function BackupCard({ backups: b, error, busy, run }) {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
             {ok ? <CheckCircleOutline sx={{ color: 'success.main' }} fontSize="small" /> : <ErrorOutline sx={{ color: last ? 'error.main' : 'text.disabled' }} fontSize="small" />}
             <Typography variant="body2" sx={{ fontWeight: 500 }}>
-              {!last ? t('No backup yet') : ok ? t('Last backup succeeded') : t('Last backup failed')}
+              {!last ? t('No backups') : ok ? t('Last backup succeeded') : t('Last backup failed')}
             </Typography>
           </Box>
           <Typography variant="body2" color="textSecondary" sx={{ overflowWrap: 'anywhere' }}>
@@ -83,7 +83,7 @@ export default function BackupCard({ backups: b, error, busy, run }) {
             <Box sx={{ mt: 1, p: 1.5, borderRadius: '12px', bgcolor: 'action.hover', display: 'flex', gap: 1.25, alignItems: 'flex-start' }}>
               <InfoOutlined sx={{ color: 'primary.main', mt: '1px' }} fontSize="small" />
               <Typography variant="body2" color="textSecondary">
-                {t('Backups are kept on the same server for now. Add off-server storage credentials to protect against losing the server.')}
+                {t('Add external storage credentials to protect backups against server failure.')}
               </Typography>
             </Box>
           )}
@@ -92,7 +92,7 @@ export default function BackupCard({ backups: b, error, busy, run }) {
               <Table size="small" sx={{ mt: 1 }}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>{t('When')}</TableCell>
+                    <TableCell>{t('Date')}</TableCell>
                     <TableCell>{t('Status')}</TableCell>
                     <TableCell align="right">{t('Size')}</TableCell>
                   </TableRow>

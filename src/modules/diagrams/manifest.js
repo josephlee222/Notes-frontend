@@ -5,9 +5,9 @@ import { defineModule } from '../defineModule';
 export default defineModule({
   id: 'diagrams',
   name: msg('Diagrams'),
-  summary: msg('Draw diagrams from text in code blocks (Mermaid)'),
+  summary: msg('Draw diagrams with Mermaid code blocks'),
   Icon: SchemaOutlined,
   category: 'content',
   // What notes show while the module is off (Settings › Features).
-  offText: msg('Diagrams in notes show as their code'),
+  offText: msg('Diagrams show as code'),
 });

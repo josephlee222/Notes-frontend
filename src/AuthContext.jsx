@@ -186,7 +186,7 @@ export function AuthProvider({ children }) {
       {children}
       <UnsentNotesDialog
         open={!!unsent}
-        title={unsent?.notes ? t("Delete someone else's unsynced notes?") : t("Delete someone else's files?")}
+        title={unsent?.notes ? t("Delete another user's unsynced notes?") : t("Delete another user's files?")}
         text={
           unsent &&
           sentences(
@@ -194,27 +194,27 @@ export function AuthProvider({ children }) {
               (unsent.name
                 ? tn(
                     unsent.notes,
-                    '{n} note of @{name} on this device has not been synced to the cloud yet. Signing in with another account deletes it.',
-                    '{n} notes of @{name} on this device have not been synced to the cloud yet. Signing in with another account deletes them.',
+                    "{n} note of @{name} on this device isn't synced yet. Signing in with another account deletes it.",
+                    "{n} notes of @{name} on this device aren't synced yet. Signing in with another account deletes them.",
                     { name: unsent.name },
                   )
                 : tn(
                     unsent.notes,
-                    '{n} note of another account on this device has not been synced to the cloud yet. Signing in deletes it.',
-                    '{n} notes of another account on this device have not been synced to the cloud yet. Signing in deletes them.',
+                    "{n} note of another user on this device isn't synced yet. Signing in deletes it.",
+                    "{n} notes of another user on this device aren't synced yet. Signing in deletes them.",
                   )),
             unsent.files > 0 &&
               (unsent.name
                 ? tn(
                     unsent.files,
-                    "{n} file of @{name} on this device hasn't been uploaded yet. Signing in with another account deletes it.",
-                    "{n} files of @{name} on this device haven't been uploaded yet. Signing in with another account deletes them.",
+                    "{n} file of @{name} on this device isn't uploaded yet. Signing in with another account deletes it.",
+                    "{n} files of @{name} on this device aren't uploaded yet. Signing in with another account deletes them.",
                     { name: unsent.name },
                   )
                 : tn(
                     unsent.files,
-                    "{n} file of another account on this device hasn't been uploaded yet. Signing in deletes it.",
-                    "{n} files of another account on this device haven't been uploaded yet. Signing in deletes them.",
+                    "{n} file of another user on this device isn't uploaded yet. Signing in deletes it.",
+                    "{n} files of another user on this device aren't uploaded yet. Signing in deletes them.",
                   )),
           )
         }

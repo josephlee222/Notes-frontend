@@ -16,10 +16,10 @@ export default function RailItemsPicker({ user }) {
   return (
     <>
       <Typography variant="body2" color="textSecondary" sx={{ px: 1, pb: 1 }}>
-        {t('Pick up to {max} for the rail on tablets and computers. Everything else stays in the menu.', { max: RAIL_MAX })}
+        {t('Up to {max} items on tablets and computers. Others stay in the menu.', { max: RAIL_MAX })}
       </Typography>
       <Typography variant="caption" color={full ? 'primary' : 'textSecondary'} sx={{ px: 1, display: 'block', fontWeight: 600, transition: 'color 150ms linear' }} aria-live="polite">
-        {t('{count} of {max} on the rail', { count: ids.length, max: RAIL_MAX })}
+        {t('{count} of {max} selected', { count: ids.length, max: RAIL_MAX })}
         {full ? ` · ${t('remove one to add another')}` : ''}
       </Typography>
       <List component="div" dense sx={{ mx: -1 }}>
@@ -30,7 +30,7 @@ export default function RailItemsPicker({ user }) {
           return (
             <ListItemButton key={i.id} role="checkbox" aria-checked={on} onClick={() => toggle(i.id)} disabled={disabled} sx={{ minHeight: 52, borderRadius: '12px', '&.Mui-disabled': { opacity: fixed ? 1 : 0.5 } }}>
               <ListItemIcon sx={{ minWidth: '2.75rem', color: on ? 'text.primary' : 'text.secondary' }}>{navIcon(i)}</ListItemIcon>
-              <ListItemText primary={t(i.label)} secondary={fixed ? t('Always on the rail') : null} />
+              <ListItemText primary={t(i.label)} secondary={fixed ? t('Always shown') : null} />
               <Checkbox edge="end" checked={on} disabled={disabled} {...picture} />
             </ListItemButton>
           );

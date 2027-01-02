@@ -133,14 +133,14 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
               create();
             }
           }}
-          placeholder={t('Search or create a label')}
-          helperText={noRoom ? t('A note can have up to {n} labels', { n: num(LABELS_MAX) }) : labelNote(q) || t('Use "/" to nest, for example Work/Projects')}
-          slotProps={{ htmlInput: { maxLength: LABEL_MAX, 'aria-label': t('Search or create a label') }, input: { startAdornment: <SearchRounded sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} /> } }}
+          placeholder={t('Search or create label')}
+          helperText={noRoom ? t('Maximum {n} labels per note', { n: num(LABELS_MAX) }) : labelNote(q) || t('Use “/” to nest, e.g. Work/Projects')}
+          slotProps={{ htmlInput: { maxLength: LABEL_MAX, 'aria-label': t('Search or create label') }, input: { startAdornment: <SearchRounded sx={{ mr: 1, color: 'text.secondary', fontSize: 20 }} /> } }}
         />
         {tags.length > 0 && (
           <Box sx={{ mt: 1.5 }}>
             <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mb: 0.75, fontWeight: 500 }}>
-              {t('On this note')}
+              {t('Selected')}
             </Typography>
             <Stack direction="row" useFlexGap spacing={0.75} sx={{ flexWrap: 'wrap' }}>
               {tags.map((tag) => {
@@ -169,7 +169,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
               <ListItemIcon sx={{ minWidth: 40, pl: 0.5 }}>
                 <AddRounded />
               </ListItemIcon>
-              <ListItemText primary={t('Create "{name}"', { name: q.trim().split('/').map((p) => p.trim()).filter(Boolean).join(' › ') })} />
+              <ListItemText primary={t('Create “{name}”', { name: q.trim().split('/').map((p) => p.trim()).filter(Boolean).join(' › ') })} />
             </ListItemButton>
           )}
           {rows.map((node) => {
@@ -202,7 +202,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
                   </Box>
                   <ListItemText
                     primary={node.leaf}
-                    secondary={within ? t('{n} on this note', { n: num(within) }) : null}
+                    secondary={within ? t('{n} selected', { n: num(within) }) : null}
                     sx={{ minWidth: 0, my: 0 }}
                     slotProps={{ primary: { sx: { overflowWrap: 'anywhere', fontWeight: checked ? 600 : 400 } }, secondary: { sx: { color: 'primary.main', fontWeight: 500 } } }}
                   />
@@ -213,7 +213,7 @@ export function LabelsDialog({ open, note, onClose, onSave }) {
           })}
           {!rows.length && !canCreate && (
             <Typography color="textSecondary" sx={{ px: 2, py: 2 }}>
-              {query ? t('No labels match.') : t('No labels yet. Type a name to create one.')}
+              {query ? t('No matching labels') : t('No labels. Type a name to create one.')}
             </Typography>
           )}
         </List>
@@ -256,7 +256,7 @@ function LinkPanel({ note, onShareId }) {
       const r = await Api.share(note.id);
       onShareId(r.share_id);
     } catch (e) {
-      toast(e.status === 0 ? t('Creating a link needs an internet connection') : e.message);
+      toast(e.status === 0 ? t('Internet connection required') : e.message);
     } finally {
       setBusy(false);
     }
@@ -289,7 +289,7 @@ function LinkPanel({ note, onShareId }) {
   return (
     <Stack spacing={2}>
       <Typography variant="body2" color="textSecondary">
-        {url ? t('Anyone with this link can read this note. It stays up to date as you edit.') : t('Create a public read-only link, or send the text with another app.')}
+        {url ? t('Anyone with the link can read this note, including later edits.') : t('Create a public read-only link or send the note as text.')}
       </Typography>
       {url && <TextField value={url} slotProps={{ input: { readOnly: true }, htmlInput: { 'aria-label': t('Public link') } }} onFocus={(e) => e.target.select()} fullWidth />}
       <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
@@ -334,7 +334,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
   const { user } = useAuth();
   const [sel, setSel] = useState(null);
   useResetOn([open, note?.id], () => setSel(null));
-  const opts = { keepData: false, onError: (e) => (e.status === 0 ? t('Version history needs an internet connection.') : e.message) };
+  const opts = { keepData: false, onError: (e) => (e.status === 0 ? t('Internet connection required') : e.message) };
   // The list only has how each version begins (preview): the whole text comes when one is opened.
   const { data: whole, error: noText } = useLoad(open && !!sel, () => (sel.preview ? Api.version(note.id, sel.id) : sel), [sel?.id], opts);
   const { data: versions = null, error } = useLoad(
@@ -356,7 +356,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
       onClose={onClose}
       title={sel ? dateTime(sel.created_at) : t('Version history')}
       back={sel && toList}
-      action={sel && { label: t('Restore this version'), short: t('Restore'), disabled: !whole, onClick: () => onRestore(whole) }}
+      action={sel && { label: t('Restore version'), short: t('Restore'), disabled: !whole, onClick: () => onRestore(whole) }}
       closeText={sel ? t('Back') : t('Close')}
       dividers
     >
@@ -375,10 +375,10 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
         <Stack spacing={1} sx={{ alignItems: 'center', textAlign: 'center', py: 6, px: 2, color: 'text.secondary' }}>
           <HistoryRounded sx={{ fontSize: 64, color: 'primary.main' }} />
           <Typography variant="h6" color="textPrimary">
-            {t('No earlier versions yet')}
+            {t('No earlier versions')}
           </Typography>
           <Typography variant="body2" sx={{ maxWidth: 320 }}>
-            {t('A version is saved as you edit, so you can look back or restore one here later.')}
+            {t('Versions are saved as you edit and can be restored here.')}
           </Typography>
         </Stack>
       )}
@@ -395,7 +395,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
                         size="small"
                         label={
                           v.source === 'Clean-up' // of codes that the old editor wrote (Notes-backend app/services/clean_notes.py)
-                            ? t('Before Notes tidied the formatting')
+                            ? t('Before formatting clean-up')
                             : v.source.startsWith('Live: ')
                               ? t('Before live editing by {names}', { names: listOf(v.source.slice(6).split(', ')) })
                               : t('Before {name} edited', { name: madeBy(v.source.replace(/ \(access token\)$/, ''), user) })

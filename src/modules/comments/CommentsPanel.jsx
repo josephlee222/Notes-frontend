@@ -204,7 +204,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
             });
           setError('');
         })
-        .catch((e) => alive && setError(e.status === 409 ? t('Locked notes cannot have comments.') : e.status === 0 ? '' : e.message));
+        .catch((e) => alive && setError(e.status === 409 ? t("Locked notes can't have comments.") : e.status === 0 ? '' : e.message));
     load();
     const timer = setInterval(() => document.visibilityState === 'visible' && load(), POLL_MS);
     window.addEventListener('online', load);
@@ -230,7 +230,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
     const body = text.trim();
     if (!body || sending) return;
     const gone = Api.addComment(noteId, body, quote ? JSON.stringify({ quote: quote.slice(0, 400) }) : null)
-      .catch((e) => void toast(e.message || t('Could not post the comment')))
+      .catch((e) => void toast(e.message || t("Couldn't post comment")))
       .then((c) => {
         leaving.delete(noteId);
         // (Only what was sent goes: the next one may have been begun while the server took its time.)
@@ -293,11 +293,11 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
       <Box ref={listRef} tabIndex={-1} sx={{ flex: 1, overflowY: 'auto', px: 2.5, outline: 'none' }}>
         <Flip box={listRef} on={`${ids(open_)}|${ids(resolved)}`} />
         {error && <Alert severity="info" sx={{ mb: 1 }}>{error}</Alert>}
-        {!comments && !error && (online ? <CircularProgress size={24} sx={{ display: 'block', mx: 'auto', mt: 4 }} /> : <Typography color="textSecondary" sx={{ mt: 2 }}>{t('Connect to the internet to see comments.')}</Typography>)}
+        {!comments && !error && (online ? <CircularProgress size={24} sx={{ display: 'block', mx: 'auto', mt: 4 }} /> : <Typography color="textSecondary" sx={{ mt: 2 }}>{t('Internet connection required')}</Typography>)}
         {comments && !comments.length && (
           <Stack sx={{ alignItems: 'center', textAlign: 'center', color: 'text.secondary', mt: 5, gap: 1 }}>
             <ChatBubbleOutlineRounded sx={{ fontSize: 48, color: 'primary.main' }} />
-            <Typography>{t('No comments yet. Comments let people discuss this note without changing it.')}</Typography>
+            <Typography>{t('No comments')}</Typography>
           </Stack>
         )}
         <Box component="ul" sx={{ m: 0, p: 0 }}>
@@ -336,7 +336,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
             fullWidth
             value={text}
             disabled={!online || !!error}
-            placeholder={online ? t('Add a comment') : t("You're offline")}
+            placeholder={online ? t('Add comment') : t("You're offline")}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (isEnter(e) && (e.ctrlKey || e.metaKey)) {
@@ -344,7 +344,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
                 send();
               }
             }}
-            inputProps={{ 'aria-label': t('Add a comment'), maxLength: 5000, enterKeyHint: 'enter' }}
+            inputProps={{ 'aria-label': t('Add comment'), maxLength: 5000, enterKeyHint: 'enter' }}
             sx={{ px: 2, py: 1.25, borderRadius: '24px', bgcolor: alpha(theme.palette.text.primary, 0.06), fontSize: 'max(16px, 1rem)' }}
           />
           <Tooltip title={t('Send')}>
@@ -356,7 +356,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
           </Tooltip>
         </Stack>
       </Box>
-      <Ask open={!!deleting} title={t('Delete this comment?')} text={t("This can't be undone.")} onClose={() => setDeleting(null)}>
+      <Ask open={!!deleting} title={t('Delete comment?')} text={t("This can't be undone.")} onClose={() => setDeleting(null)}>
         <Button color="inherit" onClick={() => setDeleting(null)}>
           {t('Cancel')}
         </Button>

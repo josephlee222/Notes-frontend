@@ -35,10 +35,10 @@ export default function PermissionQuestion({ open, id, info, names, onClose }) {
       onClose(true);
     } catch (e) {
       setBusy(false);
-      if (e.code !== 'consent_changed') return setProblem(e.message || t("Couldn't save that. Try again."));
+      if (e.code !== 'consent_changed') return setProblem(e.message || t("Couldn't change permissions. Try again."));
       // Another version runs by now, which starts afresh and has its own list.
       updateUser((u) => ({ ...u, modules: e.data.modules }));
-      toast(t('{name} has been updated', { name: info.name }));
+      toast(t('{name} updated', { name: info.name }));
       onClose(false);
     }
   };
@@ -51,14 +51,14 @@ export default function PermissionQuestion({ open, id, info, names, onClose }) {
               <CustomIcon info={info} fallback={ExtensionOutlined} sx={{ fontSize: 32 }} />
             </Box>
             <Typography id={title} variant="h6" component="h2" sx={{ minWidth: 0, lineHeight: 1.3, overflowWrap: 'anywhere' }}>
-              {t('{name} asks for more', { name: info.name })}
+              {t('{name} requests permission', { name: info.name })}
             </Typography>
           </Box>
           <Box id={`${title}-what`}>
             <Permissions names={names} sx={{ mt: 3 }} />
           </Box>
           <Typography id={`${title}-more`} variant="body2" color="textSecondary" sx={{ mt: 2.5 }}>
-            {sentences(t('Optional. Change it in Settings › Features.'), names.includes('notes.read') && t('Allow only modules you trust: one that can read notes could also pass them on.'))}
+            {sentences(t('Optional. Change it in Settings › Features.'), names.includes('notes.read') && t('Allow only modules you trust: those that read notes can also send them elsewhere.'))}
           </Typography>
           {problem && (
             <Box role="alert">

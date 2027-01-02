@@ -119,7 +119,7 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
     <FullScreenDialog
       open={open}
       onClose={onClose}
-      title={t(nb ? 'Public notebook' : 'Publish as a notebook')}
+      title={t(nb ? 'Public notebook' : 'Publish as notebook')}
       action={nb ? changed && { label: t('Save'), onClick: save, disabled: busy || !online } : { label: t('Publish'), onClick: publish, disabled: busy || !online || loading }}
       others={
         nb && (
@@ -134,10 +134,10 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
       <Stack spacing={2} sx={{ pt: 0.5 }}>
         <Typography variant="body2" color="textSecondary">
           {nb
-            ? t('Anyone with the link can read the notes labelled "{label}". Archived, locked and trashed notes stay private.', { label: shownLabel })
-            : t('Publish the notes labelled "{label}" as a read-only website anyone with the link can read. Archived, locked and trashed notes stay private, and you can unpublish at any time.', { label: shownLabel })}
+            ? t('Anyone with the link can read the notes labelled “{label}”. Archived, locked and trashed notes stay private.', { label: shownLabel })
+            : t('Publishes the notes labelled “{label}” as a read-only website for anyone with the link. Archived, locked and trashed notes stay private.', { label: shownLabel })}
         </Typography>
-        {!online && <Alert severity="info">{t('Connect to the internet to publish or change notebooks.')}</Alert>}
+        {!online && <Alert severity="info">{t('Internet connection required')}</Alert>}
         {error && <Alert severity="error">{error}</Alert>}
         {nb && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, p: 1, pl: 1.5, borderRadius: '12px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
@@ -171,7 +171,7 @@ export default function NotebookDialog({ open, onClose, label, notebook, onChang
                 {shownBase}
                 <b>{address}</b>
               </Box>
-              {t(nb ? 'Changing it breaks links people already have.' : 'Letters, numbers and dashes')}
+              {t(nb ? 'Changing the address breaks existing links.' : 'Letters, numbers and dashes')}
             </>
           }
           slotProps={{ htmlInput: { maxLength: ADDRESS_MAX, autoCapitalize: 'none', spellCheck: false } }}

@@ -212,7 +212,7 @@ export default function DrawingDialog({ open, onClose, onSave }) {
           <Slider value={size} min={1} max={20} onChange={(_, v) => setSize(v)} aria-label={t('Pen size')} sx={{ flex: 1, minWidth: 100, maxWidth: 360, mx: 1.5 }} />
         </Stack>
       </FullScreenDialog>
-      <Ask open={open && asking} title={t('Discard this drawing?')} text={t("It isn't in the note yet.")} onClose={() => setAsking(false)}>
+      <Ask open={open && asking} title={t('Discard drawing?')} text={t('Not added to the note yet')} onClose={() => setAsking(false)}>
         <Button color="inherit" onClick={finish}>
           {t('Discard')}
         </Button>

@@ -65,14 +65,14 @@ function ThingCard({ item, title, facts, text, look, heading, onHide, onShow, on
           ))}
           {more > 0 && (
             <Typography component="li" variant="body2" color="textSecondary" sx={{ pt: 0.5 }}>
-              {tn(more, 'and {n} more', 'and {n} more')}
+              {tn(more, '+{n} more', '+{n} more')}
             </Typography>
           )}
         </Box>
       )}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 0, sm: 1 }, mt: 1, mx: -1, mb: -1, '& .MuiButton-root': { px: 1.25, minWidth: 0, minHeight: 44 } }}>
-        <Button {...look}>{t('Look at it')}</Button>
-        {item.hidden ? <Button onClick={onShow}>{t('Show again')}</Button> : <Button onClick={onHide}>{t('Hide')}</Button>}
+        <Button {...look}>{t('View content')}</Button>
+        {item.hidden ? <Button onClick={onShow}>{t('Restore')}</Button> : <Button onClick={onHide}>{t('Hide')}</Button>}
         {!item.hidden && item.report_count > 0 && <Button onClick={onDismiss}>{t('Dismiss')}</Button>}
         <Button color="error" onClick={onDelete} sx={{ ml: 'auto' }}>
           {t('Delete')}

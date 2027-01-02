@@ -210,7 +210,7 @@ function again(job) {
 async function fileOf(job) {
   if (!job.kept) return job.file;
   const bytes = await bytesOf(job.id);
-  if (!bytes) throw Object.assign(new Error(t("This file isn't on this device any more")), { status: 404 });
+  if (!bytes) throw Object.assign(new Error(t('File no longer on this device')), { status: 404 });
   return new File([bytes], job.name, { type: job.type, lastModified: job.modified });
 }
 
@@ -272,7 +272,7 @@ function failed(job, e) {
     patch(job, { state: 'held', tries, status: e.status || 0 });
     if (tries > 1 || !navigator.onLine) return;
     const { name } = job;
-    tellShow(job.kept ? t("Couldn't send {name} yet. It's kept on this device and tried again.", { name }) : t("Couldn't send {name} yet. Keep the app open: this device has no room to store it.", { name }));
+    tellShow(job.kept ? t("Couldn't upload {name}. Saved on this device, retrying soon.", { name }) : t("Couldn't upload {name}. Device storage is full: keep the app open to retry.", { name }));
     return;
   }
   keepWord(job, { refused: e.message });
@@ -300,10 +300,10 @@ const whyNot = async (noteId) => (inserters.has(noteId) ? null : refusal(await g
 
 /** In plain words, for the list of files. */
 export const STUCK = {
-  gone: msg("Its note was deleted, or isn't shared with you any more."),
-  trash: msg('Its note is in Trash. Restore the note and the file goes in.'),
-  view: msg("You can't edit its note any more."),
-  locked: msg('Its note is locked. Open the note and the file goes in.'),
+  gone: msg('Note was deleted or is no longer shared with you.'),
+  trash: msg('Note is in Trash. Restore it to add the file.'),
+  view: msg('Note is view only.'),
+  locked: msg('Note is locked. Open it to add the file.'),
 };
 
 function stick(job, why) {
@@ -368,7 +368,7 @@ async function append(noteId, markdown, url) {
   });
   if (n) {
     const title = n.title || t('Untitled');
-    tell(markdown.startsWith('[📎') ? t('Added a file to “{title}”', { title }) : t('Added a picture to “{title}”', { title }));
+    tell(markdown.startsWith('[📎') ? t('File added to “{title}”', { title }) : t('Image added to “{title}”', { title }));
   }
   return why;
 }
@@ -382,7 +382,7 @@ export function addUploads(noteId, files, { notify } = {}) {
   const at = Date.now();
   const batch = crypto.randomUUID?.() || String(Math.random());
   put([...files].map((file, i) => ({ file, noteId, batch, at: at + i / 1000 })));
-  if (!navigator.onLine) tell(tn(files.length, "You're offline. The file goes in the note when you're back online.", "You're offline. The files go in the note when you're back online."));
+  if (!navigator.onLine) tell(tn(files.length, "Offline. The file uploads when you're back online.", "Offline. The files upload when you're back online."));
 }
 
 let storing = Promise.resolve();

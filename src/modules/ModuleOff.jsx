@@ -92,7 +92,7 @@ export default function ModuleOffPage({ id }) {
         </Box>
         {canTurnOn && !online && (
           <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 1.5 }}>
-            {t('Connect to the internet to turn it on.')}
+            {t('Internet connection required')}
           </Typography>
         )}
       </Box>

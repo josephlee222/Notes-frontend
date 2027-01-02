@@ -73,8 +73,8 @@ export default function TemplatePicker({ open, onClose, onPick }) {
     </Button>
   );
   return (
-    <FullScreenDialog open={open} onClose={onClose} title={t('Start from a template')} tools={phone && toMarket} others={!phone && toMarket} closeText={t('Close')} contentSx={{ px: 2 }}>
-      {section(t('Your templates'), mine)}
+    <FullScreenDialog open={open} onClose={onClose} title={t('Start from template')} tools={phone && toMarket} others={!phone && toMarket} closeText={t('Close')} contentSx={{ px: 2 }}>
+      {section(t('My templates'), mine)}
       {section(t('Built in'), BUILT_IN_TEMPLATES)}
     </FullScreenDialog>
   );

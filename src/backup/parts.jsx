@@ -50,7 +50,7 @@ export function Progress({ progress, text }) {
 export function UnlockDialog({ open, onClose, onUnlock }) {
   return (
     <Dialog open={open} onClose={onClose} aria-labelledby={GATE_TITLE}>
-      <LockGate title={t('Unlock your notes')} onUnlock={onUnlock} />
+      <LockGate title={t('Unlock notes')} onUnlock={onUnlock} />
       <DialogActions>
         <Button color="inherit" onClick={onClose}>
           {t('Cancel')}

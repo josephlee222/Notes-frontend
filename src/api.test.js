@@ -62,7 +62,7 @@ describe('what a failed request says', () => {
     expect(await said(403, { error: 'Only the owner can do that' })).toBe('Only the owner can do that');
     expect(await said(418)).toBe('Request failed (418)');
     for (const [status, body] of [[500, { error: 'Internal server error' }], [502, 'Bad gateway'], [503, { error: 'database is locked' }], [504]])
-      expect(await said(status, body)).toBe('Something went wrong on the server. Try again.');
+      expect(await said(status, body)).toBe('Server error. Try again.');
   });
 });
 
@@ -178,9 +178,9 @@ describe('uploads', () => {
     expect((await sent).url).toBe('/uploads/1.png');
     const refused = Api.upload(new Blob(['x']));
     request.answer(413, '{"error":"Storage quota exceeded"}');
-    await expect(refused).rejects.toMatchObject({ status: 413, message: 'Your storage is full' });
+    await expect(refused).rejects.toMatchObject({ status: 413, message: 'Storage full' });
     const broken = Api.upload(new Blob(['x']));
     request.answer(500, '{"error":"Internal server error"}');
-    await expect(broken).rejects.toMatchObject({ status: 500, message: 'Something went wrong on the server. Try again.' });
+    await expect(broken).rejects.toMatchObject({ status: 500, message: 'Server error. Try again.' });
   });
 });

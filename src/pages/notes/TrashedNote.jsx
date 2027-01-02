@@ -8,6 +8,7 @@ import { useNotes } from '../../hooks';
 import { editedAt } from '../../noteFields';
 import { t } from '../../i18n';
 import { isBlank } from '../note/blank';
+import { daysText } from './daysLeft';
 
 /** A note in the trash, to read: its title and text as the reading view shows them. (They stay while the note leaves the
  *  trash and the page closes.) onRestore: says where the note is, with a button that restores it. */
@@ -23,7 +24,7 @@ export default function TrashedNote({ id, onRestore }) {
         <Box role="note" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3, pl: 2, pr: 1, py: 1, borderRadius: '16px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
           <DeleteOutlined />
           <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }}>
-            {t('This note is in the trash')}
+            {daysText(note)}
           </Typography>
           <Button color="inherit" onClick={onRestore} sx={{ flexShrink: 0 }}>
             {t('Restore')}
@@ -39,7 +40,7 @@ export default function TrashedNote({ id, onRestore }) {
       {note.locked || blank ? (
         <Typography color="textSecondary" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           {note.locked && <LockOutlined fontSize="small" />}
-          {note.locked ? t('This note is locked. Restore it to unlock and read it.') : t('There is no text in this note.')}
+          {note.locked ? t('Note is locked. Restore it to unlock and read it.') : t('No text')}
         </Typography>
       ) : (
         <Markdown imageSizes={note.image_sizes}>{note.content}</Markdown>

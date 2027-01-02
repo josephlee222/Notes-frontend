@@ -150,7 +150,7 @@ const TaskRow = memo(function TaskRow({ task, today, onToggle, onOpen, onDue, on
         </Stack>
       </ButtonBase>
       {!readOnly && (
-        <IconButton aria-label={t('More for {name}', { name: inlinePlain(task.text) })} onClick={(e) => setMenu(e.currentTarget)} sx={{ mt: 0.5 }}>
+        <IconButton aria-label={t('Options for {name}', { name: inlinePlain(task.text) })} onClick={(e) => setMenu(e.currentTarget)} sx={{ mt: 0.5 }}>
           <MoreVert />
         </IconButton>
       )}
@@ -249,7 +249,7 @@ export default function Tasks() {
       }), 1200);
     }
     const res = await setDone(task, checked);
-    if (!res) toast(t("Couldn't update that note. It may have changed or be view only."));
+    if (!res) toast(t("Couldn't update note. It may have changed or be view only."));
     else if (checked)
       toast(t('Task done'), {
         label: t('Undo'),
@@ -258,7 +258,7 @@ export default function Tasks() {
   };
   const changeDue = async (task, d) => {
     const res = await setDue(task, d);
-    if (!res) toast(t("Couldn't update that note"));
+    if (!res) toast(t("Couldn't update note"));
   };
   const motionNav = useMotionNav();
   // The task's row grows into its note, which opens at the task's line.
@@ -278,7 +278,7 @@ export default function Tasks() {
       toast(e.message);
       return;
     }
-    toast(t('Added to {day} in your "{note}" note', { day: due ? dueLabel(due) : t('No date'), note: noteTitle }), n ? { label: t('Open note'), onClick: () => nav(`/note/${n.id}`) } : undefined);
+    toast(t('Added to “{note}” ({day})', { day: due ? dueLabel(due) : t('No date'), note: noteTitle }), n ? { label: t('Open note'), onClick: () => nav(`/note/${n.id}`) } : undefined);
   };
 
   // Stable handlers for the memoised rows; they call the latest versions above.
@@ -320,8 +320,8 @@ export default function Tasks() {
       header={
         <TopBar title={t('Tasks')}>
           {labels.length > 0 && (
-            <Tooltip title={t('Hide labels')}>
-              <IconButton color="inherit" aria-label={t('Hide tasks from labels')} onClick={(e) => setFilterEl(e.currentTarget)}>
+            <Tooltip title={t('Hide by label')}>
+              <IconButton color="inherit" aria-label={t('Hide by label')} onClick={(e) => setFilterEl(e.currentTarget)}>
                 <FilterListRounded sx={hidden.length ? { color: 'primary.main' } : undefined} />
               </IconButton>
             </Tooltip>
@@ -331,7 +331,7 @@ export default function Tasks() {
     >
       <Menu {...atEnd} anchorEl={filterEl} open={!!filterEl} onClose={() => setFilterEl(null)} slotProps={{ paper: { sx: { maxHeight: 420, minWidth: 240 } } }}>
         <Typography variant="caption" color="textSecondary" sx={{ display: 'block', px: 2, pt: 0.5, pb: 1, maxWidth: 260 }}>
-          {t('Leave out notes with these labels, such as shopping or packing lists.')}
+          {t('Hides tasks in notes with selected labels')}
         </Typography>
         {labels.map((l) => (
           <MenuItem key={l.key} role="menuitemcheckbox" aria-checked={isHidden(l.path)} onClick={() => toggleHidden(l.path)} sx={{ pl: 2 + l.depth * 2 }}>
@@ -356,7 +356,7 @@ export default function Tasks() {
             inputRef={inputRef}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={t('Add a task')}
+            placeholder={t('Add task')}
             sx={{ flex: 1, fontSize: 'max(16px, 1rem)', py: 0.75 }}
             inputProps={{ 'aria-label': t('New task'), enterKeyHint: 'done' }}
           />
@@ -385,18 +385,18 @@ export default function Tasks() {
           )}
         </Paper>
         <Typography variant="caption" color="textSecondary" sx={{ display: 'block', px: 2, pt: 1 }}>
-          {t('New tasks go to your "{note}" note. Every checklist item in your notes shows up here.', { note: noteTitle })}
+          {t('New tasks are added to “{note}”. Checklist items from all notes appear here.', { note: noteTitle })}
         </Typography>
         {hidden.length > 0 && (
           <Box sx={{ px: 1.5, pt: 1, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
             {hidden.map((h) => (
-              <Chip key={h} size="small" label={t('Hiding {label}', { label: h.split('/').join(' › ') })} onDelete={() => toggleHidden(h)} />
+              <Chip key={h} size="small" label={t('Hidden: {label}', { label: h.split('/').join(' › ') })} onDelete={() => toggleHidden(h)} />
             ))}
           </Box>
         )}
 
         {notes && !tasks.length && (
-          <EmptyState icon={TaskAltRounded} title={t('No tasks yet')} text={t('Add one above, or start a checklist in any note. Add a date to an item with 📅 2026-12-24.')} sx={{ mt: 10 }} />
+          <EmptyState icon={TaskAltRounded} title={t('No tasks')} text={t('Add a task above or a checklist in any note. Set a due date with 📅 2026-12-24.')} sx={{ mt: 10 }} />
         )}
 
         <Box ref={listRef}>
@@ -457,7 +457,7 @@ export default function Tasks() {
             disabled={!renaming?.value.trim()}
             onClick={async () => {
               const ok = await renameTask(renaming.task, renaming.value);
-              if (!ok) toast(t("Couldn't update that note"));
+              if (!ok) toast(t("Couldn't update note"));
               setRenaming(null);
             }}
           >

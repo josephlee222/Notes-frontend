@@ -20,7 +20,7 @@ export function LanguageChoice({ onDone, onError }) {
       if (await switchTo(pref)) onDone();
     } catch {
       setValue(languagePref());
-      onError(t("Couldn't load that language. Connect to the internet and try again."));
+      onError(t("Couldn't load language. Check your internet connection."));
     }
   };
   return (
@@ -38,7 +38,7 @@ export function LanguageButton({ onError }) {
   const [anchor, setAnchor] = useState(null);
   const pick = (id) => {
     setAnchor(null);
-    switchTo(id).catch(() => onError(t("Couldn't load that language. Connect to the internet and try again.")));
+    switchTo(id).catch(() => onError(t("Couldn't load language. Check your internet connection.")));
   };
   return (
     <>

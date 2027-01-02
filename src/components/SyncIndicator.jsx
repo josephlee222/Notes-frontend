@@ -42,7 +42,7 @@ export default function SyncIndicator({ short }) {
   const syncing = useSyncState().status === 'syncing';
   const pending = useSettled(usePendingCount());
   const files = useSettled(useFileCount());
-  const seeFiles = files > 0 && tn(files, '{n} file waiting to upload. Tap to see it.', '{n} files waiting to upload. Tap to see them.');
+  const seeFiles = files > 0 && tn(files, '{n} file waiting to upload. Tap to view.', '{n} files waiting to upload. Tap to view.');
   const onTap = () => {
     sync();
     if (files) showFiles();
@@ -60,7 +60,7 @@ export default function SyncIndicator({ short }) {
     label = t("Can't connect to the server. Changes are saved on this device. Tap to try again.");
   } else if (trouble) {
     icon = <SyncProblemOutlined />;
-    label = t("Couldn't sync. Something went wrong on the server. Tap to try again.");
+    label = t("Couldn't sync: server error. Tap to try again.");
   } else if (pending > 0) {
     icon = syncing ? <CircularProgress size={20} color="inherit" /> : <CloudUploadOutlined />;
     label = tn(pending, '{n} change waiting to sync. Tap to sync now.', '{n} changes waiting to sync. Tap to sync now.');

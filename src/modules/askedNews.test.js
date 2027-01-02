@@ -9,15 +9,15 @@ const person = (more, slots = [{ type: 'page', title: 'Water' }]) => ({ modules:
 
 describe('what is said about an answer', () => {
   it('leads to what it is about', () => {
-    expect(newsOf([ask()], person())).toEqual(['Water is installed', 'Open', '/m/water']);
-    expect(newsOf([ask()], person({ enabled: false }))).toEqual(['Water is installed', 'Turn on', '/settings?page=features']);
-    expect(newsOf([ask({ state: 'declined' })], person())).toEqual(['Water was declined', 'Why?', '/settings?page=features']);
-    expect(newsOf([ask(), ask({ ask: 'a2' })], person())).toEqual(['Your requests were answered', 'Look', '/settings?page=features']);
+    expect(newsOf([ask()], person())).toEqual(['Water installed', 'Open', '/m/water']);
+    expect(newsOf([ask()], person({ enabled: false }))).toEqual(['Water installed', 'Turn on', '/settings?page=features']);
+    expect(newsOf([ask({ state: 'declined' })], person())).toEqual(['Water request declined', 'View', '/settings?page=features']);
+    expect(newsOf([ask(), ask({ ask: 'a2' })], person())).toEqual(['Install requests reviewed', 'View', '/settings?page=features']);
   });
   it('has no button when there is nowhere to go', () => {
     expect(newsOf([ask()], person({}, [{ type: 'codeblock', language: 'water' }]))).toHaveLength(1);
     expect(newsOf([ask()], { modules: [] })).toHaveLength(1); // (it was removed again)
-    expect(newsOf([ask()], person({ enabled: false, locked: true }))).toEqual(['Water is installed']); // (it is still off for everyone)
+    expect(newsOf([ask()], person({ enabled: false, locked: true }))).toEqual(['Water installed']); // (it is still off for everyone)
   });
 });
 

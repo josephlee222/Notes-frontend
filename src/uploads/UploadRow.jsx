@@ -34,14 +34,14 @@ function status(job, online) {
     case 'held':
       if (!online) return t("Uploads when you're back online");
       if (job.state === 'waiting') return t('Waiting…');
-      return job.status ? t('The server had a problem. Trying again soon.') : t("Couldn't reach the server. Trying again soon.");
+      return job.status ? t('Server error. Retrying soon.') : t("Couldn't reach the server. Retrying soon.");
     case 'preparing':
-      return t('Making the photo smaller…');
+      return t('Compressing photo…');
     case 'processing':
     case 'sent':
       return t('Finishing…');
     default: {
-      if (!job.sent) return t('Sending {size}…', { size: formatSize(job.total) });
+      if (!job.sent) return t('Uploading {size}…', { size: formatSize(job.total) });
       const parts = [t('{sent} of {total}', { sent: formatSize(job.sent), total: formatSize(job.total) })];
       // Rates settle after a second or two; before that they jump around.
       if (job.rate > 0 && performance.now() - job.startedAt > 1500) {
@@ -104,7 +104,7 @@ export default memo(function UploadRow({ job, state, sent, online, onStorage, ch
 
   const remove = () => {
     const undo = removeUpload(id);
-    toast(t('Removed {name}', { name }), { label: t('Undo'), onClick: undo });
+    toast(t('{name} removed', { name }), { label: t('Undo'), onClick: undo });
   };
   const save = () => fileOfUpload(id).then((file) => saveFile(file, file.name), (e) => toast(e.message));
   const retry = () => retryUpload(id);
@@ -125,7 +125,7 @@ export default memo(function UploadRow({ job, state, sent, online, onStorage, ch
           <Typography variant="caption" component="div" role={asks ? 'status' : undefined} color={asks ? 'error' : 'textSecondary'} sx={{ lineHeight: 1.4, fontVariantNumeric: 'tabular-nums' }}>
             {status(job, online)}
             {job.originalSize && state !== 'preparing' && !waits && !asks ? ` · ${t('was {size}', { size: formatSize(job.originalSize) })}` : ''}
-            {job.kept === false && ` · ${t('Keep the app open: this device has no room to store it.')}`}
+            {job.kept === false && ` · ${t('Device storage is full: keep the app open')}`}
           </Typography>
           {!waits && !asks && (
             <LinearProgress
@@ -149,8 +149,8 @@ export default memo(function UploadRow({ job, state, sent, online, onStorage, ch
         {waits ? (
           <Box sx={{ display: 'flex', mr: -1 }}>
             {online && (
-              <Tooltip title={t('Retry')}>
-                <IconButton aria-label={t('Send {name} again', { name })} onClick={retry} sx={ACTION}>
+              <Tooltip title={t('Try again')}>
+                <IconButton aria-label={t('Retry upload of {name}', { name })} onClick={retry} sx={ACTION}>
                   <RefreshRounded fontSize="small" />
                 </IconButton>
               </Tooltip>
@@ -174,10 +174,10 @@ export default memo(function UploadRow({ job, state, sent, online, onStorage, ch
           {/* (When its note takes it again, it goes in by itself.) */}
           {state === 'refused' && (
             <Button size="small" onClick={retry}>
-              {t('Retry')}
+              {t('Try again')}
             </Button>
           )}
-          {state === 'refused' && job.refused === t('Your storage is full') && (
+          {state === 'refused' && [t('Storage full'), 'Your storage is full'].includes(job.refused) && (
             <Button size="small" onClick={onStorage}>
               {t('Free up space')}
             </Button>

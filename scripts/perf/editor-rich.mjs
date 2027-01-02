@@ -116,12 +116,12 @@ for (const name of names) {
 
       // Markdown source switch keeps the text, and back.
       await page.getByRole('button', { name: 'More options' }).click();
-      await page.getByRole('menuitem', { name: 'Edit Markdown source' }).click();
-      const area = page.getByLabel('Note content');
+      await page.getByRole('menuitem', { name: 'Edit as Markdown' }).click();
+      const area = page.getByLabel('Note text').and(page3.locator('textarea'));
       await area.waitFor();
       r.checks.sourceSwitch = (await area.inputValue()) === md;
       await page.getByRole('button', { name: 'More options' }).click();
-      await page.getByRole('menuitem', { name: 'Rich text editing' }).click();
+      await page.getByRole('menuitem', { name: 'Edit as rich text' }).click();
       await page.locator('.wysiwyg').waitFor();
 
       // Open at a line (Tasks and AI links): that line flashes.
@@ -263,7 +263,7 @@ for (const name of names) {
       r.checks.richByDefault = await page3.locator('.wysiwyg').waitFor({ timeout: 20000 }).then(() => true, () => false);
       await page3.evaluate(() => localStorage.setItem('notes.pref.editor', '"markdown"'));
       await page3.reload();
-      const field = page3.getByLabel('Note content');
+      const field = page3.getByLabel('Note text').and(page3.locator('textarea'));
       await field.waitFor({ timeout: 20000 });
       r.checks.markdownChoice = (await page3.getByRole('button', { name: 'Preview' }).count()) === 0;
       await field.click();

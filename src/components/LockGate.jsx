@@ -25,8 +25,8 @@ export const GATE_TITLE = 'lock-gate-title';
 export default function LockGate({ onUnlock, title, old = false, waiting = false, bio: bioAllowed = true }) {
   const { user, setUser } = useAuth();
   const kind = old ? oldLockKind(user) : lockKind(user);
-  const heading = title || (old ? t('This note was locked with an earlier PIN or passphrase') : t('This note is locked'));
-  const note = old ? t('Enter the one it was locked with. You only have to do this once.') : waiting ? t('What you typed is kept on this device and goes into the note when you unlock it.') : '';
+  const heading = title || (old ? t('Locked with an earlier PIN or passphrase') : t('Note locked'));
+  const note = old ? t('Enter the earlier PIN or passphrase. This is only needed once.') : waiting ? t('Your text is stored on this device and added to the note when you unlock it.') : '';
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [shake, setShake] = useState(false);
@@ -65,7 +65,7 @@ export default function LockGate({ onUnlock, title, old = false, waiting = false
   const tryBio = () =>
     unlockWithBiometric(user).then(
       (ok) => {
-        if (!ok) setError(t('Enter your PIN or passphrase once to use your fingerprint or face again'));
+        if (!ok) setError(t('Enter your PIN or passphrase to re-enable fingerprint or face unlock'));
         else if (!opened.current) {
           opened.current = true;
           onUnlock();
@@ -84,7 +84,7 @@ export default function LockGate({ onUnlock, title, old = false, waiting = false
     try {
       if (!(await attempt(typed.current))) wrong();
     } catch {
-      setError(t('Connect to the internet once to finish setting up encryption'));
+      setError(t('Internet connection required to finish encryption setup'));
     }
   };
   const press = (d) => {
@@ -163,7 +163,7 @@ export default function LockGate({ onUnlock, title, old = false, waiting = false
         />
         <Stack direction="row" spacing={1}>
           {bio && (
-            <IconButton aria-label={t('Unlock with fingerprint')} onClick={tryBio}>
+            <IconButton aria-label={t('Unlock with fingerprint or face')} onClick={tryBio}>
               <Fingerprint />
             </IconButton>
           )}
@@ -201,7 +201,7 @@ export default function LockGate({ onUnlock, title, old = false, waiting = false
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, var(--key))', gap: 1.5, [SHORT]: { gap: 1 } }} onMouseDown={(e) => e.preventDefault()}>
         {keys.map((k) =>
           k === 'bio' ? (
-            <IconButton key={k} aria-label={t('Unlock with fingerprint')} onClick={tryBio} disabled={!bio} sx={KEY}>
+            <IconButton key={k} aria-label={t('Unlock with fingerprint or face')} onClick={tryBio} disabled={!bio} sx={KEY}>
               {bio && <Fingerprint fontSize="large" />}
             </IconButton>
           ) : k === 'del' ? (

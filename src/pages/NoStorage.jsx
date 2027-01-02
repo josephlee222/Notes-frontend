@@ -9,8 +9,8 @@ const BUTTON = { font: 'inherit', fontWeight: 500, padding: '10px 24px', marginT
 export default function NoStorage() {
   return (
     <main style={BOX}>
-      <h1 style={{ fontSize: 22, fontWeight: 600 }}>{t("Your browser doesn't let this app store notes")}</h1>
-      <p>{t('It keeps your notes on this device so they open at once and work offline. Allow cookies and site data for this site, leave private browsing, or free up space on the device, then try again.')}</p>
+      <h1 style={{ fontSize: 22, fontWeight: 600 }}>{t('Browser storage unavailable')}</h1>
+      <p>{t('Notes are stored on this device. Allow cookies and site data, exit private browsing or free up device storage, then try again.')}</p>
       <button type="button" onClick={() => window.location.reload()} style={BUTTON}>
         {t('Try again')}
       </button>

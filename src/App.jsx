@@ -298,8 +298,8 @@ function Shell({ themePref, setThemePref }) {
       setMsg({
         text:
           list.length > 1
-            ? t('You wrote in {n} notes that are in Trash', { n: list.length })
-            : t('You wrote in "{title}", but that note is in Trash', { title: encrypted ? t('Locked note') : shorten(title, 40) || t('Untitled') }),
+            ? t('{n} edited notes are in Trash', { n: list.length })
+            : t('Edited note “{title}” is in Trash', { title: encrypted ? t('Locked note') : shorten(title, 40) || t('Untitled') }),
         action: { label: t('Restore'), onClick: () => updateNotes(list.map((n) => n.id), FROM_TRASH), stays: 10000 },
         key: Date.now(),
       });
@@ -354,7 +354,7 @@ function Shell({ themePref, setThemePref }) {
     const unsubSync = subscribeSync((s) => s.status === 'synced' && remind());
     const stop = keepPush(uid, () =>
       setMsg({
-        text: t('Reminder notifications stopped working on this device. Turn them on again in Settings.'),
+        text: t('Reminder notifications stopped on this device. Turn them on in Settings.'),
         action: { label: t('Settings'), onClick: () => navigateRef.current('/settings') },
         key: Date.now(),
       }),
@@ -467,7 +467,7 @@ function Shell({ themePref, setThemePref }) {
         <PageBoundary home={false}><Suspense fallback={null}><Login /></Suspense></PageBoundary>
       ) : (
         <>
-          <SkipLink>{onList ? t('Skip to notes') : loc.pathname.startsWith('/note/') ? t('Skip to note') : t('Skip to the page')}</SkipLink>
+          <SkipLink>{onList ? t('Skip to notes') : loc.pathname.startsWith('/note/') ? t('Skip to note') : t('Skip to content')}</SkipLink>
           <ConnectionNews />
           <SearchBack beside={split} />
           {rail && <NavRail onMenu={() => setDrawer(true)} menuOpen={drawer} />}
@@ -539,7 +539,7 @@ function Shell({ themePref, setThemePref }) {
           typed, as it would lie over that. */}
       <Snackbar
         open={needRefresh}
-        message={t('A new version is available')}
+        message={t('New version available')}
         sx={{ bottom: aboveBar(), ...besideRail(rail), 'body:has(:is([contenteditable=true], textarea):focus) &': { display: { xs: 'none', sm: 'flex' } } }}
         action={
           <Button
@@ -558,21 +558,21 @@ function Shell({ themePref, setThemePref }) {
       <Toast msg={msg} onClose={() => setMsg(null)} above={needRefresh} anchorOrigin={split && !msg?.shown ? { vertical: 'bottom', horizontal: 'right' } : undefined} />
       <UnsentNotesDialog
         open={!!confirmLogout}
-        title={confirmLogout?.notes ? t('Sign out with unsynced notes?') : t('Sign out with files waiting?')}
+        title={confirmLogout?.notes ? t('Sign out with unsynced notes?') : t('Sign out with pending uploads?')}
         text={
           confirmLogout &&
           sentences(
             confirmLogout.notes > 0 &&
               tn(
                 confirmLogout.notes,
-                '{n} note has not been synced to the cloud yet. Signing out now will delete it from this device.',
-                '{n} notes have not been synced to the cloud yet. Signing out now will delete them from this device.',
+                "{n} note isn't synced yet. Signing out deletes it from this device.",
+                "{n} notes aren't synced yet. Signing out deletes them from this device.",
               ),
             confirmLogout.files > 0 &&
               tn(
                 confirmLogout.files,
-                "{n} file hasn't been uploaded to its note yet. Signing out now will delete it from this device.",
-                "{n} files haven't been uploaded to their notes yet. Signing out now will delete them from this device.",
+                "{n} file isn't uploaded yet. Signing out deletes it from this device.",
+                "{n} files aren't uploaded yet. Signing out deletes them from this device.",
               ),
           )
         }

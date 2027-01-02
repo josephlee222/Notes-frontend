@@ -67,8 +67,8 @@ export function applySwitch(list, id, on) {
 /** A short reason for showing a module as off or locked, or null. */
 export function reasonText(state) {
   if (!state?.reason) return null;
-  if (state.reason === 'admin_off') return t('Turned off by your admin');
-  if (state.reason === 'admin_on') return t('Always on, set by your admin');
+  if (state.reason === 'admin_off') return t('Turned off by admin');
+  if (state.reason === 'admin_on') return t('Always on, set by admin');
   if (state.reason.startsWith('requires:')) {
     const dep = state.reason.slice(9);
     const m = moduleManifest(dep);

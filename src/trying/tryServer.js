@@ -10,7 +10,7 @@ const SMALL = 480; // px, the longer side of a picture that the module adds: its
 
 async function pictureAt(file) {
   const picture = await createImageBitmap(file).catch(() => null);
-  if (!picture) throw new ApiError(t("Couldn't load this picture."), 415, { code: 'not_a_picture' });
+  if (!picture) throw new ApiError(t("Couldn't load image"), 415, { code: 'not_a_picture' });
   const { width, height } = picture;
   const scale = Math.min(1, SMALL / Math.max(width, height));
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) });

@@ -18,7 +18,7 @@ it('never takes the start of a task for a list, a heading or a rule', () => {
 
 it('opens note links only where the page says how', () => {
   expect(html('see [[Trip to Rome|the trip]]')).toBe('see the trip');
-  expect(html('see [[Trip to Rome|the trip]]', { onNote: () => {} })).toMatch(/^see <a href="#" title="Open &quot;Trip to Rome&quot;".*>the trip<\/a>$/);
+  expect(html('see [[Trip to Rome|the trip]]', { onNote: () => {} })).toMatch(/^see <a href="#" title="Open “Trip to Rome”".*>the trip<\/a>$/);
   expect(html('[x](wiki:%E0) [y](javascript:alert)', { onNote: () => {} })).toContain('>x</a> <a href="" target');
 });
 

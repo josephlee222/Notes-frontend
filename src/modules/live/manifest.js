@@ -5,9 +5,9 @@ import { defineModule } from '../defineModule';
 export default defineModule({
   id: 'live',
   name: msg('Live editing'),
-  summary: msg('Edit shared notes together and see each other typing'),
+  summary: msg('Edit shared notes together in real time'),
   Icon: GroupsOutlined,
   category: 'together',
   // A shared note follows its owner's switch, so this covers notes you own.
-  offText: msg('Your shared notes merge edits when saved instead'),
+  offText: msg('Edits to shared notes merge on save'),
 });

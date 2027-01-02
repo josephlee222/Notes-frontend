@@ -115,7 +115,7 @@ function Row({ icon, primary, secondary, onClick, disabled }) {
 const byHand = navigator.standalone === false;
 function InstallRow() {
   const offer = useSyncExternalStore(onInstallOffer, installOffer);
-  if (offer) return <Row icon={<InstallMobile />} primary={t('Install app')} secondary={t('Add Cloud Notepad to your home screen. It works offline too.')} onClick={install} />;
+  if (offer) return <Row icon={<InstallMobile />} primary={t('Install app')} secondary={t('Add Cloud Notepad to your home screen. Works offline.')} onClick={install} />;
   if (!byHand) return null;
   const share = <IosShare sx={{ fontSize: 18, verticalAlign: '-3px' }} />;
   return (
@@ -123,7 +123,7 @@ function InstallRow() {
       <ListItemIcon>
         <InstallMobile />
       </ListItemIcon>
-      <ListItemText primary={t('Install app')} secondary={tx('Tap Share {icon} in your browser, then "Add to Home Screen". It works offline too.', { icon: share })} />
+      <ListItemText primary={t('Install app')} secondary={tx('Tap Share {icon} in your browser, then “Add to Home Screen”. Works offline.', { icon: share })} />
     </ListItem>
   );
 }
@@ -194,8 +194,8 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     if (on) {
       const r = await ensurePush();
       setPush(r === 'error' ? 'off' : r);
-      if (r === 'error') toast(t('Could not turn on notifications. Check your connection.'));
-      if (r === 'denied') toast(t('Notifications are blocked in your browser settings'));
+      if (r === 'error') toast(t("Couldn't turn on notifications. Check your connection."));
+      if (r === 'denied') toast(t('Notifications blocked in browser settings'));
     } else {
       await disablePush();
       setPush('off');
@@ -281,7 +281,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           <Row icon={<DarkModeOutlined />} primary={t('Theme')} secondary={themeLabel} onClick={() => setPage('theme')} />
           <Row icon={<TranslateRounded />} primary={t('Language')} secondary={languagePref() === 'system' ? t('System default ({language})', { language: languageName() }) : languageName()} onClick={() => setPage('language')} />
           <Row icon={<TextFieldsRounded />} primary={t('Editor')} secondary={editorPref === 'rich' ? t('Rich text') : 'Markdown'} onClick={() => setPage('editor')} />
-          {rail && <Row icon={<ViewSidebarOutlined />} primary={t('Navigation rail')} secondary={railSummary(railItems)} onClick={() => setPage('rail')} />}
+          {rail && <Row icon={<ViewSidebarOutlined />} primary={t('Sidebar')} secondary={railSummary(railItems)} onClick={() => setPage('rail')} />}
           {user?.modules?.length > 0 && <Row icon={<ExtensionOutlined />} primary={t('Features')} secondary={featuresSummary(user.modules)} onClick={() => setPage('features')} />}
           {editorPref !== 'rich' && <SwitchRow
             icon={<FormatColorTextOutlined />}
@@ -293,16 +293,16 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           />}
           <SwitchRow
             icon={<PlaylistAddCheckOutlined />}
-            title={t('Move ticked items to the bottom')}
-            hint={t('In checklists, group ticked items under the list')}
+            title={t('Move ticked items to bottom')}
+            hint={t('Applies to checklists')}
             checked={tickedToBottom}
             onChange={setTickedToBottom}
             sx={ROW}
           />
           <SwitchRow
             icon={<PhotoSizeSelectLargeOutlined />}
-            title={t('Make photos smaller before uploading')}
-            hint={t('Much faster on mobile data. Photos stay sharp, up to 2560 px.')}
+            title={t('Compress photos')}
+            hint={t('Faster uploads. Maximum 2560 px.')}
             checked={shrinkPhotos}
             onChange={setShrinkPhotos}
             sx={ROW}
@@ -312,7 +312,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
             title={t('Reminder notifications')}
             hint={
               push === 'denied'
-                ? t('Blocked. Allow notifications for this site in your browser settings.')
+                ? t('Blocked. Allow notifications in browser settings.')
                 : push === 'unsupported'
                   ? t('Not supported here. On iPhone, add the app to your home screen first.')
                   : t('On this device')
@@ -324,7 +324,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           />}
 
           <Section title={t('Sharing')}>
-            {moduleOn(user, 'notebooks') && <Row icon={<PublicOutlined />} primary={t('Public notebooks')} secondary={t("Labels you've published as read-only websites")} onClick={() => setPage('notebooks')} />}
+            {moduleOn(user, 'notebooks') && <Row icon={<PublicOutlined />} primary={t('Public notebooks')} secondary={t('Labels published as read-only websites')} onClick={() => setPage('notebooks')} />}
 
             {moduleState(user, 'ai')?.reason !== 'admin_off' && <Row
               icon={<SmartToyOutlined />}
@@ -334,14 +334,14 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
                   ? aiCount == null
                     ? t('On', { ctx: 'status' })
                     : tn(aiCount, 'On · {n} connected app', 'On · {n} connected apps')
-                  : t('Off · let Claude and other AI apps use your notes')
+                  : t('Off · connect Claude and other AI apps')
               }
               onClick={() => setPage('ai')}
             />}
           </Section>
 
           <Section title={t('Security')}>
-            {(moduleOn(user, 'lock') || hasPin(user)) && <Row icon={<LockOutlined />} primary={t('Note lock')} secondary={!hasPin(user) ? t('Set a PIN or passphrase to lock and encrypt notes') : lockKind(user) === 'passphrase' ? t('Passphrase set · locked notes are encrypted') : t('PIN set · locked notes are encrypted')} onClick={() => setPage('lock')} />}
+            {(moduleOn(user, 'lock') || hasPin(user)) && <Row icon={<LockOutlined />} primary={t('Locked notes')} secondary={!hasPin(user) ? t('Set a PIN or passphrase to lock and encrypt notes') : lockKind(user) === 'passphrase' ? t('Passphrase set · locked notes are encrypted') : t('PIN set · locked notes are encrypted')} onClick={() => setPage('lock')} />}
           </Section>
 
           <Header>{t('Storage and data')}</Header>
@@ -358,7 +358,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
             }
             onClick={() => motionNav.go('/settings/storage', 'forward')}
           />
-          <JobRow kind="export" icon={<FileDownloadOutlined />} primary={t('Export notes')} secondary={t('Save all notes, pictures and files in a zip')} onClick={() => setPage('export')} />
+          <JobRow kind="export" icon={<FileDownloadOutlined />} primary={t('Export notes')} secondary={t('Save all notes, images and files in a zip')} onClick={() => setPage('export')} />
           <JobRow kind="import" icon={<FileUploadOutlined />} primary={t('Import notes')} secondary={t('From an export, Obsidian, Google Keep or Markdown files')} onClick={() => setPage('import')} />
         </List>
 
@@ -376,12 +376,12 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
 
         <SubPage open={page === 'editor'} title={t('Editor')} onClose={close} small>
           <RadioGroup value={editorPref} onChange={(e) => { setEditorPref(e.target.value); close(); }} sx={{ px: 1 }}>
-            <FormControlLabel value="markdown" control={<Radio />} label={<EditorChoice title="Markdown" text={t('Type Markdown as plain text, with symbols like ## and **')} />} sx={{ minHeight: 56, py: 0.5 }} />
-            <FormControlLabel value="rich" control={<Radio />} label={<EditorChoice title={t('Rich text')} text={t('Formatting shows as you type. Notes are still saved as Markdown.')} />} sx={{ minHeight: 56, py: 0.5 }} />
+            <FormControlLabel value="markdown" control={<Radio />} label={<EditorChoice title="Markdown" text={t('Plain text with symbols like ## and **')} />} sx={{ minHeight: 56, py: 0.5 }} />
+            <FormControlLabel value="rich" control={<Radio />} label={<EditorChoice title={t('Rich text')} text={t('Shows formatting as you type. Saved as Markdown.')} />} sx={{ minHeight: 56, py: 0.5 }} />
           </RadioGroup>
         </SubPage>
 
-        <SubPage open={page === 'rail'} title={t('Navigation rail')} onClose={close}>
+        <SubPage open={page === 'rail'} title={t('Sidebar')} onClose={close}>
           <RailItemsPicker user={user} />
         </SubPage>
 
@@ -423,7 +423,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           />
         </SubPage>
 
-        <SubPage open={page === 'lock'} title={t('Note lock')} onClose={close}>
+        <SubPage open={page === 'lock'} title={t('Locked notes')} onClose={close}>
           <LockSettings online={online} />
         </SubPage>
 
@@ -460,9 +460,9 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
                   ),
                 },
               }}
-              helperText={t('Shown to people you share notes with')}
+              helperText={t('Shown to users you share notes with')}
             />
-            <TextField label={t('Username')} value={user?.username || ''} disabled helperText={t("Usernames can't be changed")} />
+            <TextField label={t('Username')} value={user?.username || ''} disabled helperText={t("Can't be changed")} />
           </Stack>
           <List component="div" sx={{ mx: -3, mt: 1 }}>
             <Row icon={<PasswordOutlined />} primary={t('Change password')} onClick={() => setPage('password')} disabled={!online} />
@@ -474,9 +474,9 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
               onClick={async () => {
                 try {
                   await Api.logoutAll(pushEndpoint());
-                  toast(t('Other devices were signed out'));
+                  toast(t('Other devices signed out'));
                 } catch (e) {
-                  toast(e.message || t('Could not sign out other devices'));
+                  toast(e.message || t("Couldn't sign out other devices"));
                 }
               }}
             />

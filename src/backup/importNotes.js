@@ -217,7 +217,7 @@ async function uploader(report, signal) {
     const end = splitName(name)[1].slice(1).toLowerCase();
     try {
       if (refused) throw refused;
-      if (entry.size > MAX_UPLOAD_MB * 1024 * 1024) throw new Error(t('Files can be up to {size} MB', { size: MAX_UPLOAD_MB }));
+      if (entry.size > MAX_UPLOAD_MB * 1024 * 1024) throw new Error(t('Maximum file size: {size} MB', { size: MAX_UPLOAD_MB }));
       const data = await entry.bytes().catch(() => null);
       if (!data) return void report.unreadable.push(entry.name);
       const media = PICTURE[end] || (end === 'webm' && VIDEO.test(String.fromCharCode(...data.subarray(0, 4096))) ? null : SOUND[end]);
@@ -226,7 +226,7 @@ async function uploader(report, signal) {
       return res;
     } catch (e) {
       if (signal.aborted) throw e;
-      if (e.status === 0 || e.message === t('Your storage is full')) refused = e;
+      if (e.status === 0 || e.message === t('Storage full')) refused = e;
       report.noFile.push(entry.name);
       report.noFileWhy ||= e.message;
       return null;
@@ -338,7 +338,7 @@ export async function importNotes(files, { signal, onProgress = () => {}, unlock
       report.other = sources.flatMap((s) => s.entries.filter((e) => !e.used && !besideKeep(e.name)).map((e) => e.name));
     }
   } catch (e) {
-    report.error = e?.name === 'QuotaExceededError' ? t("There's no room left on this device") : e?.message || String(e);
+    report.error = e?.name === 'QuotaExceededError' ? t('Not enough storage on this device') : e?.message || String(e);
   }
   report.noFile.sort(new Intl.Collator(undefined, { numeric: true }).compare);
   report.left = items.length - report.notes - report.here - report.closed - report.locked;

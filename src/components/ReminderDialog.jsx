@@ -34,7 +34,7 @@ const dialogSx = {
 // When a rule rings that goes by the clocks of another zone.
 function onOtherClocks({ at, zone }) {
   const name = new Intl.DateTimeFormat(locale(), { timeZone: zone, timeZoneName: 'longGeneric' }).formatToParts(at).find((p) => p.type === 'timeZoneName').value;
-  return t('Rings at {time} ({zone})', { time: formatDate(new Date(at), { hour: 'numeric', minute: '2-digit', timeZone: zone }), zone: name });
+  return t('Notification at {time} ({zone})', { time: formatDate(new Date(at), { hour: 'numeric', minute: '2-digit', timeZone: zone }), zone: name });
 }
 
 /**
@@ -70,7 +70,7 @@ export default function ReminderDialog({ open, note, mode, onClose, onSave }) {
   const save = async () => {
     const reminder = reminderOf(form);
     if (!reminder) {
-      toast(t('Pick a time in the future'));
+      toast(t('Select a future time'));
       return;
     }
     if (snooze) onSave({ reminder_at: reminder.reminder_at });
@@ -78,7 +78,7 @@ export default function ReminderDialog({ open, note, mode, onClose, onSave }) {
     else onSave(reminder);
     if (push !== 'subscribed') {
       const r = await ensurePush();
-      if (r !== 'subscribed') toast(r === 'denied' ? t('Notifications are blocked for this site') : t('Reminder saved. Notifications will be set up when you are online.'));
+      if (r !== 'subscribed') toast(r === 'denied' ? t('Notifications blocked for this site') : t('Reminder saved. Notifications are off on this device.'));
     }
   };
 
@@ -128,11 +128,11 @@ export default function ReminderDialog({ open, note, mode, onClose, onSave }) {
             </TextField>
             <Custom open={form.repeat === 'custom'} form={form} onChange={setForm} />
             <Collapse in={meetsShortMonths(form)}>
-              <FormHelperText sx={{ mx: '14px', mt: 0.5 }}>{t('In shorter months it rings on the last day.')}</FormHelperText>
+              <FormHelperText sx={{ mx: '14px', mt: 0.5 }}>{t('Shorter months use the last day')}</FormHelperText>
             </Collapse>
             {push === 'denied' && (
               <Alert severity="warning" sx={{ mt: 2 }}>
-                {t('Notifications are blocked. Allow them in your browser settings to get reminders.')}
+                {t('Notifications are blocked. Allow them in browser settings.')}
               </Alert>
             )}
             {push === 'unsupported' && (
@@ -174,7 +174,7 @@ function Custom({ open, form, onChange }) {
             {tx('Every {n} {unit}', {
               n: <EveryField every={every} onChange={(n) => onChange(withCustom(form, { every: n }))} />,
               unit: (
-                <TextField select size="small" value={freq} onChange={(e) => onChange(withCustom(form, { freq: e.target.value }))} slotProps={{ htmlInput: { 'aria-label': t('Days, weeks, months or years') } }} sx={{ flex: '1 1 6.5rem' }}>
+                <TextField select size="small" value={freq} onChange={(e) => onChange(withCustom(form, { freq: e.target.value }))} slotProps={{ htmlInput: { 'aria-label': t('Unit') } }} sx={{ flex: '1 1 6.5rem' }}>
                   {UNITS.map(([value, name]) => (
                     <MenuItem key={value} value={value}>
                       {name(every)}
@@ -185,7 +185,7 @@ function Custom({ open, form, onChange }) {
             })}
           </Typography>
           <Collapse in={freq === 'WEEKLY'} onEntered={show}>
-            <Box role="group" aria-label={t('On these days')} sx={{ pt: 1.5, display: 'grid', gap: 0.5, gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', [NARROW]: { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' } }}>
+            <Box role="group" aria-label={t('Days')} sx={{ pt: 1.5, display: 'grid', gap: 0.5, gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', [NARROW]: { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' } }}>
               {DAYS.map((day) => (
                 <DayChip key={day} day={day} on={on.includes(day)} last={on.length === 1} onClick={() => onChange(withDay(form, day))} />
               ))}

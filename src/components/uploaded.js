@@ -11,5 +11,5 @@ export async function uploaded(note) {
   if (note.permission) return;
   await sync();
   if ((await getNote(note.id))?.permission) return;
-  throw new ApiError(t("This note hasn't been uploaded yet. You can share it as soon as it is."), 0, { code: 'not_uploaded' });
+  throw new ApiError(t("This note can be shared once it's uploaded."), 0, { code: 'not_uploaded' });
 }

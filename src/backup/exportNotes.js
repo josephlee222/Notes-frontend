@@ -27,7 +27,7 @@ export async function gather() {
   // On a device that is new to this account, its notes are still on their way.
   if (!(await getMeta('since'))) await sync();
   const all = await allNotes();
-  if (!all.length && !(await getMeta('since'))) throw new Error(t("Couldn't load your notes"));
+  if (!all.length && !(await getMeta('since'))) throw new Error(t("Couldn't load notes"));
   const notes = [];
   const locked = [];
   for (const n of all) {

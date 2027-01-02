@@ -82,7 +82,7 @@ choose the Markdown editor first (`MARKDOWN_EDITOR` in `lib.mjs`), so they keep 
   rotate 90°) is made smaller before it is sent (about 4 MB -> under 1 MB) and arrives upright at
   1920 x 2560; files picked together land in the order picked while only two upload at a time; a file still
   uploading when the note is closed is added at the end of that note; Cancel adds nothing; with
-  "Make photos smaller" off the original is sent; a file the server can't take yet waits on the device and
+  "Compress photos" off the original is sent; a file the server can't take yet waits on the device and
   goes in once, by itself, after a reload. Sizes are read back from the API (WebKit hides upload
   bodies from Playwright). Makes and deletes its own notes; the account needs no notes of its own.
 - `uploads.mjs bench <old app url> [shots-dir]`: the same photo into a note on a 4 Mbit/s uplink (Chromium),

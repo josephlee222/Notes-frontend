@@ -55,12 +55,12 @@ describe('module activity', () => {
     expect(FILTERS.changes(call({ kind: 'write' }))).toBe(true);
     expect(FILTERS.changes(call({ kind: 'write', outcome: 'conflict' }))).toBe(false);
     expect(FILTERS.problems(call({ outcome: 'error' }))).toBe(true);
-    expect(methodWord('notes.update')).toBe('Changed a note');
+    expect(methodWord('notes.update')).toBe('Edited note');
     expect(methodWord('files.get')).toBe('files.get'); // a newer server's method
     expect(methodWord('constructor')).toBe('constructor'); // not something every object has
-    expect(outcomeWord('error', 'webhook')).toMatch(/given up/);
+    expect(outcomeWord('error', 'webhook')).toBe('Delivery failed');
     expect(outcomeWord('ok')).toBe('');
-    expect(outcomeWord('denied')).toMatch(/permission/);
+    expect(outcomeWord('denied')).toBe('Not allowed');
   });
 
   it('has words for all that a module can ask for', () => {
@@ -71,7 +71,7 @@ describe('module activity', () => {
   it('has no problem with a save that another device was faster with', () => {
     expect(FILTERS.problems(call({ method: 'storage.set', outcome: 'conflict' }))).toBe(false);
     expect(outcomeWord('conflict', 'storage.set')).toMatch(/Another device/);
-    expect(outcomeWord('conflict', 'notes.update')).toMatch(/note had changed/);
+    expect(outcomeWord('conflict', 'notes.update')).toMatch(/edit conflict/);
     expect(weekSummary([{ method: 'storage.set', outcome: 'conflict', count: 4 }])).toMatchObject({ total: 4, writes: 0, problems: 0 });
   });
 
@@ -86,8 +86,8 @@ describe('module activity', () => {
 
   it('says how a webhook is doing', () => {
     const at = '2026-12-26T03:58:00Z';
-    expect(hookStatus({ waiting: 0 })).toEqual({ ok: null, text: 'Nothing sent yet', note: '' });
-    expect(hookStatus({ last_ok_at: at, waiting: 1 })).toMatchObject({ ok: true, text: 'Working', note: expect.stringMatching(/^Last received .*\. 1 message waiting$/) });
-    expect(hookStatus({ last_ok_at: at, last_error: 'Answered with status 500', last_error_at: at, waiting: 3 })).toMatchObject({ ok: false, text: 'Answered with status 500', note: expect.stringMatching(/3 messages waiting/) });
+    expect(hookStatus({ waiting: 0 })).toEqual({ ok: null, text: 'No messages sent', note: '' });
+    expect(hookStatus({ last_ok_at: at, waiting: 1 })).toMatchObject({ ok: true, text: 'Working', note: expect.stringMatching(/^Last delivery: .* · 1 message pending$/) });
+    expect(hookStatus({ last_ok_at: at, last_error: 'Answered with status 500', last_error_at: at, waiting: 3 })).toMatchObject({ ok: false, text: 'Answered with status 500', note: expect.stringMatching(/3 messages pending/) });
   });
 });

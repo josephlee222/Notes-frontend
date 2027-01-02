@@ -82,11 +82,11 @@ describe('module bridge', () => {
 
   it('puts webhooks and other sites in words', () => {
     expect(permissionLong('webhooks:note:hooks.example.com:8443')).toMatch(/^Send your notes .* to hooks\.example\.com:8443 /);
-    expect(permissionLong('webhooks:ids:hooks.example.com')).toMatch(/Not what they say$/);
+    expect(permissionLong('webhooks:ids:hooks.example.com')).toMatch(/Note content isn't sent$/);
     expect(permissionShort('webhooks:other')).toBe('webhooks:other');
-    expect(permissionShort('storage')).toBe('Keep its own data');
+    expect(permissionShort('storage')).toBe('Store data');
     expect(permissionShort('network:api.example.com:8443')).toBe('Connect to api.example.com:8443');
-    expect(permissionLong('network:api.example.com')).toMatch(/^Exchange data with api\.example\.com\. /);
+    expect(permissionLong('network:api.example.com')).toMatch(/^Exchange data with api\.example\.com, /);
   });
 
   it('passes on the server error code', async () => {
@@ -369,7 +369,7 @@ describe('module slots inside notes', () => {
 
   it('the word for a block is told, but not one that the module maker made up', () => {
     const says = (language) => slotText({ type: 'codeblock', language });
-    expect(['kanban', 'my-modules', 'my-module-5r0k', 'my-module-5r0k-a1b2'].map(says)).toEqual(['“kanban” code blocks', '“my-modules” code blocks', 'A block in a note', 'A block in a note']);
+    expect(['kanban', 'my-modules', 'my-module-5r0k', 'my-module-5r0k-a1b2'].map(says)).toEqual(['Code block: kanban', 'Code block: my-modules', 'Note block', 'Note block']);
   });
 
   it('lists panels and actions for the note menu, naming the module when titles clash', () => {

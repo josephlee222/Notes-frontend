@@ -47,15 +47,15 @@ export default function WaitingFiles({ open, onClose }) {
   };
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>{t('Files not in their notes yet')}</DialogTitle>
+      <DialogTitle>{t('Pending uploads')}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="textSecondary" sx={{ mb: 1 }}>
-          {jobs.length || elsewhere ? t("They're kept on this device until they're in their note.") : t('No files are waiting.')}
+          {jobs.length || elsewhere ? t('Saved on this device until added to their notes') : t('No pending uploads')}
         </Typography>
         <UploadRows jobs={jobs} note={(j) => <InNote id={j.noteId} onOpen={() => go(`/note/${j.noteId}`)} />} onStorage={() => go('/settings/storage')} />
         {elsewhere > 0 && (
           <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
-            {tn(elsewhere, '{n} file is being sent by another window of the app.', '{n} files are being sent by another window of the app.')}
+            {tn(elsewhere, '{n} file uploading in another window', '{n} files uploading in another window')}
           </Typography>
         )}
       </DialogContent>

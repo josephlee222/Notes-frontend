@@ -14,8 +14,8 @@ import { usePageTitle } from '../usePageTitle';
 // Why there is nothing to read behind a link, and what can be done about it.
 const why = (e) =>
   e.status === 404
-    ? { icon: LinkOff, title: t('This note is no longer shared'), text: t('Its owner stopped sharing it or deleted it. Ask them for a new link.') }
-    : { icon: CloudOffOutlined, title: e.status === 0 ? t("You're offline") : t("Couldn't open this note"), text: e.status === 0 ? t('Connect to the internet and try again.') : e.message };
+    ? { icon: LinkOff, title: t('Note no longer shared'), text: t('The owner unshared or deleted it. Ask them for a new link.') }
+    : { icon: CloudOffOutlined, title: e.status === 0 ? t("You're offline") : t("Couldn't open note"), text: e.status === 0 ? t('Connect to the internet and try again.') : e.message };
 
 export default function SharedNote() {
   const { shareId } = useParams();

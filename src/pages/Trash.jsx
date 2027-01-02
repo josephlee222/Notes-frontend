@@ -25,6 +25,7 @@ import SearchOffRounded from '@mui/icons-material/SearchOffRounded';
 import { useSelectScope } from '../components/selectScope';
 import { SearchHeader, SkeletonGrid } from './notes/SearchHeader';
 import { useKeepFocus } from './notes/useKeepFocus';
+import { daysText } from './notes/daysLeft';
 import Page from '../components/Page';
 import SelectedCount from '../components/SelectedCount';
 import { atEnd } from '../components/edges';
@@ -33,11 +34,6 @@ import { useLatest } from '../useLatest';
 import { isEscape } from '../keys';
 
 const TrashedNoteDialog = lazyDialog(() => import('./notes/TrashedNoteDialog'));
-
-const DAY = 24 * 3600e3;
-const daysLeft = (n) => (n.deleted_at ? Math.max(0, 30 - Math.floor((Date.now() - new Date(n.deleted_at)) / DAY)) : 30);
-
-const daysText = (n) => tn(daysLeft(n), '{n} day left', '{n} days left');
 
 const BAR_BUTTON = { ml: { xs: 0, sm: 0.5 }, px: { xs: 1, sm: 2.5 }, fontWeight: 600, flexShrink: 0, '& .MuiButton-startIcon': { display: { xs: 'none', sm: 'inherit' } } };
 
@@ -198,7 +194,7 @@ export default function Trash() {
       <Box sx={{ p: 1.5, pb: 6, maxWidth: CARDS_MAX, mx: 'auto' }}>
         {notes?.length > 0 && (
           <Typography variant="body2" color="textSecondary" sx={{ px: 1, pb: 1.5 }}>
-            {t('Notes in trash are deleted forever after 30 days. Tap a note to read it.')}
+            {t('Notes in Trash are deleted forever after 30 days.')}
           </Typography>
         )}
         {!notes && <SkeletonGrid />}
@@ -206,7 +202,7 @@ export default function Trash() {
           <EmptyState icon={DeleteSweepOutlined} title={t('Trash is empty')} text={t('Notes you delete stay here for 30 days.')} />
         )}
         {notes?.length > 0 && shown.length === 0 && (
-          <EmptyState icon={SearchOffRounded} title={t('No notes in trash match “{query}”', { query: q.trim() })} sx={{ overflowWrap: 'anywhere' }}>
+          <EmptyState icon={SearchOffRounded} title={t('No notes match “{query}”', { query: q.trim() })} sx={{ overflowWrap: 'anywhere' }}>
             <Button
               onClick={(e) => {
                 setQ('');
@@ -239,8 +235,8 @@ export default function Trash() {
         <DialogContent>
           <Typography color="textSecondary">
             {confirm === 'all'
-              ? tn(notes?.length || 0, "The {n} note in trash will be permanently deleted. This can't be undone.", "All {n} notes in trash will be permanently deleted. This can't be undone.")
-              : tn(confirm?.length || 1, "This note will be permanently deleted. This can't be undone.", "These {n} notes will be permanently deleted. This can't be undone.")}
+              ? tn(notes?.length || 0, "{n} note will be deleted forever. This can't be undone.", "{n} notes will be deleted forever. This can't be undone.")
+              : tn(confirm?.length || 1, "{n} note will be deleted forever. This can't be undone.", "{n} notes will be deleted forever. This can't be undone.")}
           </Typography>
         </DialogContent>
         <DialogActions>
