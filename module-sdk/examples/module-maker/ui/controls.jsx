@@ -220,23 +220,27 @@ export const GroupName = ({ children, sx }) => (
 
 /** Little is left of the page while the keyboard is open on a small phone: what stands around the fields takes less then. */
 const LOW = '@media (max-height: 420px)';
-/** The handle of a sheet from below: pulled down, the sheet goes along, and far enough it closes. (There is a button for that, too.) */
-export function Grip({ onClose }) {
-  const from = useRef(null); // { y, paper } while it is pulled
+/** The handle of a sheet from below: pulled down, the sheet goes along, and far enough it closes. open, onClose: those of the sheet. (There is a button for that, too.) */
+export function Grip({ open, onClose }) {
+  const from = useRef(null); // { y, style } while it is pulled
+  const isOpen = useRef(open);
+  useEffect(() => void (isOpen.current = open));
   const by = (e) => Math.max(0, e.clientY - from.current.y);
   const onPointerDown = (e) => {
     e.currentTarget.setPointerCapture(e.pointerId);
-    from.current = { y: e.clientY, paper: e.currentTarget.closest('.MuiDrawer-paper') };
+    from.current = { y: e.clientY, style: e.currentTarget.closest('.MuiDrawer-paper').style };
   };
-  const onPointerMove = (e) => from.current && Object.assign(from.current.paper.style, { transition: 'none', transform: `translateY(${by(e)}px)` });
+  // (Both ways in one translate(), as MUI's own swipe writes it: that is how its <Slide> knows to close from there. Else it has the sheet jump up and come down from the top.)
+  const onPointerMove = (e) => from.current && Object.assign(from.current.style, { transition: 'none', transform: `translate(0, ${by(e)}px)` });
   const onUp = (e) => {
     if (!from.current) return;
     const far = e.type === 'pointerup' && by(e) > 64;
-    const { style } = from.current.paper;
+    const { style } = from.current;
     from.current = null;
-    style.transition = reduced() ? 'none' : 'transform 200ms cubic-bezier(0.2, 0, 0, 1)';
-    if (far) onClose();
-    else style.transform = 'none';
+    const back = () => Object.assign(style, { transition: reduced() ? 'none' : 'transform 200ms cubic-bezier(0.2, 0, 0, 1)', transform: 'none' });
+    if (!far) return void back();
+    onClose();
+    requestAnimationFrame(() => isOpen.current && back()); // (one that asks first stays open meanwhile)
   };
   return (
     <Box aria-hidden onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onUp} onPointerCancel={onUp} sx={{ flex: 'none', height: 28, [LOW]: { height: 16 }, display: 'grid', placeItems: 'center', touchAction: 'none' }}>
@@ -258,7 +262,7 @@ export function Sheet({ open, onClose, title, head, back, actions, width = 560, 
   const id = useId();
   const inner = (
     <>
-      {!wide && <Grip onClose={onClose} />}
+      {!wide && <Grip open={open} onClose={onClose} />}
       {title && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: back ? 1.5 : 3, pr: 1.5, pt: wide ? 2 : 0, pb: 1, flex: 'none', [LOW]: { pb: 0 } }}>
           {back && <IconButton aria-label={t('Back')} onClick={back}><ArrowBackRounded /></IconButton>}
