@@ -125,8 +125,8 @@ function useLongPress(onLong) {
   const t = useRef(null);
   const fired = useRef(false);
   const start = (e) => {
+    fired.current = false; // (no click comes after a right click)
     if (e.pointerType === 'mouse') return;
-    fired.current = false;
     const el = e.currentTarget;
     clearTimeout(t.current);
     t.current = setTimeout(() => {
@@ -147,7 +147,7 @@ function useLongPress(onLong) {
       onLong(e.currentTarget);
     },
     onClickCapture: (e) => {
-      if (fired.current) {
+      if (fired.current && e.detail) { // (not from the keyboard)
         e.preventDefault();
         e.stopPropagation();
         fired.current = false;

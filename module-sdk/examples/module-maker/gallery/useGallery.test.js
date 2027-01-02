@@ -44,9 +44,13 @@ it('has the first ones, then the rest, each once', async () => {
 it('keeps showing what was there until the other ones come, and the late answer does nothing', async () => {
   const list = await use(ALL);
   await soon();
+  let late;
+  made.waits = (_, { query }) => query === 'thing 1' && new Promise((done) => (late = done));
   await list.again({ ...ALL, query: 'thing 1' });
   expect(list.now).toMatchObject({ isLate: true, loading: false });
   await list.again({ ...ALL, query: 'thing 2' });
+  await soon();
+  late();
   await soon();
   expect(titles(list)).toEqual(['Thing 2', 'Thing 12', 'Thing 20', 'Thing 21', 'Thing 22', 'Thing 23', 'Thing 24', 'Thing 25', 'Thing 26'].filter((title) => titles(list).includes(title)));
   expect(list.now).toMatchObject({ isLate: false, about: { query: 'thing 2' } });

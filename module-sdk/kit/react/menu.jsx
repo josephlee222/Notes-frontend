@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Divider, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, Typography } from '@mui/material';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import Check from '@mui/icons-material/Check';
@@ -9,7 +9,6 @@ import { Icon } from './icon.jsx';
 export function OpenMenu({ anchor, items, label, open, close }) {
   const [path, setPath] = useState([]); // the menus inside it that were opened, one in the other
   const [, again] = useState(0);
-  const pressed = useRef(false); // in here, since it is open
   const top = path.at(-1);
   const from = top ? top.menu : items;
   const list = (typeof from === 'function' ? from() : from).filter(Boolean);
@@ -31,13 +30,8 @@ export function OpenMenu({ anchor, items, label, open, close }) {
     item.onPick?.();
     return again((n) => n + 1);
   };
-  // A right click beside it closes it, and never brings up the browser's menu. (On Windows the click that opened it ends in here: the browser asks when the button comes up.)
-  const onContextMenu = (e) => {
-    e.preventDefault();
-    if (pressed.current && !e.target.closest('[role="menu"]')) close();
-  };
   return (
-    <Menu anchorEl={anchor} open={open} onClose={() => close()} onPointerDown={() => (pressed.current = true)} onContextMenu={onContextMenu} slotProps={{ list: { 'aria-label': top?.label || label || undefined } }}>
+    <Menu anchorEl={anchor} open={open} onClose={() => close()} slotProps={{ list: { 'aria-label': top?.label || label || undefined } }}>
       {top && (
         <MenuItem key={`back ${path.length}`} autoFocus onClick={back} onKeyDown={(e) => e.key === 'ArrowLeft' && back()} sx={{ fontWeight: 600 }}>
           <ListItemIcon>

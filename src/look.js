@@ -4,6 +4,7 @@ import { alpha, createTheme } from '@mui/material/styles';
 import { grey } from '@mui/material/colors';
 import { cssVars, DUR, EASE, TIMING } from './motion/tokens';
 import { colorsOf } from './palette';
+import { aroundMenus } from './rightClick';
 
 // MUI's widths of the two small kinds of dialog, and wider where the browser's text is set larger.
 const DIALOG_WIDTH = { xs: 'max(444px, 27.75rem)', sm: 'max(600px, 37.5rem)' };
@@ -153,7 +154,7 @@ export function lookOf({ mode, reduced = false, writing = {}, words = {}, accent
         styleOverrides: { paper: ({ ownerState, theme: t }) => ({ borderRadius: ownerState.fullScreen ? 0 : 28, ...(!ownerState.fullScreen && DIALOG_WIDTH[ownerState.maxWidth] && { maxWidth: DIALOG_WIDTH[ownerState.maxWidth] }), ...(ownerState.fullScreen ? { backgroundColor: t.palette.background.default } : {}) }) },
       },
       MuiMenu: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.menu } },
-      MuiPopover: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.menu }, styleOverrides: { paper: dark ? { backgroundColor: c.menu } : {} } },
+      MuiPopover: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.menu, ...aroundMenus }, styleOverrides: { paper: dark ? { backgroundColor: c.menu } : {} } },
       MuiSnackbar: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.snackbar } },
       MuiCollapse: { defaultProps: { timeout: reduced ? 0 : TIMING.fold } },
       MuiSkeleton: { defaultProps: { animation: reduced ? 'pulse' : 'wave' } },

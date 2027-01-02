@@ -251,6 +251,7 @@ export default function GraphMap({ ref, graph: { nodes, edges }, selected, near,
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   const onPointerDown = (e) => {
+    if (e.button > 0) return; // (the browser's menu comes up, and may keep to itself that the button did)
     svg.current.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, local(e));
     const [a, b] = [...pointers.current.values()];
@@ -261,6 +262,7 @@ export default function GraphMap({ ref, graph: { nodes, edges }, selected, near,
     }
   };
   const onPointerMove = (e) => {
+    if (!e.buttons) pointers.current.delete(e.pointerId); // (let go where nobody told us: under the browser's menu)
     if (!pointers.current.has(e.pointerId)) return;
     pointers.current.set(e.pointerId, local(e));
     const g = gesture.current;
@@ -282,7 +284,7 @@ export default function GraphMap({ ref, graph: { nodes, edges }, selected, near,
     }
   };
   const onPointerUp = (e) => {
-    pointers.current.delete(e.pointerId);
+    if (!pointers.current.delete(e.pointerId)) return;
     const g = gesture.current;
     if (pointers.current.size === 0) {
       if (g && !g.moved) onSelect(g.node);

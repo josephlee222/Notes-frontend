@@ -132,6 +132,8 @@ export function openMenu(anchor, items, { label = '', point, still = () => true 
   scrim.addEventListener('pointerdown', (e) => e.preventDefault());
   scrim.addEventListener('click', () => close());
   scrim.addEventListener('contextmenu', (e) => (e.preventDefault(), close()));
+  // (The browser's has Paste for a field, and "Save link as".)
+  root.addEventListener('contextmenu', (e) => e.target.closest('input, textarea, [contenteditable]:not([contenteditable="false"]), a[href]') || e.preventDefault());
   // (The page stays where it is, or the menu would no longer be beside what it belongs to.)
   const wheel = (e) => {
     const { scrollTop: y, clientHeight, scrollHeight } = e.currentTarget;
