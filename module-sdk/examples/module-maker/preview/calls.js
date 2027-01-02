@@ -3,7 +3,7 @@ import { t } from 'notes-kit/react';
 import { KEY } from '../made/keys.js';
 import { printed, textOf } from './values.js';
 
-const TALK = new Set(['host.hello', 'bar.set', 'bar.search', 'ui.resize', 'ui.reveal', 'block.draft', 'ui.close', 'storage.get', 'storage.list', 'notes.get', 'labels.list']);
+const TALK = new Set(['host.hello', 'host.font', 'bar.set', 'bar.search', 'ui.resize', 'ui.reveal', 'block.draft', 'ui.close', 'storage.get', 'storage.list', 'notes.get', 'labels.list']);
 
 /** was: what was kept under this key before (for storage.set). */
 export function callLine({ method, params = {}, error }, was) {

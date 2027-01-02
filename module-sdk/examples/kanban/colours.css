@@ -7,6 +7,9 @@
   /* (Darker than the page, or the cards wouldn't stand out from it.) */
   --column: rgba(0, 0, 0, 0.28);
 }
+[data-black] {
+  --column: rgba(255, 255, 255, 0.045);
+}
 [data-color='red'] {
   --dot: #e57373;
   --tint: #fde2e1;

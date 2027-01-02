@@ -12,6 +12,7 @@
 // know when: see FindBar.)
 import { flushSync } from 'react-dom';
 import { piece } from './words';
+import { watchText } from '../../../textScale';
 import { placeIn, rangeIn } from './show';
 
 function watch(el, again) {
@@ -114,7 +115,8 @@ function checklist({ listRef }, again) {
 }
 
 // What makes the lines of a text break where they do.
-const LOOKS = ['font', 'letterSpacing', 'lineHeight', 'lineBreak', 'overflowWrap', 'tabSize', 'textAutospace', 'textWrap', 'whiteSpace', 'wordBreak'];
+// (`font` alone has no value where ligatures are off.)
+const LOOKS = ['fontFamily', 'fontSize', 'fontStyle', 'fontWeight', 'fontVariantLigatures', 'letterSpacing', 'lineHeight', 'lineBreak', 'overflowWrap', 'tabSize', 'textAutospace', 'textWrap', 'whiteSpace', 'wordBreak'];
 
 /** The Markdown field. A copy of its text that can't be seen lies under it, as nothing can be drawn in a field. */
 function markdown({ textRef, selRef }) {
@@ -123,8 +125,12 @@ function markdown({ textRef, selRef }) {
   const root = field.parentElement;
   const under = document.createElement('div');
   under.ariaHidden = 'true';
-  const looks = getComputedStyle(field);
-  for (const name of LOOKS) under.style[name] = looks[name];
+  const dress = () => {
+    const looks = getComputedStyle(field);
+    for (const name of LOOKS) under.style[name] = looks[name];
+  };
+  dress();
+  const unwatch = watchText(dress);
   Object.assign(under.style, { position: 'absolute', inset: 0, paddingTop: getComputedStyle(root).paddingTop, color: 'transparent', webkitTextFillColor: 'transparent', pointerEvents: 'none' });
   root.parentElement.prepend(under);
   let lines = null;
@@ -155,7 +161,10 @@ function markdown({ textRef, selRef }) {
       field.focus({ preventScroll: true });
       field.setSelectionRange(end, end);
     },
-    stop: () => under.remove(),
+    stop() {
+      unwatch();
+      under.remove();
+    },
   };
 }
 

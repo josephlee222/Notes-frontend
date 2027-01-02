@@ -13,6 +13,8 @@ import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'rea
 import { Api } from '../api';
 import Markdown from '../components/Markdown';
 import PreviewLines from '../components/PreviewLines';
+import { TIGHT, tightButton } from '../components/edges';
+import { NOTE_FONT, PAGE_TITLE } from '../noteText';
 import { oneLine } from '../preview';
 import { getToken } from '../api';
 import { useLoad } from '../useReset';
@@ -104,7 +106,7 @@ function Shell({ back, title, children, wide }) {
     // top bar. iPad Safari moved the pinned contents list while its toolbars collapsed when the
     // whole window scrolled.
     <Box sx={wide ? { height: 'var(--app-h)', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' } : { minHeight: '100dvh', bgcolor: 'background.default' }}>
-      <AppBar position={wide ? 'static' : 'sticky'} sx={{ pt: 'env(safe-area-inset-top)', flexShrink: 0 }}>
+      <AppBar position={wide ? 'static' : 'sticky'} sx={{ pt: 'env(safe-area-inset-top)', flexShrink: 0, containerType: 'inline-size' }}>
         <Toolbar>
           {back ? (
             <IconButton edge="start" color="inherit" aria-label={t('Back')} component={RouterLink} to={back} onClick={(e) => history.state?.idx > 0 && (e.preventDefault(), nav(-1))}>
@@ -113,11 +115,11 @@ function Shell({ back, title, children, wide }) {
           ) : (
             <EditNoteRounded sx={{ color: 'primary.main', mr: 0.5 }} />
           )}
-          <Typography variant="h6" component="p" sx={{ flex: 1, ml: 1, fontWeight: 500 }} noWrap>
+          <Typography variant="h6" component="p" sx={{ flex: 1, ml: 1, fontWeight: 500, [TIGHT]: { mr: 1 } }} noWrap>
             {title}
           </Typography>
           {/* Visitors are offered sign-in; people already signed in go back to their notes. */}
-          <Button variant={signedIn ? 'contained' : 'text'} color={signedIn ? 'primary' : 'inherit'} size="small" href="/" sx={{ flexShrink: 0 }}>
+          <Button variant={signedIn ? 'contained' : 'text'} color={signedIn ? 'primary' : 'inherit'} size="small" href="/" sx={{ ...tightButton, flexShrink: 0 }}>
             {signedIn ? t('Open my notes') : t('Sign in')}
           </Button>
         </Toolbar>
@@ -174,7 +176,7 @@ function UserPage({ username }) {
         <Status error={error} />
       ) : (
         <>
-          <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
+          <Typography variant="h4" component="h1" sx={{ fontSize: PAGE_TITLE, fontWeight: 600 }}>
             {byline(data.user)}
           </Typography>
           <Typography color="textSecondary" sx={{ mb: 3 }}>
@@ -223,7 +225,7 @@ function NoteCard({ n, to }) {
     <Card variant="outlined" sx={{ breakInside: 'avoid', height: '100%' }}>
       <CardActionArea component={RouterLink} to={to} sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start' }}>
         <CardContent sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, lineHeight: 1.35 }}>
+          <Typography variant="subtitle1" sx={{ fontFamily: NOTE_FONT, fontWeight: 600, lineHeight: 1.35, overflowWrap: 'break-word' }}>
             {n.title || t('Untitled')}
           </Typography>
           {n.preview != null ? (
@@ -232,7 +234,7 @@ function NoteCard({ n, to }) {
             </Box>
           ) : (
             n.excerpt && (
-              <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>
+              <Typography variant="body2" color="textSecondary" sx={{ fontFamily: NOTE_FONT, mt: 0.5, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>
                 {n.excerpt}
               </Typography>
             )
@@ -446,7 +448,7 @@ function NotebookPage({ username, slug }) {
         <Box sx={chaptered && wide ? { display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: 4, alignItems: 'start' } : undefined}>
           {chaptered && wide && <Contents root={root} username={username} slug={slug} active={active} colors={data.label_colors} label={nb.label} />}
           <Box sx={{ minWidth: 0 }}>
-            <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
+            <Typography variant="h4" component="h1" sx={{ fontSize: PAGE_TITLE, fontWeight: 600 }}>
               {title}
             </Typography>
             <Typography color="textSecondary" sx={{ mb: nb.description ? 1 : 3 }}>
@@ -580,7 +582,7 @@ function NotePage({ username, slug, noteId }) {
               </Link>
             ))}
           </Breadcrumbs>
-          <Typography variant="h4" component="h1" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
+          <Typography variant="h4" component="h1" sx={{ fontFamily: NOTE_FONT, fontSize: PAGE_TITLE, fontWeight: 600, overflowWrap: 'anywhere' }}>
             {note.title || t('Untitled')}
           </Typography>
           <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, mb: 3 }}>

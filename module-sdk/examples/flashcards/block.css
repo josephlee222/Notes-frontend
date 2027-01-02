@@ -13,11 +13,11 @@ li {
 }
 .card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 1.25rem minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 40px;
+  min-height: 2.5rem;
   padding: 8px 4px;
   border: 0;
   background: none;
@@ -72,8 +72,8 @@ li.in {
 }
 .way svg {
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
   color: var(--notes-text-muted);
 }
 .odd {
@@ -82,7 +82,7 @@ li.in {
   border-radius: 12px;
   background: var(--fill);
   color: var(--notes-text-muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .odd p {
   margin: 0;
@@ -91,7 +91,7 @@ li.in {
   display: block;
   margin-top: 4px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-size: 0.75rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -99,7 +99,7 @@ li.in {
 .odd button.line {
   position: relative;
   width: calc(100% + 16px);
-  min-height: 32px;
+  min-height: 2rem;
   margin: 2px -8px -4px;
   padding: 4px 8px;
   border: 0;
@@ -121,7 +121,7 @@ li.in {
 }
 @media (pointer: coarse) {
   .odd button.line {
-    min-height: 40px;
+    min-height: 2.5rem;
   }
 }
 /* ---- Typing a card ---- */
@@ -171,23 +171,23 @@ footer {
   justify-content: flex-end;
   align-items: center;
   gap: 4px;
-  min-height: 40px;
+  min-height: 2.5rem;
   padding-left: 4px;
   border-top: 1px solid var(--notes-divider);
   color: var(--notes-text-muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 footer span {
   flex: 1;
 }
 footer .button {
-  min-height: 32px;
+  min-height: 2rem;
   padding: 4px 12px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 footer .icon {
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
 }
 #root > footer:first-child {
   border-top: 0;

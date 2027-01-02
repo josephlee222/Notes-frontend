@@ -28,18 +28,22 @@ import ErrorOutline from '@mui/icons-material/ErrorOutlined';
 import { Navigate } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import { Api } from '../api';
+import { useAppearance } from '../appearance';
 import { useAuth } from '../AuthContext';
 import { formatBytes, formatDate, dateTime } from '../format';
 import { msg, num, t, tn } from '../i18n';
 import { initial } from '../people';
+import { ACCENTS, accentHex } from '../palette';
+import { fontWidth, textScale } from '../textScale';
 import { AdminCards } from '../components/AiCards';
 import BackupCard, { BackupWarning } from '../components/BackupCard';
 import { useBackups } from '../components/useBackups';
 import { useLoad } from '../useReset';
 import { atEnd } from '../components/edges';
 
-// Validated single-series bar colours (contrast >= 3:1 on each surface).
-const BAR = { light: '#c77700', dark: '#c98500' };
+// The bars, which need 3:1 or more on paper. Amber's are picked by hand: its fill is too pale for that, and its text nearly brown.
+const AMBER_BAR = { light: '#c77700', dark: '#c98500' };
+const barColor = ({ look, palette }) => (accentHex(look.accent) === ACCENTS.amber ? AMBER_BAR[palette.mode] : palette.primary.main);
 
 function StatTile({ label, value, sub }) {
   return (
@@ -47,7 +51,7 @@ function StatTile({ label, value, sub }) {
       <Typography variant="body2" color="textSecondary">
         {label}
       </Typography>
-      <Typography variant="h4" component="p" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', mt: 0.5, fontSize: { xs: 26, sm: 34 }, overflowWrap: 'anywhere' }}>
+      <Typography variant="h4" component="p" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', mt: 0.5, fontSize: { xs: '1.625rem', sm: '2.125rem' }, overflowWrap: 'anywhere' }}>
         {value}
       </Typography>
       {sub && (
@@ -70,7 +74,10 @@ function BarChart({ title, data: all, unit, counted }) {
   const data = all.slice(-days);
   const [hover, setHover] = useState(null);
   const [table, setTable] = useState(false);
-  // Draw at the real pixel width so axis text stays 12 px on phones instead of being scaled down.
+  // Draw at the real pixel width so axis text keeps its size on phones instead of being scaled down.
+  const look = useAppearance();
+  const text = textScale(look);
+  const letter = 7 * text * fontWidth(look.font); // how wide one is, at most
   const box = useRef(null);
   const [W, setW] = useState(640);
   useEffect(() => {
@@ -83,15 +90,17 @@ function BarChart({ title, data: all, unit, counted }) {
   const max = Math.max(1, ...data.map((d) => d.count));
   const niceMax = max <= 4 ? max : Math.ceil(max / 4) * 4;
   // Room on the left for the longest number, like "1,484" (an import makes many notes in one day).
-  const pad = { l: Math.max(32, 10 + num(niceMax).length * 7), r: 8, t: 12, b: 26 };
+  const pad = { l: Math.max(32, 10 + num(niceMax).length * letter), r: 8, t: 12, b: 10 + 16 * text };
   const n = data.length || 1;
   const slot = (W - pad.l - pad.r) / n;
   const bw = Math.max(2, Math.min(days <= 7 ? 40 : 18, slot - 2)); // 2px surface gap between bars
+  // The days with their date below: the first, the last, and the middle one where three dates fit beside each other.
+  const dated = [0, W - pad.l - pad.r > 24 * letter && Math.floor((data.length - 1) / 2), data.length - 1].filter((i) => i !== false);
   const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - v / niceMax);
   const total = data.reduce((a, d) => a + d.count, 0);
   const ink = theme.palette.text.secondary;
   const grid = theme.palette.divider;
-  const color = BAR[theme.palette.mode];
+  const color = barColor(theme);
   const ticks = niceMax <= 4 ? [...Array(niceMax + 1).keys()] : [0, niceMax / 2, niceMax];
 
   return (
@@ -136,7 +145,7 @@ function BarChart({ title, data: all, unit, counted }) {
             {ticks.map((tick) => (
               <g key={tick}>
                 <line x1={pad.l} x2={W - pad.r} y1={y(tick)} y2={y(tick)} stroke={grid} strokeWidth="1" />
-                <text x={pad.l - 6} y={y(tick) + 4} textAnchor="end" fontSize="12" fill={ink}>
+                <text x={pad.l - 6} y={y(tick) + 4 * text} textAnchor="end" fontSize={12 * text} fill={ink}>
                   {num(tick)}
                 </text>
               </g>
@@ -169,8 +178,8 @@ function BarChart({ title, data: all, unit, counted }) {
               );
             })}
             {data.length > 0 &&
-              [0, Math.floor((data.length - 1) / 2), data.length - 1].map((i) => (
-                <text key={i} x={pad.l + i * slot + slot / 2} y={H - 6} textAnchor={i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'} fontSize="12" fill={ink}>
+              dated.map((i) => (
+                <text key={i} x={pad.l + i * slot + slot / 2} y={H - 6} textAnchor={i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle'} fontSize={12 * text} fill={ink}>
                   {shortDate(data[i].date)}
                 </text>
               ))}
@@ -272,7 +281,7 @@ function McpCard() {
           <Typography variant="body2" color="textSecondary">
             {tn(m.calls_24h, '{n} call in 24 hours · {week} in 7 days', '{n} calls in 24 hours · {week} in 7 days', { week: num(m.calls_7d) })}
           </Typography>
-          <Typography variant="body2" sx={{ overflowWrap: 'anywhere', fontFamily: 'monospace', fontSize: 13 }}>
+          <Typography variant="body2" sx={{ overflowWrap: 'anywhere', fontFamily: 'monospace', fontSize: '0.8125rem' }}>
             {m.server_url}
           </Typography>
           {!m.env_enabled && (
@@ -320,7 +329,7 @@ function McpCard() {
                       .sort((a, b) => b.calls - a.calls)
                       .map((row) => (
                         <TableRow key={row.tool}>
-                          <TableCell sx={{ pl: 0, fontFamily: 'monospace', fontSize: 13, whiteSpace: 'nowrap' }}>{row.tool}</TableCell>
+                          <TableCell sx={{ pl: 0, fontFamily: 'monospace', fontSize: '0.8125rem', whiteSpace: 'nowrap' }}>{row.tool}</TableCell>
                           <TableCell align="right">{num(row.calls)}</TableCell>
                           <TableCell align="right" sx={{ color: row.errors ? 'error.main' : undefined, fontWeight: row.errors ? 600 : undefined }}>{num(row.errors)}</TableCell>
                           <TableCell align="right" sx={{ whiteSpace: 'nowrap', pr: { xs: 0, sm: 2 } }}>{ms(row.avg_ms)}</TableCell>
@@ -342,7 +351,7 @@ function McpCard() {
                   {m.recent_errors.map((r, i) => (
                     <ListItem key={i} disableGutters sx={{ alignItems: 'flex-start' }}>
                       <ListItemText
-                        primary={<Box component="span" sx={{ fontFamily: 'monospace', fontSize: 13 }}>{r.tool}</Box>}
+                        primary={<Box component="span" sx={{ fontFamily: 'monospace', fontSize: '0.8125rem' }}>{r.tool}</Box>}
                         secondary={
                           <>
                             {r.summary && <Box component="span" sx={{ display: 'block', color: 'text.primary', overflowWrap: 'anywhere' }}>{r.summary}</Box>}

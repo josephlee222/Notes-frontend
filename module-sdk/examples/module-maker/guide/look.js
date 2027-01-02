@@ -48,7 +48,7 @@ export const codeColors = (theme) =>
 /** Red for the code of an error, readable on grey. */
 export const wrongColor = (theme) => (theme.palette.mode === 'dark' ? '#f6aea9' : '#b3261e');
 /** What leads somewhere else. */
-export const linkColor = (theme) => (theme.palette.mode === 'dark' ? theme.palette.primary.main : '#8a5300');
+export const linkColor = 'primary.main';
 
 export const MONO = { fontFamily: 'var(--mono)', fontVariantLigatures: 'none' };
 /** Something new comes in softly; the app says how long, and it is 0 for who wants no movement. */

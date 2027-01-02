@@ -12,17 +12,18 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { alpha } from '@mui/material/styles';
+import { alpha, useTheme } from '@mui/material/styles';
 import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOutlined';
 import CheckBoxRounded from '@mui/icons-material/CheckBoxRounded';
 import CheckBoxOutlineBlankRounded from '@mui/icons-material/CheckBoxOutlineBlankRounded';
 import { Api } from '../api';
 import { formatBytes } from '../format';
 import { msg, num, t, tn } from '../i18n';
+import { colorsOf } from '../palette';
 import { useCardsAvailable } from './aiCardsState';
 import { SwitchRow } from './SwitchRow';
 
-// A miniature of the two cards, drawn with the app's own colours, so people see what they're turning on.
+// A miniature of the two cards, so people see what they're turning on.
 function Mini({ title, children }) {
   return (
     <Box
@@ -50,21 +51,22 @@ function Mini({ title, children }) {
 const bar = (w, o = 0.14) => ({ height: 6, borderRadius: 3, width: w, bgcolor: (t) => alpha(t.palette.text.primary, o) });
 
 export function CardsPreview() {
+  const { primary, accent } = colorsOf({ mode: useTheme().palette.mode }); // (the real cards are amber, whatever colour the app has)
   return (
     <Stack direction="row" spacing={1.25} sx={{ py: 0.5 }}>
       <Mini title={t('Packing list')}>
-        <Box sx={{ fontSize: 11, color: 'primary.main', fontWeight: 600 }}>{t('Added by Claude')}</Box>
+        <Box sx={{ fontSize: 11, color: primary, fontWeight: 600 }}>{t('Added by Claude')}</Box>
         {[
           [true, '62%'],
           [false, '48%'],
         ].map(([done, w], i) => (
-          <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: done ? 'primary.main' : 'text.secondary' }}>
+          <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: done ? primary : 'text.secondary' }}>
             {done ? <CheckBoxRounded sx={{ fontSize: 14 }} /> : <CheckBoxOutlineBlankRounded sx={{ fontSize: 14 }} />}
             <Box sx={bar(w, done ? 0.08 : 0.14)} />
           </Box>
         ))}
         {/* The changed lines get the same amber wash and edge as in the real card. */}
-        <Box sx={{ borderLeft: 3, borderColor: 'accent.main', bgcolor: (t) => alpha(t.palette.accent.main, 0.14), borderRadius: '0 6px 6px 0', px: 0.75, py: 0.5, display: 'grid', gap: 0.5 }}>
+        <Box sx={{ borderLeft: 3, borderColor: accent, bgcolor: alpha(accent, 0.14), borderRadius: '0 6px 6px 0', px: 0.75, py: 0.5, display: 'grid', gap: 0.5 }}>
           <Box sx={bar('80%')} />
           <Box sx={bar('55%')} />
         </Box>
@@ -127,7 +129,7 @@ export function CardsBadge({ grant }) {
       variant="outlined"
       icon={<DashboardCustomizeOutlined />}
       label={t('Cards')}
-      sx={{ ml: 1, height: 22, verticalAlign: 'text-bottom', '& .MuiChip-icon': { fontSize: 14, ml: 0.75 }, '& .MuiChip-label': { px: 0.75, fontSize: 12 } }}
+      sx={{ ml: 1, height: '1.375rem', verticalAlign: 'text-bottom', '& .MuiChip-icon': { fontSize: '0.875rem', ml: 0.75 }, '& .MuiChip-label': { px: 0.75, fontSize: '0.75rem' } }}
     />
   );
 }
@@ -214,7 +216,7 @@ export function AdminCards({ cards, disabled, onMode }) {
           {cards.bundle_hash && (
             <>
               {' · '}
-              <Box component="span" sx={{ fontFamily: 'monospace', fontSize: 13 }} title={t('Card app version')}>{cards.bundle_hash}</Box>
+              <Box component="span" sx={{ fontFamily: 'monospace', fontSize: '0.8125rem' }} title={t('Card app version')}>{cards.bundle_hash}</Box>
               {cards.bundle_bytes ? ` (${formatBytes(cards.bundle_bytes)})` : ''}
             </>
           )}

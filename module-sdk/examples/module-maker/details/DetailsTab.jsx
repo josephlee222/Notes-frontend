@@ -91,7 +91,7 @@ function show(page, { section, field, data }) {
   node.scrollIntoView({ block: target ? 'center' : 'start', behavior: smooth() });
   const ground = target?.closest('.MuiOutlinedInput-root') || target;
   (target?.matches('input, textarea, button') ? target : target?.querySelector('button') || part.querySelector('h2'))?.focus({ preventScroll: true });
-  if (ground && !reduced()) ground.animate?.([{ backgroundColor: 'transparent' }, { backgroundColor: 'rgba(255, 179, 0, 0.32)' }, { backgroundColor: 'transparent' }], { duration: 1200, easing: 'ease-out' });
+  if (ground && !reduced()) ground.animate?.([{ backgroundColor: 'transparent' }, { backgroundColor: 'color-mix(in srgb, var(--notes-accent) 32%, transparent)' }, { backgroundColor: 'transparent' }], { duration: 1200, easing: 'ease-out' });
 }
 
 /** The sections, with the one that is being read marked. */

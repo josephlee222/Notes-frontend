@@ -53,6 +53,7 @@ const justActed = (slot, frame) => slot.type === 'note_action' || ((navigator.us
  *   module    { id, name, version }; slot: { type, title, language? }; context: what it shows, { code, … } or { note }
  *   theme     as the SDK has it; language; granted: the permissions (all of them: what people make here has no optional ones);
  *             features: the app's own that are on
+ *   font      async () => { css }: the files of the app's font, where its theme has a fontId
  *   answer    async (method, params) => what the server says, or an error with `code` and `data`
  *   upload    async (file) => { id, url, … }
  *   ui        { toast, openNote, navigate, saveFile, resize?, reveal?, close?, update?, draft?, bar?, barSearch? }, as in the app
@@ -60,7 +61,7 @@ const justActed = (slot, frame) => slot.type === 'note_action' || ((navigator.us
  *   onCall    ({ method, params, result?, error? }) after each call
  * Gives { theme(next), context(next), changed(changes), press(rev, id, value), dispose() }.
  */
-export function makeHost({ frame, module, slot, context = {}, theme, language, granted = [], features = [], answer, upload, ui, onHello, onCall, acted = () => justActed(slot, frame), target = window }) {
+export function makeHost({ frame, module, slot, context = {}, theme, language, granted = [], features = [], font, answer, upload, ui, onHello, onCall, acted = () => justActed(slot, frame), target = window }) {
   let now = { theme, context };
   let actedAt = -Infinity;
   let savedAt = -Infinity; // when a picture was saved
@@ -90,6 +91,7 @@ export function makeHost({ frame, module, slot, context = {}, theme, language, g
       onHello?.();
       return { hostApi: 2, module, slot, context: now.context, theme: now.theme, language, granted, features, bye, ...(ui.bar && { bar: true }) };
     },
+    'host.font': async () => (now.theme?.fontId && (await font?.())) || { css: '' },
     'ui.toast'({ message } = {}) {
       if (typeof message !== 'string' || !message.trim()) throw rpcError(INVALID, 'ui.toast needs a message');
       ui.toast(message.trim().slice(0, 200));

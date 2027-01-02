@@ -63,7 +63,7 @@ export function StageBar({ bar, name, finds, wide, press, focus }) {
                 sx={{ width: 44, height: 44, ...(a.on && { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }) }}
               >
                 <Icon of={a.icon} />
-                {a.badge && <Box component="span" aria-hidden sx={{ position: 'absolute', top: 2, right: 2, minWidth: 18, height: 18, px: 0.5, borderRadius: '9px', bgcolor: 'accent.main', color: 'accent.contrastText', fontSize: 11, fontWeight: 600, lineHeight: '18px' }}>{a.badge}</Box>}
+                {a.badge && <Box component="span" aria-hidden sx={{ position: 'absolute', top: 2, right: 2, minWidth: '1.125rem', height: '1.125rem', px: 0.5, borderRadius: '99px', bgcolor: 'accent.main', color: 'accent.contrastText', fontSize: '0.6875rem', fontWeight: 600, lineHeight: '1.125rem' }}>{a.badge}</Box>}
               </IconButton>
             </span>
           </Tooltip>

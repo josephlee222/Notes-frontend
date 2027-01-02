@@ -8,6 +8,7 @@ import PIE from 'notes-kit/icons/PieChart';
 import LINES from 'notes-kit/icons/ShowChart';
 import TUNE from 'notes-kit/icons/Tune';
 import { animate, button, el, isEscape, language, leave, place, say, select, svg, t } from 'notes-kit';
+import { onTheme } from 'notes-sdk';
 import { chartOf, dayTicks, endsOf, firstOf, isWhole, MOST_SERIES, placesIn, plotsOf, rangeOf, ROWS, stackOf, textOf, thin, ticks, totalText, TYPES, writeType } from './chartdata.js';
 import { count, tn } from './i18n.js';
 import { writeNumber } from './numbers.js';
@@ -932,6 +933,13 @@ export function chartView({ set }) {
 
   // (In the next frame: drawing changes the height, which the page watches as well.)
   new ResizeObserver(() => Math.floor(node.clientWidth) !== width && requestAnimationFrame(render)).observe(node);
+  // Another font or text size, or the font's files, which may come later than its name: no text is as wide as it was measured.
+  const again = () => {
+    face = '';
+    requestAnimationFrame(render);
+  };
+  onTheme(again);
+  document.fonts?.addEventListener('loadingdone', again);
 
   return { node, draw };
 }

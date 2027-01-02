@@ -268,7 +268,7 @@ function RowAction({ onClick, disabled, children }) {
         onClick();
       }}
       onMouseDown={(e) => e.stopPropagation()}
-      sx={{ minWidth: 0, minHeight: 28, px: 1, py: 0, ml: -1, fontSize: 12, borderRadius: 99 }}
+      sx={{ minWidth: 0, minHeight: 28, px: 1, py: 0, ml: -1, fontSize: '0.75rem', borderRadius: 99 }}
     >
       {children}
     </Button>

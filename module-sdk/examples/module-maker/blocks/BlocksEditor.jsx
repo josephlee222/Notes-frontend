@@ -22,7 +22,7 @@ import { ZoomBar } from './editor/ZoomBar.jsx';
 import { codeFrom } from './generate.js';
 import { useLights } from './useLights.js';
 
-const SIDE = 148; // px: the categories
+const SIDE = '9.25rem'; // the categories
 const REST = 500; // ms after the last change, before the warning signs come: nobody is told that something is missing while still at it
 const places = new Map(); // where one was in the blocks of each screen, for as long as the maker is open
 
@@ -41,6 +41,7 @@ function Board({ name, narrow }) {
   const theme = useTheme();
   const dark = theme.palette.mode === 'dark';
   const font = theme.typography.fontFamily;
+  const size = theme.look.size / 100;
   const host = useRef(null);
   const board = useRef(null);
   const now = useRef(open); // what the blocks ask about is always the newest
@@ -63,6 +64,7 @@ function Board({ name, narrow }) {
       project: now.current.project,
       name,
       narrow,
+      size,
       tell: (saved) => (world.project = setLogic(now.current.editor.project, name, { blocks: saved })),
       newData: (of) => editData(now.current, { of }),
       guide: (id) => now.current.setView({ guide: id }),
@@ -106,7 +108,13 @@ function Board({ name, narrow }) {
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- (it is made once; what changes comes in below)
   }, []);
 
-  useEffect(() => board.current.theme({ dark, font }), [dark, font]);
+  useEffect(() => {
+    const draw = () => board.current.theme({ dark, font });
+    draw();
+    document.fonts?.addEventListener('loadingdone', draw); // (the files of the app's font come after its name, and blocks are as wide as their text)
+    return () => document.fonts?.removeEventListener('loadingdone', draw);
+  }, [dark, font]);
+  useEffect(() => board.current.sized(size), [size]);
 
   // Undo, and what is renamed in the layout, come from outside: then the blocks are put in anew. Everything else about the project only changes what they say.
   const { data, screens } = project;
@@ -134,7 +142,7 @@ function Board({ name, narrow }) {
   }, [wanted]);
 
   return (
-    <Box className="maker" sx={{ flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden', bgcolor: 'var(--b-paper)', '--b-width': `${SIDE}px` }}>
+    <Box className="maker" sx={{ flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden', bgcolor: 'var(--b-paper)', '--b-width': SIDE }}>
       <GlobalStyles styles={{ ':root': lookVars(theme) }} />
       <style href="maker-blocks" precedence="blocks">{STYLES}</style>
       <SearchBlocks narrow={narrow} side={SIDE} drawer={drawer} board={board} />

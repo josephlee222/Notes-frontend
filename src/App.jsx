@@ -14,7 +14,10 @@ import {
 } from '@mui/material';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { buildTheme } from './theme';
-import { sentences, t, tn } from './i18n';
+import { sendAppearance, useAppearance } from './appearance';
+import { useFonts } from './fonts/use';
+import { paint } from './paint';
+import { language, sentences, t, tn } from './i18n';
 import { shorten } from './format';
 import { AuthProvider, useAuth } from './AuthContext';
 import { loadImageViewer, loadMakeFile, loadPdfViewer, ShellContext } from './components/shell';
@@ -28,7 +31,6 @@ import NewNote from './pages/NewNote';
 import { lazyPage } from './lazyPage';
 import { lazyPart } from './lazyPart';
 import { lazyDialog } from './lazyDialog';
-import { nameManifest } from './manifestTheme';
 import ErrorBoundary, { PageBoundary, Trouble } from './components/ErrorBoundary';
 import { MODULE_ROUTES } from './modules';
 import { ModuleRoute } from './modules/ModuleRoute';
@@ -78,7 +80,7 @@ import { migrateFolders } from './notes';
 import { getDirtyNotes } from './db';
 import { claimDevice } from './session';
 import Toast from './components/Toast';
-import { aboveBar, besideRail } from './components/edges';
+import { aboveBar, besideRail, offerRef } from './components/edges';
 import UnsentNotesDialog from './components/UnsentNotesDialog';
 import { appUpdate, reloadAsked } from './appUpdate';
 import { Login } from './signIn';
@@ -181,7 +183,7 @@ function ListLayer({ shown, keep, split, rail, location, activeId, pop }) {
   );
 }
 
-function Shell({ themePref, setThemePref }) {
+function Shell() {
   const { user, updateUser, logout, signingOut } = useAuth();
   const loc = useLocation();
   const navigate = useNavigate();
@@ -288,6 +290,7 @@ function Shell({ themePref, setThemePref }) {
       if (st.status === 'synced' && lastStatus !== 'synced') {
         migrateFolders().catch(() => {});
         sendLabelChanges();
+        sendAppearance();
       }
       lastStatus = st.status;
     });
@@ -510,7 +513,7 @@ function Shell({ themePref, setThemePref }) {
                         <Route path="/admin/dashboard" element={<Navigate to="/admin" replace />} />
                         <Route
                           path="/settings"
-                          element={<Settings themePref={themePref} setThemePref={setThemePref} onLogout={requestLogout} />}
+                          element={<Settings onLogout={requestLogout} />}
                         />
                         <Route path="/settings/storage" element={<StoragePage />} />
                         {['reminders', 'archive', 'shared'].map((v) => (
@@ -538,6 +541,7 @@ function Shell({ themePref, setThemePref }) {
       {/* It stays until it is answered, so it leaves the + button and a note's bar free. On a phone it waits while something is
           typed, as it would lie over that. */}
       <Snackbar
+        ref={offerRef}
         open={needRefresh}
         message={t('New version available')}
         sx={{ bottom: aboveBar(), ...besideRail(rail), 'body:has(:is([contenteditable=true], textarea):focus) &': { display: { xs: 'none', sm: 'flex' } } }}
@@ -555,7 +559,7 @@ function Shell({ themePref, setThemePref }) {
       />
       {/* On wide screens with a note open, messages about the note show under the editor, not the list. (One that shows
           already stays where it is.) */}
-      <Toast msg={msg} onClose={() => setMsg(null)} above={needRefresh} anchorOrigin={split && !msg?.shown ? { vertical: 'bottom', horizontal: 'right' } : undefined} />
+      <Toast msg={msg} onClose={() => setMsg(null)} anchorOrigin={split && !msg?.shown ? { vertical: 'bottom', horizontal: 'right' } : undefined} />
       <UnsentNotesDialog
         open={!!confirmLogout}
         title={confirmLogout?.notes ? t('Sign out with unsynced notes?') : t('Sign out with pending uploads?')}
@@ -600,22 +604,14 @@ function Shell({ themePref, setThemePref }) {
 export default function App() {
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)');
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const [themePref, setThemePrefState] = useState(() => localStorage.getItem('notes.theme') || 'system');
-  const setThemePref = (v) => {
-    localStorage.setItem('notes.theme', v);
-    setThemePrefState(v);
-  };
-  const mode = themePref === 'system' ? (prefersDark ? 'dark' : 'light') : themePref;
-  const theme = useMemo(() => buildTheme(mode, reduced), [mode, reduced]);
+  const look = useAppearance();
+  const { accent, tinted, black, textSize } = look;
+  const { font, noteFont } = useFonts(look);
+  const mode = look.theme === 'system' ? (prefersDark ? 'dark' : 'light') : look.theme;
+  const theme = useMemo(() => buildTheme(mode, reduced, { accent, tinted, black, font, textSize }), [mode, reduced, accent, tinted, black, font, textSize]);
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = mode;
-    // The Android status bar blends into the surface-coloured top bar. index.html has its colour for each theme of the device.
-    for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
-      m.content = (themePref === 'system' ? m.media.includes('dark') : mode === 'dark') ? '#212121' : '#f5f5f5';
-    }
-    nameManifest(mode === 'dark');
-  }, [mode, themePref]);
+  // (Before the browser draws: a change that comes from the server is no press of a button, which React draws at once.)
+  useLayoutEffect(() => paint(mode === 'dark', { ...look, noteFont }, language()), [mode, look, noteFont]);
 
   return (
     <ThemeProvider theme={theme}>
@@ -623,7 +619,7 @@ export default function App() {
       <ErrorBoundary fallback={(trouble) => <Trouble {...trouble} />}>
         <AuthProvider>
           <BrowserRouter>
-            <Shell themePref={themePref} setThemePref={setThemePref} />
+            <Shell />
           </BrowserRouter>
         </AuthProvider>
       </ErrorBoundary>

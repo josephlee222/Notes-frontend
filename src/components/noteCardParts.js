@@ -6,6 +6,7 @@ import { findIn, fold, searchTerms } from '../fold';
 import { language } from '../i18n';
 import { plainNote } from '../markdown/plain';
 import { previewLines } from '../preview';
+import { cardText, columnsForText, letterWidth, textScale } from '../textScale';
 
 // What a note card shows, worked out from the note's data alone (no React): the preview lines and
 // picture, the search haystack, and a height estimate for Masonry.
@@ -101,36 +102,44 @@ export function cardParts(note, q, tickedToBottom) {
 export const TITLE_LINES = 4;
 
 // A card's likely height in px, from its data only (Masonry places cards with it before they're drawn), at the usual
-// width of a card's text: two columns on a phone, cards about 280 px wide elsewhere.
+// width of a card's text: two columns on a phone, cards about 280 px wide elsewhere. (With large text, fewer and wider ones.)
 const estimates = new WeakMap();
 export function estimateCard(note) {
-  const room = globalThis.innerWidth < 600 ? 150 : 250;
+  const [columns, normal] = globalThis.innerWidth < 600 ? [2, 150] : [4, 250];
+  const text = `${normal} ${cardText()}`;
   let e = estimates.get(note);
-  if (e?.room !== room) estimates.set(note, (e = { room, h: measureCard(note, room) }));
+  if (e?.text !== text) {
+    const room = ((normal + AROUND) * columns) / columnsForText(columns) - AROUND;
+    estimates.set(note, (e = { text, h: measureCard(note, room, textScale(), letterWidth()) }));
+  }
   return e.h;
 }
+const AROUND = 46; // the edges of a card and the gap to the next one
 // How many lines a text takes with letters about `size` px wide (Chinese and Japanese ones are twice as wide), up to max.
 const rows = (text, size, room, max) => Math.min(max, Math.ceil((text.length * size * (hasCjk(text) ? 2 : 1)) / room) || 1);
 const LINE = 20;
 const HEIGHT = {
   gap: () => 6,
   heading: () => LINE,
-  bullet: (l, room) => LINE * rows(l.text, 6.8, room - 14, 2),
-  text: (l, room) => LINE * rows(l.text, 6.8, room, 3),
-  task: (l, room) => LINE * rows(l.text + (l.due ? ' '.repeat(16) : ''), 6.8, room - 24, 9) + 2,
+  bullet: (l, letter, room) => LINE * rows(l.text, letter, room - 14, 2),
+  text: (l, letter, room) => LINE * rows(l.text, letter, room, 3),
+  task: (l, letter, room) => LINE * rows(l.text + (l.due ? ' '.repeat(16) : ''), letter, room - 24, 9) + 2,
 };
-function measureCard(note, room) {
+// (In px of normal text, which `scale` makes larger: `room` has fewer of them then.)
+function measureCard(note, width, scale, wider) {
+  const room = width / scale;
+  const letter = 6.8 * wider;
   const { img, lines } = cardParts(note, '', getPref('tickedToBottom'));
   let h = 34 + 28; // the edges, and the row with the date
-  if (note.title) h += 21 * rows(note.title, 8.4, room, TITLE_LINES);
-  if (lines.length) h += lines.reduce((sum, l) => sum + HEIGHT[l.type](l, room), 4);
+  if (note.title) h += scale * 21 * rows(note.title, 8.4 * wider, room, TITLE_LINES);
+  if (lines.length) h += lines.reduce((sum, l) => sum + scale * HEIGHT[l.type](l, letter, room), 4);
   if (note.locked) h += 24;
   if (note.permission && note.permission !== 'owner') h += 24;
   if (img) {
     const size = imageSize(img, note.image_sizes);
-    h += Math.min(180, size ? ((room + 34) * size[1]) / size[0] : 160);
+    h += Math.min(180, size ? ((width + 34) * size[1]) / size[0] : 160);
   }
   const chips = [...(note.reminder_at ? [note.reminder_repeat ? 17 : 14] : []), ...(note.tags || []).slice(0, 3).map((l) => l.length)];
-  if (chips.length) h += 4 + 28 * Math.ceil(chips.reduce((w, n) => w + n * 6.5 + 40, 0) / (room + 20));
+  if (chips.length) h += 4 + scale * 28 * Math.ceil(chips.reduce((w, n) => w + n * 6.5 + 40, 0) / (room + 20));
   return h;
 }

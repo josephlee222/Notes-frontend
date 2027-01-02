@@ -22,12 +22,13 @@ import { useOnline } from '../../hooks';
 import { t, tn } from '../../i18n';
 import { hasOldPin, hasPin, isUnlocked } from '../../lock';
 import { listTransition, useEnterClass, useMotionNav, useTransitionHold } from '../../motion';
+import { TAILS } from '../../noteText';
 import { useWindowListener } from '../../useLatest';
 import DeleteFiles from './DeleteFiles';
 import { fileListSx } from './fileListSx';
 import FileRow from './FileRow';
 import { useFiles } from './useFiles';
-import { atEnd } from '../../components/edges';
+import { atEnd, TIGHT, tightButton } from '../../components/edges';
 
 const sizeOf = (files) => files.reduce((sum, f) => sum + f.size, 0);
 const SORTS = {
@@ -141,13 +142,13 @@ function SortMenu({ sort, onSort }) {
 
 function SelectionBar({ files, onClear, onAll, onDelete }) {
   return (
-    <AppBar position="sticky" role="toolbar" aria-label={t('Selected files')} sx={{ pt: 'env(safe-area-inset-top)', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
+    <AppBar position="sticky" role="toolbar" aria-label={t('Selected files')} sx={{ containerType: 'inline-size', pt: 'env(safe-area-inset-top)', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>
       <Toolbar>
         <IconButton edge="start" color="inherit" aria-label={t('Clear selection')} onClick={onClear}>
           <Close />
         </IconButton>
         <Box role="status" sx={{ flex: 1, minWidth: 0, ml: 1 }}>
-          <Typography noWrap sx={{ fontSize: 18, fontWeight: 500, lineHeight: 1.3 }}>
+          <Typography noWrap sx={{ ...TAILS, fontSize: '1.125rem', fontWeight: 500, lineHeight: 1.3 }}>
             {tn(files.length, '{n} file', '{n} files')}
           </Typography>
           <Typography variant="body2" noWrap>
@@ -159,7 +160,7 @@ function SelectionBar({ files, onClear, onAll, onDelete }) {
             <SelectAll />
           </IconButton>
         </Tooltip>
-        <Button color="inherit" startIcon={<DeleteForeverOutlined />} onClick={onDelete}>
+        <Button color="inherit" startIcon={<DeleteForeverOutlined />} onClick={onDelete} sx={[tightButton, { [TIGHT]: { '& .MuiButton-startIcon': { display: 'none' } } }]}>
           {t('Delete')}
         </Button>
       </Toolbar>

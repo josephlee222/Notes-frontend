@@ -11,6 +11,8 @@ import { flushSync } from 'react-dom';
  *   pane-switch             list-detail: only the editor pane fades through to another note
  *   panel                   a side panel opening beside the page (the docked Labels panel)
  *   language                the whole app drawn again in another language: a plain cross-fade
+ *   theme                   the same for other colours, shorter, and a press ends it. For one press (light or dark), not while a
+ *                           colour is being dragged
  *   list                    rows moving inside a list (the notes list has something calmer of its own, see glide.js)
  *
  * Only elements that take part get a view-transition-name, and only for that transition, so the
@@ -238,6 +240,36 @@ export function listTransition(update) {
   });
 }
 
+// Until a transition is over, the browser gives each press to the page as a whole, and nothing happens. Those who compare
+// colours press again at once: then it ends, and the press goes to what is there.
+let listening;
+function passPresses(vt) {
+  const root = document.documentElement;
+  listening?.abort();
+  const here = (listening = new AbortController());
+  const over = vt.finished.catch(() => {});
+  let pressed = null;
+  const down = (e) => {
+    pressed = e;
+    vt.skipTransition();
+  };
+  const under = (e) => document.elementFromPoint(e.clientX, e.clientY);
+  const click = (e) => {
+    if (!pressed) return; // (the one that began it is still on its way up here)
+    here.abort();
+    if (e.target !== root) return;
+    over.then(() => {
+      // (Let go over something else, it is for what holds both, like any click.)
+      let to = under(pressed);
+      while (to && !to.contains(under(e))) to = to.parentElement;
+      to?.dispatchEvent(new MouseEvent('click', e));
+    });
+  };
+  root.addEventListener('pointerdown', down, { signal: here.signal });
+  root.addEventListener('click', click, { signal: here.signal });
+  over.then(() => pressed || here.abort());
+}
+
 /**
  * Animate a layout change (a side panel opening) as one move instead of relaying out every frame.
  * names: [[view-transition-name, selector]] given to those elements before and after the change.
@@ -249,11 +281,12 @@ export function layoutTransition(kind, update, names = []) {
   }
   const nameAll = () => names.forEach(([n, sel]) => setName(document.querySelector(sel), n));
   nameAll();
-  run(kind, () => {
+  const vt = run(kind, () => {
     flushSync(update);
     clearNames();
     nameAll();
   });
+  if (kind === 'theme') passPresses(vt);
 }
 
 // ---- System back and forward ----

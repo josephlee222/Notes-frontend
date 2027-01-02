@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { CssBaseline, ThemeProvider, Typography, useMediaQuery } from '@mui/material';
+import { DEFAULTS } from '../../src/appearance.js';
 import Toast from '../../src/components/Toast.jsx';
 import TopBar from '../../src/components/TopBar.jsx';
 import { ShellContext } from './shell.js';
+import { useFonts } from '../../src/fonts/use.js';
+import { language } from '../../src/i18n/index.js';
 import CustomModulePage from '../../src/modules/custom/CustomModulePage.jsx';
+import { paint } from '../../src/paint.js';
 import { buildTheme } from '../../src/theme.js';
 import TryNote from '../../src/trying/TryNote.jsx';
 import { AuthContext } from './auth.js';
@@ -13,7 +17,7 @@ import { infoOf } from './packages.js';
 import { allNotes, server } from './server.js';
 
 // The app around the module: its own components, with a made-up server. Opened by itself it is at /app/m/<id> for a page and
-// /app/note/<note id> for all that shows in a note; ?theme=dark&lang=ja say how. For trying more in the console:
+// /app/note/<note id> for all that shows in a note; ?theme=dark&lang=ja say how (how.js). For trying more in the console:
 //   preview.changeNote('sample-1', { title: 'Other' })   as if it happened on another device
 //   preview.keep('view', { sort: 'title' })              so does what the module keeps; preview.kept() shows all of it
 //   preview.takeBack('notes.read')                       the person takes this back in Settings (without a name: all of it)
@@ -22,12 +26,15 @@ import { allNotes, server } from './server.js';
 //   preview.slow = 2000                                  how long a call takes, in ms
 
 const quiet = () => {};
+const look = { ...DEFAULTS, theme: how.theme === 'dark' ? 'dark' : 'light', accent: how.accent, tinted: how.tinted === '1', black: how.black === '1', textSize: Number(how.size) || DEFAULTS.textSize, font: how.font || DEFAULTS.font };
 
 export default function App({ manifest, base }) {
   const [message, setMessage] = useState(null);
   const [granted, setGranted] = useState(() => (how.ask === '1' ? [] : infoOf(manifest).permissions)); // (what is optional the module has to ask for)
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const theme = useMemo(() => buildTheme(how.theme === 'dark' ? 'dark' : 'light', reduced), [reduced]);
+  const { font } = useFonts(look);
+  const theme = useMemo(() => buildTheme(look.theme, reduced, { ...look, font }), [reduced, font]);
+  useLayoutEffect(() => paint(look.theme === 'dark', look, language()), []);
   const shell = useMemo(() => ({ openDrawer: quiet, makeFile: quiet, openPdf: quiet, openPicture: quiet, closeViews: quiet, rail: false, taken: 0, toast: (text, action) => setMessage({ text, action, key: Date.now() }) }), []);
   const user = useMemo(() => {
     const info = infoOf(manifest);

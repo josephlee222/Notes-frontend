@@ -36,6 +36,7 @@ import { keyBefore, useLabelNow } from '../labelNow';
 import { chevronTransition, foldProps, toggleFold, useRowMotion } from '../motion';
 import { num, t, tn } from '../i18n';
 import { isEscape } from '../keys';
+import { CLAMPED_TAILS } from '../noteText';
 
 const ROW = 44;
 const INDENT = 14;
@@ -194,7 +195,7 @@ function Row({ node, label, depth = 0, selected, open, onToggle, onGo, onMenu, c
         <ListItemText
           primary={label || node.leaf}
           sx={{ minWidth: 0, my: 0, ml: 0.5 }}
-          slotProps={{ primary: { sx: { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', fontWeight: selected ? 600 : 400, lineHeight: 1.3 } } }}
+          slotProps={{ primary: { sx: { ...CLAMPED_TAILS, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', fontWeight: selected ? 600 : 400, lineHeight: 1.3 } } }}
         />
         {showCount && node.total > 0 && (
           <Typography variant="caption" color="inherit" sx={{ opacity: 0.7, ml: 1, flexShrink: 0, minWidth: 16, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>

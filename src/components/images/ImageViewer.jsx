@@ -7,6 +7,7 @@ import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded';
 import { isOwnUpload } from '../../media';
 import { focus } from '../../theme';
+import { coverBars } from '../../paint';
 import { useLatest } from '../../useLatest';
 import { num, t } from '../../i18n';
 import { letterOf } from '../../keys';
@@ -37,13 +38,6 @@ export default function ImageViewer({ open, from, onClose }) {
   );
 }
 
-/** Black around the page too, where a browser colours its bars like the page. */
-function darkBars() {
-  const bars = [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => [m, m.content]);
-  for (const [m] of bars) m.content = '#000';
-  return () => bars.forEach(([m, was]) => (m.content = was));
-}
-
 function Viewer({ in: open, from, onClose, onEnter, onExited, ref, ...modal }) {
   const root = useRef(null);
   const track = useRef(null);
@@ -67,12 +61,12 @@ function Viewer({ in: open, from, onClose, onEnter, onExited, ref, ...modal }) {
 
   useLayoutEffect(() => {
     const el = root.current;
-    const lights = darkBars();
+    coverBars('#000'); // black around the page too, where a browser colours its bars like the page
     const size = new ResizeObserver(() => setRoom([el.clientWidth, el.clientHeight]));
     size.observe(el);
     stage.current = stageOf(el, track.current, start, () => page.current);
     return () => {
-      lights();
+      coverBars();
       size.disconnect();
       stage.current.stop();
     };

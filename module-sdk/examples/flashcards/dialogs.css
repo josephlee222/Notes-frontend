@@ -4,8 +4,8 @@
   gap: 2px;
 }
 .facts .way svg {
-  width: 14px;
-  height: 14px;
+  width: 0.875rem;
+  height: 0.875rem;
   margin-right: 4px;
   vertical-align: -2px;
 }
@@ -18,18 +18,18 @@
   gap: 8px;
 }
 .act {
-  min-height: 36px;
+  min-height: 2.25rem;
   padding: 6px 14px 6px 12px;
   font-weight: 500;
 }
 .act .icon {
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
 }
 .reading {
   display: grid;
   gap: 4px;
-  font-size: 16px;
+  font-size: 1rem;
 }
 .reading .rich:first-child {
   font-weight: 600;
@@ -40,7 +40,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 44px;
+  min-height: 2.75rem;
 }
 .setting + .setting,
 .setting + div > :is(.setting, .note):first-child {
@@ -52,7 +52,7 @@
 .setting small {
   display: block;
   color: var(--notes-text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 .setting .select {
   flex: none;
@@ -60,6 +60,6 @@
 }
 .setting-name {
   margin: 0 0 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
 }

@@ -1,6 +1,7 @@
 // The module as it runs in the preview, for the page around it: starts it, again after changes, and answers what it asks.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { language as appLanguage, t } from 'notes-kit/react';
+import { request } from 'notes-sdk';
 import { kitFiles } from '../pack/kitFiles.js';
 import { LONG } from '../words/languages.js';
 import { callLine } from './calls.js';
@@ -74,6 +75,7 @@ export function usePlayer({ project, store, state: settings, place, language, to
         // (The first one may come before the page knows of this run.)
         context: place === 'block' ? { code: store.state.code ?? next.template, language: next.slot.language, editable: next.granted.includes('notes.write') && !store.state.reading } : contextOf(besideNote(place) ? store.noteNow() : null),
         features: ['reminders', 'tasks', 'calendar'],
+        font: () => request('host.font'),
         answer: async (method, params) => {
           await new Promise((done) => setTimeout(done, ANSWER));
           if (method === 'storage.set') latest.was = store.server.data.storage[params.key]?.value; // (for the messages: what is new in it)

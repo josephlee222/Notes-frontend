@@ -179,7 +179,7 @@ export function AiSetup({ open, online, toast }) {
         <CommandBox label={t('Command')} value={`claude mcp add --transport http notes ${url}`} toast={toast} />
         <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
           {tx('To use an access token instead, add <code>--header</code> <code>"Authorization: Bearer ntp_…"</code>.', {
-            code: (c) => <Box component="code" sx={{ whiteSpace: 'nowrap', fontSize: 13 }}>{c}</Box>,
+            code: (c) => <Box component="code" sx={{ whiteSpace: 'nowrap', fontSize: '0.8125rem' }}>{c}</Box>,
           })}
         </Typography>
       </Box>

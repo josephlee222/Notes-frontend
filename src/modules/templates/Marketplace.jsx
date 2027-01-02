@@ -31,6 +31,7 @@ import { Api } from '../../api';
 import { useAuth } from '../../AuthContext';
 import { useShell } from '../../components/shell';
 import { createNote, noteColor } from '../../notes';
+import { NOTE_FONT } from '../../noteText';
 import { sync } from '../../sync';
 import { useOnline } from '../../hooks';
 import { CATEGORIES } from '../../templateCategories';
@@ -146,7 +147,7 @@ export default function Marketplace({ embedded = false }) {
             <Card key={tpl.id} sx={tpl.color ? { bgcolor: noteColor(tpl.color, theme.palette.mode), borderColor: 'transparent' } : undefined}>
               <CardActionArea onClick={() => setOpen(tpl)} sx={{ height: '100%', display: 'flex' }}>
                 <CardContent sx={{ flex: 1, minWidth: 0, alignSelf: 'stretch', display: 'flex', flexDirection: 'column', overflowWrap: 'anywhere' }}>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                  <Typography variant="subtitle1" sx={{ fontFamily: NOTE_FONT, fontWeight: 600 }}>
                     {tpl.title}
                   </Typography>
                   <Box sx={{ minHeight: 40, mb: 1.5 }}>

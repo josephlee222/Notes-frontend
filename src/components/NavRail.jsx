@@ -5,6 +5,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import Add from '@mui/icons-material/Add';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks';
+import { useAppearance } from '../appearance';
 import { useAuth } from '../AuthContext';
 import LabelsSection from './LabelsSection';
 import { DUR, EASE, Expand, expandSx, layoutTransition, navTransition, transition } from '../motion';
@@ -12,7 +13,7 @@ import { isHere, navIcon, useNewNote, useRailItems } from './navItems';
 import { usePresence } from './usePresence';
 import { lazyDialog } from '../lazyDialog';
 import { isDocked, setDocked, useLabelsPanel } from './labelsPanel';
-import { num, t, tn } from '../i18n';
+import { language, num, t, tn } from '../i18n';
 // Fetched when first opened.
 const EditLabelsDialog = lazyDialog(() => import('./EditLabelsDialog'));
 
@@ -39,6 +40,9 @@ export default function NavRail({ onMenu, menuOpen }) {
   const trashCount = useNotes({ trash: true })?.length || 0;
   const dock = useMediaQuery(DOCK_QUERY);
   const compact = useMediaQuery(COMPACT_QUERY);
+  // As large as "Reminders" can be, the widest word: the rail keeps its width when the text is larger. (The menu's words grow in full.)
+  const { font } = useAppearance();
+  const word = font === 'opendyslexic' ? { fontSize: 'min(0.6875rem, 11px)', letterSpacing: '-0.08em' } : { fontSize: `min(0.75rem, ${font === 'literata' || language() === 'ja' ? 12.5 : 14}px)` };
   const docked = useLabelsPanel();
   const [floating, setFloating] = useState(false);
   const labels = dock ? docked : floating;
@@ -156,8 +160,7 @@ export default function NavRail({ onMenu, menuOpen }) {
           )}
         </Box>
         {!compact && (
-          // (The rail keeps its width when the browser's text is larger, so its words only grow a little. The menu's grow in full.)
-          <Typography variant="caption" aria-hidden sx={{ fontSize: 'min(0.75rem, 14px)', fontWeight: on ? 600 : 500, color: on ? 'text.primary' : 'text.secondary', transition: transition('color', DUR.short3, EASE.linear), maxWidth: 78 }} noWrap>
+          <Typography variant="caption" aria-hidden sx={{ ...word, fontWeight: on ? 600 : 500, color: on ? 'text.primary' : 'text.secondary', transition: transition('color', DUR.short3, EASE.linear), maxWidth: 78 }} noWrap>
             {d.short ? t(d.short) : name}
           </Typography>
         )}

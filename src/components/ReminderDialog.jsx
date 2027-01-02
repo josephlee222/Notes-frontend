@@ -22,8 +22,9 @@ const UNITS = [
   ['YEARLY', (n) => tn(n, 'year', 'years', { ctx: 'every' })],
 ];
 
-// Seven weekdays have no room side by side on a very small phone, or on any with large text (the em is the browser's text size).
-const NARROW = '@media (max-width: 22.4em)';
+// Seven weekdays have no room side by side on a very small phone, or on any with large text. (Not a media query: there a rem is
+// the browser's own text size, whatever the page's is.)
+const NARROW = '@container (max-width: 17.4rem)';
 
 const dialogSx = {
   // Seven weekdays side by side need the room on a phone, and so does the keyboard.
@@ -85,7 +86,7 @@ export default function ReminderDialog({ open, note, mode, onClose, onSave }) {
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" sx={dialogSx}>
       <DialogTitle>{snooze ? t('Snooze until') : t('Remind me')}</DialogTitle>
-      <DialogContent>
+      <DialogContent sx={{ containerType: 'inline-size' }}>
         <Collapse in={!!begun.snoozed && asItWas}>
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center', pb: 2, color: 'text.secondary' }}>
             <SnoozeRounded fontSize="small" />
@@ -105,7 +106,7 @@ export default function ReminderDialog({ open, note, mode, onClose, onSave }) {
           onChange={(e) => setForm(withValue(form, e.target.value))}
           helperText={helper()}
           slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: LAST }, formHelperText: { 'aria-live': repeats ? 'polite' : undefined } }}
-          sx={{ mt: 2.5 }}
+          sx={{ mt: 2.5, '& .MuiInputBase-root': { fontSize: 'min(1rem, max(16px, 6cqi))' } }} // (large text: only as large as the date and the time fit in)
         />
         {!snooze && (
           <>

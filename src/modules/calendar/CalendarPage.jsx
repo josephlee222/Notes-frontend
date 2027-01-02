@@ -12,6 +12,7 @@ import { inReminders } from '../../components/noteFilters';
 import { useNotes } from '../../hooks';
 import { isLocked } from '../../lockedText';
 import { DUR, EASE, transition } from '../../motion';
+import { toLch } from '../../palette';
 import { inlinePlain } from '../../preview';
 import { collectTasks } from '../../tasks';
 import { useModule } from '../useModules';
@@ -28,6 +29,8 @@ const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const sameDay = (a, b) => dayKey(a) === dayKey(b);
 const dayAfter = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
 const hasText = (n) => !!(n.title || n.content || n.encrypted);
+// The colour of a reminder's dot. (With a grey accent it would look just like that of a note.)
+const ofReminder = ({ palette: { primary, text } }) => (toLch(primary.main)[1] < 0.05 ? text.primary : primary.main);
 
 function linkedDay(value) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
@@ -227,8 +230,9 @@ export default function Calendar() {
           aria-labelledby={monthId}
           onKeyDown={onKeyDown}
         >
+          {/* (On a phone they only grow a little with the text, or seven of them don't fit beside each other.) */}
           {inWeeks(weekdays.map((w) => (
-            <Typography key={w} role="columnheader" variant="caption" color="textSecondary" align="center" sx={{ py: 0.5 }}>
+            <Typography key={w} role="columnheader" variant="caption" color="textSecondary" align="center" sx={{ py: 0.5, ...(!roomy && { fontSize: 'min(0.75rem, 14px)' }) }}>
               {w}
             </Typography>
           )))}
@@ -303,7 +307,7 @@ export default function Calendar() {
                       {task ? (
                         <Box sx={{ width: 7, height: 7, flexShrink: 0, borderRadius: '2px', border: '1.5px solid', borderColor: isSel ? 'accent.contrastText' : 'text.primary' }} />
                       ) : (
-                        <Box className="own-colour" sx={{ width: 6, height: 6, flexShrink: 0, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : r ? 'primary.main' : 'text.secondary' }} />
+                        <Box className="own-colour" sx={{ width: 6, height: 6, flexShrink: 0, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : r ? ofReminder : 'text.secondary' }} />
                       )}
                       <Typography component="span" noWrap sx={{ fontSize: 'inherit', lineHeight: 1.5 }}>
                         {task ? inlinePlain(task.text) : isLocked(n) ? t('Locked note') : n.title || t('Untitled')}
@@ -312,7 +316,7 @@ export default function Calendar() {
                     </Stack>
                   ))}
                   {more > 0 && (
-                    <Typography component="span" aria-hidden sx={{ fontSize: '0.6875rem', color: isSel ? 'inherit' : 'text.secondary', pl: 1.25 }}>
+                    <Typography component="span" aria-hidden noWrap sx={{ fontSize: '0.6875rem', color: isSel ? 'inherit' : 'text.secondary', pl: 1.25 }}>
                       {t('+{n} more', { n: num(more) })}
                     </Typography>
                   )}
@@ -339,7 +343,7 @@ export default function Calendar() {
                 </Typography>
                 <Stack direction="row" spacing={0.4} sx={{ height: 6 }}>
                   {e?.notes.length > 0 && <Box className="own-colour" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : 'text.secondary' }} />}
-                  {ringing.length > 0 && <Box className="own-colour" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : 'primary.main' }} />}
+                  {ringing.length > 0 && <Box className="own-colour" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: isSel ? 'accent.contrastText' : ofReminder }} />}
                   {openTasks.length > 0 && <Box sx={{ width: 6, height: 6, borderRadius: '1.5px', border: '1.5px solid', borderColor: isSel ? 'accent.contrastText' : 'text.primary', boxSizing: 'border-box' }} />}
                 </Stack>
               </ButtonBase>
@@ -354,7 +358,7 @@ export default function Calendar() {
             </Typography>
           </Stack>
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-            <Box className="own-colour" sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'primary.main' }} />
+            <Box className="own-colour" sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: ofReminder }} />
             <Typography variant="caption" color="textSecondary">
               {t('Reminders')}
             </Typography>

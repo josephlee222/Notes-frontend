@@ -67,14 +67,15 @@ export default function SyncIndicator({ short }) {
   } else if (files) icon = <CloudUploadOutlined />;
   if (!icon) return null;
   label = sentences(label, seeFiles);
-  // Connection problems say so in words, as the editor does, not with an icon alone.
+  // Connection problems say so in words, as the editor does, not with an icon alone. (With large text the word only grows a
+  // little: the bar has no more room for it on a phone.)
   if (word)
     return (
       <Tooltip title={label}>
         <ButtonBase
           onClick={onTap}
           aria-label={label}
-          sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mx: 0.5, px: 1, minWidth: 32, justifyContent: 'center', height: 32, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, bgcolor: (theme) => alpha(theme.palette.text.primary, 0.06), flexShrink: 0, whiteSpace: 'nowrap', '&::after': { content: '""', position: 'absolute', inset: '-4px' } }} // (40 px to touch)
+          sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mx: 0.5, px: 1, minWidth: 32, justifyContent: 'center', height: 32, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontSize: 'min(0.75rem, 14px)', fontWeight: 500, bgcolor: (theme) => alpha(theme.palette.text.primary, 0.06), flexShrink: 0, whiteSpace: 'nowrap', '&::after': { content: '""', position: 'absolute', inset: '-4px' } }} // (40 px to touch)
         >
           {icon}
           {/* On phones "Can't connect" is icon-only so the search field keeps its room; the page explains it. On the

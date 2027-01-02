@@ -105,6 +105,87 @@ describe('the focus in the dialog of a menu action', () => {
   });
 });
 
+describe('the look of the app', () => {
+  const told = { mode: 'dark', colors: { primary: '#aabbcc', onSnack: '#111111' }, font: 'Inter, sans-serif', radius: 16, motion: { ease: 'ease-in', short: 100, medium: 250 } };
+  let root;
+  let styles;
+  beforeEach(() => {
+    const vars = {};
+    root = { vars, style: { setProperty: (name, value) => (vars[name] = value) }, dataset: {}, getBoundingClientRect: () => ({ height: 187 }) };
+    styles = [];
+    vi.stubGlobal('document', { documentElement: root, createElement: () => ({}), head: { appendChild: (style) => (styles.push(style), style) } });
+  });
+  const reply = async (what) => {
+    tell({ id: sent.at(-1).id, ...what });
+    for (let i = 0; i < 4; i++) await null;
+  };
+
+  it('becomes CSS variables, whatever colours the app has', () => {
+    const heard = vi.fn();
+    sdk.onTheme(heard);
+    tell({ method: 'host.theme', params: told });
+    expect(root.vars).toEqual({ '--notes-primary': '#aabbcc', '--notes-on-snack': '#111111', '--notes-font': 'Inter, sans-serif', '--notes-radius': '16px', '--notes-ease': 'ease-in', '--notes-short': '100ms', '--notes-medium': '250ms' });
+    expect([root.style.colorScheme, root.dataset.theme]).toEqual(['dark', 'dark']);
+    expect([heard.mock.calls[0][0], sdk.theme()]).toEqual([told, told]);
+    sdk.applyTheme({ ...told, motion: { ...told.motion, reduced: true } });
+    expect([root.vars['--notes-short'], root.vars['--notes-medium']]).toEqual(['0ms', '0ms']);
+  });
+  it('says where the background is black', () => {
+    for (const [mode, black, there] of [['dark', true, true], ['light', true, false], ['dark', false, false]]) {
+      sdk.applyTheme({ ...told, mode, look: { accent: 'amber', tinted: false, black } });
+      expect('black' in root.dataset).toBe(there);
+    }
+  });
+  it('has the text size that was chosen, in percent of the browser’s own', () => {
+    for (const [textSize, size] of [[undefined, ''], [1, ''], [1.1, '110%'], [0.9, '90%'], [1, '']]) {
+      sdk.applyTheme({ ...told, textSize });
+      expect(root.style.fontSize).toBe(size);
+    }
+  });
+  it('asks for a font that devices don’t have, once, and for another one when that is chosen', async () => {
+    sdk.applyTheme(told);
+    expect(sent).toEqual([]);
+    sdk.applyTheme({ ...told, fontId: 'inter' });
+    sdk.applyTheme({ ...told, fontId: 'inter', mode: 'light' });
+    expect(sent.map((m) => m.method)).toEqual(['host.font']);
+    await reply({ result: { css: '@font-face { font-family: Inter }' } });
+    expect(styles.map((s) => s.textContent)).toEqual(['@font-face { font-family: Inter }']);
+    sdk.applyTheme({ ...told, fontId: 'nunito' });
+    sdk.applyTheme({ ...told, fontId: 'literata' });
+    expect(sent).toHaveLength(3);
+    tell({ id: sent[1].id, result: { css: 'late' } });
+    await reply({ result: { css: '@font-face { font-family: Literata }' } });
+    expect(styles.map((s) => s.textContent)).toEqual(['@font-face { font-family: Literata }']);
+    sdk.applyTheme(told);
+    await reply({});
+    expect([sent.length, styles[0].textContent]).toEqual([3, '']);
+  });
+  it('goes on without the font where the app can’t give it, and asks again with the next theme', async () => {
+    sdk.applyTheme({ ...told, fontId: 'inter' });
+    await reply({ error: { code: -32601, message: 'Unknown method' } });
+    expect(styles).toEqual([]);
+    sdk.applyTheme({ ...told, fontId: 'inter' });
+    expect(sent).toHaveLength(2);
+  });
+  it('is there before a code block says how tall it is, its font too, unless that takes long', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    const asked = () => sent.map((m) => m.method);
+    for (const [fontId, wait, before] of [[undefined, 0, ['host.hello', 'ui.resize']], ['inter', 250, ['host.hello', 'host.font']], ['nunito', 300, ['host.hello', 'host.font', 'ui.resize']]]) {
+      sent.length = 0;
+      sdk.connect();
+      await reply({ result: { slot: { type: 'codeblock' }, theme: { ...told, fontId } } });
+      await vi.advanceTimersByTimeAsync(wait);
+      expect(asked()).toEqual(before);
+      if (fontId === 'inter') {
+        await reply({ result: { css: '@font-face { font-family: Inter }' } });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(asked()).toEqual([...before, 'ui.resize']);
+      }
+      sdk.fitHeight()();
+    }
+  });
+});
+
 describe('what the person allows', () => {
   const connect = async (hello) => {
     vi.stubGlobal('document', { documentElement: { dataset: {} } });

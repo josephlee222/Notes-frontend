@@ -39,6 +39,7 @@ import { useShell } from './shell';
 import { useNotes } from '../hooks';
 import { readText, textOf } from '../lockedText';
 import { addLabel, dedupeLabels, labelKey, LABEL_MAX, LABELS_MAX, typedLabel } from '../notes';
+import { NOTE_FONT } from '../noteText';
 import { ancestorsOf, colorOf, flatten, LABEL_COLORS, labelFinder, useLabelPrefs, useLabelTree } from '../labels';
 import { ColorDot } from './LabelsSection';
 import { labelNote } from './labelNote';
@@ -228,7 +229,7 @@ export function ShareDialog({ open, tab, onTab, note, onClose, onShareId, onPeop
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle sx={{ pb: 0 }}>{t('Share')}</DialogTitle>
-      <Tabs value={tab} onChange={(_, v) => onTab(v)} variant="fullWidth" sx={{ px: 1, borderBottom: 1, borderColor: 'divider', '& .MuiTab-root': { px: { xs: 0.5, sm: 2 } } }}>
+      <Tabs value={tab} onChange={(_, v) => onTab(v)} variant="fullWidth" sx={{ px: 1, borderBottom: 1, borderColor: 'divider', containerType: 'inline-size', '& .MuiTab-root': { px: { xs: 0.5, sm: 2 } }, '@container (max-width: 15rem)': { '& .MuiTab-icon': { display: 'none' } } }}>
         <Tab value="people" label={t('People')} icon={<PersonAddAltOutlined />} iconPosition="start" sx={{ minHeight: 48 }} />
         <Tab value="share" label={t('Link or text')} icon={<LinkRounded />} iconPosition="start" sx={{ minHeight: 48 }} />
       </Tabs>
@@ -400,7 +401,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
                               ? t('Before live editing by {names}', { names: listOf(v.source.slice(6).split(', ')) })
                               : t('Before {name} edited', { name: madeBy(v.source.replace(/ \(access token\)$/, ''), user) })
                         }
-                        sx={{ ml: 1, height: 22, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', verticalAlign: 'text-bottom' }}
+                        sx={{ ml: 1, height: '1.375rem', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', verticalAlign: 'text-bottom' }}
                       />
                     )}
                   </>
@@ -414,7 +415,7 @@ export function HistoryDialog({ open, note, onClose, onRestore }) {
       )}
       {sel && (
         <>
-          <Typography variant="h6" component="h3" sx={{ fontWeight: 600, mb: 1 }}>
+          <Typography variant="h6" component="h3" sx={{ fontFamily: NOTE_FONT, fontWeight: 600, mb: 1, overflowWrap: 'break-word' }}>
             {sel.title || t('Untitled')}
           </Typography>
           {whole ? <Markdown>{whole.content}</Markdown> : !noText && <Skeleton variant="text" sx={{ width: '80%' }} />}

@@ -52,7 +52,7 @@ export function SearchBlocks({ narrow, side, drawer, board }) {
       sx={{ width: '100%', height: 40, pl: 1, pr: 1, borderRadius: '12px', fontSize: narrow ? '1rem' : '0.875rem', bgcolor: 'action.hover', '&.Mui-focused': { boxShadow: 'inset 0 0 0 2px var(--b-accent)' } }}
     />
   );
-  if (!narrow) return <Box sx={{ position: 'absolute', zIndex: 21, top: 0, left: 0, width: side - 1, p: '12px 8px 8px', bgcolor: 'var(--b-side)' }}>{field}</Box>;
+  if (!narrow) return <Box sx={{ position: 'absolute', zIndex: 21, top: 0, left: 0, width: `calc(${side} - 1px)`, p: '12px 8px 8px', bgcolor: 'var(--b-side)' }}>{field}</Box>;
   return open ? (
     <Box sx={{ position: 'absolute', zIndex: 21, left: 0, right: 0, bottom: 0, height: 59, p: '9px 12px', bgcolor: 'var(--b-side)', borderTop: 1, borderColor: 'divider' }}>{field}</Box>
   ) : (

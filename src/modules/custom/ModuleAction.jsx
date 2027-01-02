@@ -53,7 +53,7 @@ export default function ModuleAction({ item: key, note, flush, refresh, onDone }
         ) : (
           <>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, pl: 3, pr: 1.5, pt: 2, pb: 1 }}>
-              <CustomIcon info={item.info} fallback={ExtensionOutlined} sx={{ fontSize: 22 }} />
+              <CustomIcon info={item.info} fallback={ExtensionOutlined} sx={{ fontSize: '1.375rem' }} />
               <Typography id="module-action-title" variant="h6" component="h2" noWrap sx={{ flex: 1, minWidth: 0 }}>
                 {item.label}
               </Typography>

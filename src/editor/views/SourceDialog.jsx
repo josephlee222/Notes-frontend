@@ -36,7 +36,7 @@ export default function SourceDialog({ open, title, value, onClose, onSave, prev
             borderRadius: '12px',
             bgcolor: theme.palette.mode === 'dark' ? 'grey.900' : 'grey.100',
             fontFamily: mono ? 'ui-monospace, "Roboto Mono", monospace' : 'inherit',
-            fontSize: 14,
+            fontSize: '0.875rem',
           })}
         />
         {preview && draft.trim() && preview(draft)}

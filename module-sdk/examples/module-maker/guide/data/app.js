@@ -7,8 +7,10 @@ const COLOURS = [
   p('--notes-accent, --notes-on-accent', 'colour', 'Accent colour of the app, and the text on it'),
   p('--notes-primary-container, --notes-on-primary-container', 'colour', 'Selected items, and the text on them'),
   p('--notes-background, --notes-surface, --notes-paper', 'colour', 'Background, bars, and cards and dialogs'),
+  p('--notes-menu, --notes-border', 'colour', 'Menus, and borders of cards'),
   p('--notes-text, --notes-text-muted', 'colour', 'Text and muted text'),
   p('--notes-divider, --notes-hover, --notes-error', 'colour', 'Dividers, hover and errors'),
+  p('--notes-snack, --notes-on-snack, --notes-snack-action', 'colour', 'Messages, and their text and button'),
   p('--notes-font, --notes-radius', 'font, length', 'Font and corner radius of the app'),
   p('--notes-short, --notes-medium, --notes-ease', 'duration, easing', 'Duration and easing of animations. `0ms` if the user prefers reduced motion.'),
 ];
@@ -96,8 +98,8 @@ export default [
   {
     id: 'theme', group: 'Theme', code: 'theme()', find: 'dark mode light colors colours background font style look',
     text: 'Returns the current theme of the app.',
-    gives: gives('object', '`null` until the app has sent the theme, for example in top-level code', [p('mode', 'text', '`light` or `dark`'), p('colors', 'object', 'Colours by name, such as `primary` and `textMuted`'), p('font', 'text', 'Fonts of the app'), p('radius', 'number', 'Corner radius in pixels'), p('motion', 'object', '`{ reduced, ease, short, medium }`, times in milliseconds')]),
-    body: ['In CSS, these values are available as variables that follow the theme:', { params: COLOURS }, '`<html>` also has `data-theme="dark"` or `"light"`.'],
+    gives: gives('object', '`null` until the app has sent the theme, for example in top-level code', [p('mode', 'text', '`light` or `dark`'), p('colors', 'object', 'Colours by name, such as `primary` and `textMuted`'), p('look', 'object', '`{ accent, tinted, black }`: accent colour and background selected by the user'), p('font', 'text', 'Fonts of the app'), p('textSize', 'number', 'Text size, `1` for the default'), p('radius', 'number', 'Corner radius in pixels'), p('motion', 'object', '`{ reduced, ease, short, medium }`, times in milliseconds')]),
+    body: ['In CSS, these values are available as variables that follow the theme:', { params: COLOURS }, '`<html>` also has `data-theme="dark"` or `"light"`.', 'The font size of `<html>` is the text size selected by the user. Use `rem` for font sizes, so that your own elements follow it.', 'In a note block, the font is the note font selected by the user.'],
     example: "when.opens(() => {\n  const dark = theme().mode === 'dark';\n  part('area').node.style.background = dark ? '#123' : '#def';\n});", see: ['onTheme', 'tip-dark', 'reduced'],
   },
   {

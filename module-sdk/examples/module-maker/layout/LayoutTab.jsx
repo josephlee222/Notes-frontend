@@ -8,7 +8,7 @@ import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import DesktopWindowsOutlined from '@mui/icons-material/DesktopWindowsOutlined';
 import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import SmartphoneOutlined from '@mui/icons-material/SmartphoneOutlined';
-import { useTheme } from '@mui/material/styles';
+import { darken, useTheme } from '@mui/material/styles';
 import { isComposing, t } from 'notes-kit/react';
 import { placeOfScreen } from '../model/project.js';
 import { useProject } from '../state/useProject.jsx';
@@ -48,13 +48,15 @@ const column = { flex: 'none', overflowY: 'auto', overscrollBehavior: 'contain',
 
 function OnComputer() {
   const roomy = useVeryWide();
-  const isDark = useTheme().palette.mode === 'dark';
+  const { palette, look } = useTheme();
+  const isDark = palette.mode === 'dark';
   const [left, setLeft] = useKept('left');
   const [asWide, setAsWide] = useKept('wide');
   const [dark, setDark] = useKept('dark');
   const { project, screen } = usePlanner();
   const place = placeOfScreen(project, screen);
-  const ground = isDark ? '#121212' : '#e8e8e8';
+  // (Nothing is darker than a black page: there it is lighter.)
+  const ground = isDark && look.black ? palette.surface.search : darken(palette.background.default, isDark ? 0.357 : 0.053);
   return (
     <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
       <Tools><ScreenPicker /></Tools>

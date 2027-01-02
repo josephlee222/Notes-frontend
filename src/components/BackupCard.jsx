@@ -44,7 +44,7 @@ export default function BackupCard({ backups: b, error, busy, run }) {
   if (now !== phase) setPhase(now);
   return (
     <Paper variant="outlined" sx={{ borderRadius: '16px', p: 2 }} data-testid="backups">
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 600, flex: 1 }}>
           {t('Backups')}
         </Typography>

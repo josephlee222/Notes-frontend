@@ -6,7 +6,7 @@
     "zh-Hans": "心情花园",
     "zh-Hant": "心情花園"
   },
-  "version": "1.1.1",
+  "version": "1.1.2",
   "hostApi": 2,
   "summary": "Daily mood tracker that grows a garden",
   "summary_localized": {
