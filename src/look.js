@@ -3,6 +3,7 @@
 import { alpha, createTheme } from '@mui/material/styles';
 import { amber, grey } from '@mui/material/colors';
 import { cssVars, DUR, EASE, TIMING } from './motion/tokens';
+import { aroundMenus } from './rightClick';
 
 // Material 3 tonal model: bright amber is a fill (FAB, filled buttons); in light mode text, outlines,
 // focus rings and selected tabs use a dark amber that passes WCAG contrast on light surfaces.
@@ -154,7 +155,7 @@ export function lookOf({ mode, reduced = false, writing = {}, words = {} }) {
         styleOverrides: { paper: ({ ownerState, theme: t }) => ({ borderRadius: ownerState.fullScreen ? 0 : 28, ...(!ownerState.fullScreen && DIALOG_WIDTH[ownerState.maxWidth] && { maxWidth: DIALOG_WIDTH[ownerState.maxWidth] }), ...(ownerState.fullScreen ? { backgroundColor: t.palette.background.default } : {}) }) },
       },
       MuiMenu: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.menu } },
-      MuiPopover: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.menu }, styleOverrides: { paper: dark ? { backgroundColor: DARK_MENU } : {} } },
+      MuiPopover: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.menu, ...aroundMenus }, styleOverrides: { paper: dark ? { backgroundColor: DARK_MENU } : {} } },
       MuiSnackbar: { defaultProps: { transitionDuration: reduced ? 0 : TIMING.snackbar } },
       MuiCollapse: { defaultProps: { timeout: reduced ? 0 : TIMING.fold } },
       MuiSkeleton: { defaultProps: { animation: reduced ? 'pulse' : 'wave' } },

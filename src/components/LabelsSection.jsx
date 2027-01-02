@@ -124,8 +124,8 @@ function useLongPress(onLong) {
   const t = useRef(null);
   const fired = useRef(false);
   const start = (e) => {
+    fired.current = false; // (no click comes after a right click)
     if (e.pointerType === 'mouse') return;
-    fired.current = false;
     const el = e.currentTarget;
     clearTimeout(t.current);
     t.current = setTimeout(() => {

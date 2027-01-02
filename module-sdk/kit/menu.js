@@ -132,6 +132,7 @@ export function openMenu(anchor, items, { label = '', point, still = () => true 
   scrim.addEventListener('pointerdown', (e) => e.preventDefault());
   scrim.addEventListener('click', () => close());
   scrim.addEventListener('contextmenu', (e) => (e.preventDefault(), close()));
+  root.addEventListener('contextmenu', (e) => e.target.closest('input, textarea') || e.preventDefault()); // (in a field the browser's has Paste)
   // (The page stays where it is, or the menu would no longer be beside what it belongs to.)
   const wheel = (e) => {
     const { scrollTop: y, clientHeight, scrollHeight } = e.currentTarget;
