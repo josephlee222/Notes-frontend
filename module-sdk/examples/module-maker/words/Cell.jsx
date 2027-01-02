@@ -20,7 +20,7 @@ function whatIsOff(text, word) {
   if (!missing.length && !more.length) return null;
   const list = (all) => all.map(braced).join(' ');
   // (With the brackets of another keyboard it only looks the same.)
-  if (plainHoles(text, word) !== word) return { missing, more, text: t('The brackets have to be {…}') };
+  if (plainHoles(text, word) !== word) return { missing, more, text: t('Brackets must be {…}') };
   return { missing, more, text: more.length ? t('Unknown: {names}', { names: list(more) }) : t('Missing: {names}', { names: list(missing) }) };
 }
 
@@ -82,7 +82,7 @@ export const Cell = memo(function Cell({ text, word, language, known, suggestion
           }}
         />
       </div>
-      {fromDictionary && !on && <AutoAwesomeOutlined className="mark" titleAccess={t('From the dictionary')} />}
+      {fromDictionary && !on && <AutoAwesomeOutlined className="mark" titleAccess={t('From dictionary')} />}
       {told && (
         <div className="off" lang={ownLanguage()} onMouseDown={on ? keep : undefined}>
           <span>{off.text}</span>
@@ -104,7 +104,7 @@ export const Cell = memo(function Cell({ text, word, language, known, suggestion
             </>
           ) : (
             lost.map((hole) => (
-              <Button key={hole} size="small" color="inherit" tabIndex={-1} onClick={() => insert(hole)} aria-label={t('Put in {name}', { name: braced(hole) })} sx={{ ...HELP, bgcolor: 'action.hover', overflowWrap: 'anywhere' }}>
+              <Button key={hole} size="small" color="inherit" tabIndex={-1} onClick={() => insert(hole)} aria-label={t('Insert {name}', { name: braced(hole) })} sx={{ ...HELP, bgcolor: 'action.hover', overflowWrap: 'anywhere' }}>
                 {braced(hole)}
               </Button>
             ))

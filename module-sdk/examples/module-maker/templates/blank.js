@@ -5,6 +5,6 @@ import { LANGUAGES, newPart, newProject, putPart } from '../model/project.js';
 export function blank() {
   const mine = LANGUAGES.includes(language()) ? language() : 'en';
   let project = newProject({ name: t('My module'), language: mine, languages: LANGUAGES.filter((l) => l !== mine) });
-  for (const part of [newPart(project, 'heading', { text: t('Hello!'), size: 'big' }), newPart(project, 'text', { text: t('This is the first screen of your module.') })]) project = putPart(project, part, { screen: 'main' });
+  for (const part of [newPart(project, 'heading', { text: t('Hello!'), size: 'big' }), newPart(project, 'text', { text: t('This is your first screen.') })]) project = putPart(project, part, { screen: 'main' });
   return project;
 }

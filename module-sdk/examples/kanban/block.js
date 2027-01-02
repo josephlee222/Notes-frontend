@@ -47,7 +47,7 @@ function update(code, parsed) {
     empty.textContent = t('No cards');
     add.hidden = !editable() || !!field;
     field?.setAttribute('aria-label', t('New card in {column}', { column: name.textContent }));
-    add.lastChild.textContent = t('Add a card');
+    add.lastChild.textContent = t('Add card');
     place(
       list,
       lane.cards.map((card) => {
@@ -130,7 +130,7 @@ function updateCard(node, card) {
 // ---- Changes ---------------------------------------------------------------------------------------------------------
 
 const say = (text) => ui.toast(text).catch(() => {});
-const gone = (column) => t('The column “{column}” is gone. What you typed is still here.', { column });
+const gone = (column) => t('Column “{column}” not found. Your text is kept.', { column });
 
 // What there is to a change besides its edit. typed: words of the person's own in it, for the column with this name;
 // back(): put them in their field again; way: it takes another one back, or brings it back (historyOf).
@@ -146,7 +146,7 @@ const changes = changesTo({
     draw();
     change.back?.();
     keep();
-    if (code !== 'gone') say(change.back ? t("Couldn't change the board. What you typed is still here.") : t("Couldn't change the board. Try again."));
+    if (code !== 'gone') say(change.back ? t("Couldn't change board. Your text is kept.") : t("Couldn't change board. Try again."));
     else if (change.back) say(gone(change.column)); // (else an undo of what someone else changed since)
   },
 });
@@ -210,7 +210,7 @@ const onLine = (area, enter, escape) =>
 function edit(node, back) {
   if (typing || (!editable() && back == null)) return;
   const { card } = node;
-  const area = grow(el('textarea', { rows: 1, 'aria-label': t('Card'), placeholder: t('Empty cards are removed') }, card.body));
+  const area = grow(el('textarea', { rows: 1, 'aria-label': t('Card'), placeholder: t('Leave empty to delete') }, card.body));
   area.value = back ?? card.body;
   typing = { node };
   const was = known(card);
@@ -260,7 +260,7 @@ function typeIn(lane, text = '') {
   return area;
 }
 function openField(lane) {
-  const area = grow(el('textarea', { rows: 1, 'aria-label': t('New card in {column}', { column: lane.name.textContent }), placeholder: t('What needs doing?') }));
+  const area = grow(el('textarea', { rows: 1, 'aria-label': t('New card in {column}', { column: lane.name.textContent }), placeholder: t('Card text') }));
   area.change = () => {
     const typed = area.value.trim();
     const i = lanes.indexOf(lane);

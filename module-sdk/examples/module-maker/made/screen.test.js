@@ -55,11 +55,11 @@ describe('a screen', () => {
     }
   });
   it('translates words, and not the names of things', async () => {
-    await speak('ja', { ja: { Today: '今日', Big: '大' } });
-    const { views, text } = screen(part('choice', 'size', { data: 'size', options: ['Big', 'Today'], look: 'chips' }), part('text', 'day', { text: 'Today' }));
+    await speak('ja', { ja: { Today: '今日', Large: '大' } });
+    const { views, text } = screen(part('choice', 'size', { data: 'size', options: ['Large', 'Today'], look: 'chips' }), part('text', 'day', { text: 'Today' }));
     expect([text('size'), text('day')]).toEqual(['大今日', '今日']);
     views.get('size').el.querySelector('input').click();
-    expect(data.size).toBe('Big');
+    expect(data.size).toBe('Large');
     await speak('en');
   });
   it('has no word of its own for what people write on their buttons in another sense', () => {
@@ -101,8 +101,8 @@ describe('a screen', () => {
   });
   it('says that nothing is there as the one thing in the list, as a list without any is a mistake to screen readers', () => {
     begin({ ...FIELDS, none: { kind: 'list', start: [] } });
-    const { el } = screen(part('list', 'list', { items: 'none', empty: 'Nothing yet' }, [part('text', 'one', { text: '{item}' })]));
-    expect([...el.querySelectorAll('[role=list] > [role=listitem]')].map((one) => one.textContent)).toEqual(['Nothing yet']);
+    const { el } = screen(part('list', 'list', { items: 'none', empty: 'No variables' }, [part('text', 'one', { text: '{item}' })]));
+    expect([...el.querySelectorAll('[role=list] > [role=listitem]')].map((one) => one.textContent)).toEqual(['No variables']);
   });
   it('takes what the code sets, as odd as it is', () => {
     const { world, update, text, views } = screen(part('text', 'one', { text: 'x' }), part('progress', 'two', { value: 'glasses', of: '8' }), part('choice', 'three', { options: ['a'] }), part('list', 'four', { items: 'books' }));

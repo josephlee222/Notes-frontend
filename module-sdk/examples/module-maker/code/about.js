@@ -74,7 +74,7 @@ export function cardOf(option, { mode, tg, onGuide, short = false }) {
     box.append(list);
   }
   if (entry.example && !short) box.append(colored(entry.example, mode));
-  card.append(el('div', { className: 'cm-about-foot' }, el('button', { type: 'button', textContent: t('Open in the guide'), onclick: () => onGuide(entry.id) })));
+  card.append(el('div', { className: 'cm-about-foot' }, el('button', { type: 'button', textContent: t('Open in guide'), onclick: () => onGuide(entry.id) })));
   return card;
 }
 

@@ -12,7 +12,7 @@ export function BookDialog({ open, close, title = '', author = '', isNew = true 
   const field = (name) => ({ value: book[name], onChange: (e) => setBook({ ...book, [name]: e.target.value }), fullWidth: true, autoComplete: 'off' });
   return (
     <Dialog open={open} onClose={() => close()} fullWidth maxWidth="xs" slotProps={{ paper: { component: 'form', onSubmit: save } }}>
-      <DialogTitle>{isNew ? t('Add a book') : t('Edit')}</DialogTitle>
+      <DialogTitle>{isNew ? t('Add book') : t('Edit')}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <TextField label={t('Title')} autoFocus required {...field('title')} />

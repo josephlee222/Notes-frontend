@@ -639,6 +639,11 @@
     padding: 56px 24px;
     color: var(--notes-text-muted);
     text-align: center;
+    text-wrap: balance;
+  }
+  /* (Lines end between phrases, not inside a word, in browsers that know how.) */
+  .message:lang(ja) {
+    word-break: auto-phrase;
   }
   .message h2 {
     margin: 0 0 8px;

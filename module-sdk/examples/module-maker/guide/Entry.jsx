@@ -32,14 +32,14 @@ function Chips({ entry }) {
   const chips = [
     ...[entry.permission || []].flat().map((name) => (
       <To key={name} id={`permission:${name}`} sx={{ ...CHIP, bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', textDecorationLine: 'none', '&:hover': { textDecorationLine: 'underline' } }}>
-        {t('Needs: {permission}', { permission: tg(entryOf(`permission:${name}`).title) })}
+        {t('Permission: {permission}', { permission: tg(entryOf(`permission:${name}`).title) })}
       </To>
     )),
-    places.length > 0 && <Chip key="places">{t('Only here: {places}', { places: commas(places) })}</Chip>,
-    isFunction && <Chip key="sums">{entry.onlyCode || entry.id === 'FUNCTIONS' ? t('Only in code') : entry.onlySums ? t('Only in sums') : t('In sums and in code')}</Chip>,
-    entry.pressed && <Chip key="pressed">{t('Can be pressed')}</Chip>,
-    entry.edited && <Chip key="edited">{t('Can be filled in')}</Chip>,
-    entry.holds && <Chip key="holds">{t('Holds other parts')}</Chip>,
+    places.length > 0 && <Chip key="places">{t('Only in: {places}', { places: commas(places) })}</Chip>,
+    isFunction && <Chip key="sums">{entry.onlyCode || entry.id === 'FUNCTIONS' ? t('Code only') : entry.onlySums ? t('Formulas only') : t('Formulas and code')}</Chip>,
+    entry.pressed && <Chip key="pressed">{t('Pressable')}</Chip>,
+    entry.edited && <Chip key="edited">{t('Editable')}</Chip>,
+    entry.holds && <Chip key="holds">{t('Container')}</Chip>,
   ].filter(Boolean);
   return chips.length > 0 && <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.25 }}>{chips}</Box>;
 }
@@ -54,7 +54,7 @@ function Example({ entry }) {
     open.change(project);
     const after = open.editor.project;
     open.setView({ tab: 'logic', logic: target.name === open.view.screen ? null : target.name, guide: null, reveal: { line } });
-    snack(t('The example is at the end of your code'), { undo: () => open.editor.project === after && open.undo() });
+    snack(t('Example added to the end of your code'), { undo: () => open.editor.project === after && open.undo() });
   };
   return (
     <Box component="section">
@@ -62,7 +62,7 @@ function Example({ entry }) {
       <CodeBox code={whole} label={t('Example')} sx={{ bgcolor: 'background.paper', border: 1, borderColor: 'divider' }} />
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.25 }}>
         <CopyButton text={whole} />
-        {target && <Button startIcon={<PostAddOutlined />} onClick={put}>{t('Put into the code')}</Button>}
+        {target && <Button startIcon={<PostAddOutlined />} onClick={put}>{t('Insert into code')}</Button>}
       </Box>
     </Box>
   );
@@ -79,7 +79,7 @@ const Tries = ({ tries }) => (
           {out != null && (
             <Box sx={{ display: 'flex', gap: 1, mt: 0.25, color: 'text.secondary' }}>
               <Box component="span" aria-hidden sx={{ fontSize: '0.8125rem' }}>→</Box>
-              <CodeBox code={typeof out === 'string' ? `'${out.replace(/\n/g, '\\n')}'` : JSON.stringify(out).replace(/"/g, "'").replace(/,/g, ', ')} label={t('What it gives')} sx={{ p: 0, bgcolor: 'transparent', borderRadius: 0 }} />
+              <CodeBox code={typeof out === 'string' ? `'${out.replace(/\n/g, '\\n')}'` : JSON.stringify(out).replace(/"/g, "'").replace(/,/g, ', ')} label={t('Result')} sx={{ p: 0, bgcolor: 'transparent', borderRadius: 0 }} />
             </Box>
           )}
         </Box>
@@ -95,7 +95,7 @@ function AsBlocks({ types, chosen = {} }) {
   return (
     // (Nothing at all when none of them could be drawn.)
     <Box component="section" sx={{ '&:has(> [data-blocks]:empty)': { display: 'none' } }}>
-      <Head>{t('As a block')}</Head>
+      <Head>{t('Blocks')}</Head>
       <Suspense fallback={<Skeleton variant="rounded" height={48} sx={{ borderRadius: '12px', maxWidth: 260 }} />}>
         <Box data-blocks sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1.25, overflowX: 'auto' }}>
           {shown.map((type) => <BlockPicture key={type} type={type} fields={chosen[type]} />)}
@@ -138,7 +138,7 @@ function Quote({ label, lines }) {
 /** What can go wrong: with this call, and with every one. */
 const Wrong = ({ own, common }) => (
   <section>
-    <Head>{t('What can go wrong')}</Head>
+    <Head>{t('Errors')}</Head>
     {own.length > 0 && (
       <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gap: 1 }}>
         {own.map(({ code, text }) => (
@@ -151,7 +151,7 @@ const Wrong = ({ own, common }) => (
     )}
     {common.length > 0 && (
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1.25, rowGap: 0.5, mt: own.length ? 1.25 : 0 }}>
-        <Typography variant="body2" color="textSecondary">{own.length ? t('And as with every call:') : t('As with every call:')}</Typography>
+        <Typography variant="body2" color="textSecondary">{t('For every call:')}</Typography>
         {common.map((code) => <To key={code} id={`error:${code}`} sx={{ ...MONO, fontSize: '0.8125rem', color: wrongColor }}>{code}</To>)}
       </Box>
     )}
@@ -166,7 +166,7 @@ const toldOf = (code) => [trouble({ code }, UNKNOWN)].filter((text) => text !== 
 function Around({ entry }) {
   const i = ENTRIES.indexOf(entry);
   return (
-    <Box component="nav" aria-label={t('Go on reading')} sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5, mt: 4, pt: 2.5, borderTop: 1, borderColor: 'divider' }}>
+    <Box component="nav" aria-label={t('Page navigation')} sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5, mt: 4, pt: 2.5, borderTop: 1, borderColor: 'divider' }}>
       {[ENTRIES[i - 1], ENTRIES[i + 1]].map((one, side) => (one ? (
         <To key={one.id} id={one.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 56, px: 1.25, py: 1, borderRadius: '12px', color: 'text.primary', textDecorationLine: 'none', justifyContent: side ? 'flex-end' : 'flex-start', textAlign: side ? 'end' : 'start', '&:hover': { bgcolor: 'action.hover' } }}>
           {!side && <ChevronLeftRounded sx={{ fontSize: 20, color: 'text.secondary', flex: 'none' }} />}
@@ -207,7 +207,7 @@ export function Entry({ entry, title, up, compact }) {
         </Box>
         <Chips entry={entry} />
         <Typography variant="body1" color={isTopic ? undefined : 'textSecondary'} sx={{ mt: 1.25, lineHeight: 1.6, ...(isTopic && { fontSize: '1.0625rem' }) }}>{entry.auto ? t(entry.text) : <Words text={entry.text} />}</Typography>
-        {code && !/^(?:errors|permissions|module-json)$/.test(entry.chapter) && <CodeBox code={entry.code} label={t('How it is written')} sx={{ mt: 2 }} />}
+        {code && !/^(?:errors|permissions|module-json)$/.test(entry.chapter) && <CodeBox code={entry.code} label={t('Syntax')} sx={{ mt: 2 }} />}
       </Box>
 
       {aside && (
@@ -220,18 +220,18 @@ export function Entry({ entry, title, up, compact }) {
 
       <Box sx={{ ...PAD, pb: 4, minWidth: 0, maxWidth: 800 }}>
         <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 3 }}>
-          {entry.says && <Quote label={t('What people read before they agree')} lines={entry.says.map(tg)} />}
-          {entry.chapter === 'errors' && !isTopic && toldOf(entry.code).length > 0 && <Quote label={t('What people read when your code says nothing else')} lines={toldOf(entry.code)} />}
-          {entry.params?.length > 0 && <section><Head>{t('What you pass')}</Head><Rows rows={entry.params} optional /></section>}
+          {entry.says && <Quote label={t('Permission request text')} lines={entry.says.map(tg)} />}
+          {entry.chapter === 'errors' && !isTopic && toldOf(entry.code).length > 0 && <Quote label={t('Default error message')} lines={toldOf(entry.code)} />}
+          {entry.params?.length > 0 && <section><Head>{t('Parameters')}</Head><Rows rows={entry.params} optional /></section>}
           {entry.gives && (
             <section>
-              <Head>{t('What you get')}</Head>
+              <Head>{t('Returns')}</Head>
               <Typography variant="body1" sx={{ '&::first-letter': { textTransform: 'uppercase' } }}><Words text={entry.gives.type} />{entry.gives.text && <>{language() === 'en' ? '. ' : '。'}<Words text={entry.gives.text} /></>}</Typography>
               {entry.gives.fields && <Box sx={{ mt: 1 }}><Rows rows={entry.gives.fields} /></Box>}
             </section>
           )}
-          {entry.fields && <section><Head>{entry.auto ? t('What can be set') : t('What it holds')}</Head><Rows rows={entry.fields} auto={entry.auto} /></section>}
-          {entry.type && <section><Head>{t('What it is')}</Head><Typography variant="body1"><Words text={entry.type} /></Typography></section>}
+          {entry.fields && <section><Head>{entry.auto ? t('Properties') : t('Fields')}</Head><Rows rows={entry.fields} auto={entry.auto} /></section>}
+          {entry.type && <section><Head>{t('Data type')}</Head><Typography variant="body1"><Words text={entry.type} /></Typography></section>}
           {entry.body && <Body body={entry.body} />}
           {own.length + common.length > 0 && <Wrong own={own} common={common} />}
         </Box>

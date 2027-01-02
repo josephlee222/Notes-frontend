@@ -11,7 +11,7 @@ function answered(w, block, code, type) {
   const name = String(w.field(block, 'VAR') || 'answer');
   const is = w.fresh(name);
   const lines = w.withNames([[name, is, type]], () => w.body(block, 'DO'));
-  if (!lines.length) w.problem(block, t('Put blocks inside, for the answer.'), 'hint');
+  if (!lines.length) w.problem(block, t('No blocks inside'), 'hint');
   return lines.length ? [`const ${is} = ${code};`, ...around(`if (${is})`, lines, true)] : `${code};`;
 }
 
@@ -23,7 +23,7 @@ export const MESSAGES = {
   say_undo(w, block) {
     const { text, given } = w.said(w.value(block, 'TEXT'));
     const inner = w.inner(block, 'DO');
-    if (!inner) w.problem(block, t('Put blocks inside, for Undo.'), 'hint');
+    if (!inner) w.problem(block, t('No blocks inside'), 'hint');
     return `${call(w, 'toast', text, [...given, ...(inner ? [['undo', w.arrow(inner)]] : [])])};`;
   },
   ask_yes(w, block) {

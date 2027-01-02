@@ -3,7 +3,7 @@
 // After a change: node make.mjs
 export const LIST = {
   signs: [
-    'Signs',
+    'Symbols',
     `Add=Plus plus new create more one
     Remove=Minus minus less take fewer one
     Check=Tick done tick yes ok right
@@ -172,7 +172,7 @@ export const LIST = {
     Sync again refresh update
     Autorenew again refresh circle
     Replay again restart start over
-    RestartAlt=Start_again restart reset begin zero over
+    RestartAlt=Restart restart reset begin zero over start again
     Undo back
     Redo forward
     Reply answer back
@@ -329,7 +329,7 @@ export const LIST = {
     SmokeFree=No_smoking no smoking cigarette quit`,
   ],
   home: [
-    'Home and things',
+    'Home and objects',
     `Home house start
     Cottage house home
     Apartment building flat house
@@ -466,11 +466,11 @@ export const LIST = {
     MoreTime=Add_time clock plus`,
   ],
   media: [
-    'Pictures and sound',
+    'Images and sound',
     `Image picture photo
     PhotoLibrary pictures album images
     PhotoCamera picture take
-    AddPhotoAlternate=Add_a_picture picture new image
+    AddPhotoAlternate=Add_image picture new image
     Panorama picture wide
     Wallpaper picture background
     Movie=Film_clapper film cinema video

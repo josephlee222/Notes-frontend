@@ -75,21 +75,21 @@ export const compareText = (a, b) => intl('Collator', { numeric: true, sensitivi
 export const titleOf = (note) => (note.locked ? t('Locked note') : note.title?.trim() || t('Untitled'));
 
 /**
- * What to tell people about an error from the app: what it means when that is known, else `otherwise` ("Couldn't save that. Try
- * again."). own: your words for some of the codes, { storage_full: t('There is no room left for more boards.') }.
+ * What to tell people about an error from the app: what it means when that is known, else `otherwise` ("Couldn't save. Try
+ * again."). own: your words for some of the codes, { storage_full: t('Storage full. Delete a board first.') }.
  */
-export function trouble(e, otherwise = t("That didn't work. Try again."), own = {}) {
+export function trouble(e, otherwise = t('Action failed. Try again.'), own = {}) {
   const code = e?.code ?? '';
   return Object.hasOwn(own, code) ? own[code] : Object.hasOwn(REASONS, code) ? t(REASONS[code]) : otherwise;
 }
 const REASONS = {
-  rate_limited: 'That was a lot at once. Wait a minute.',
-  storage_full: 'There is no room left to keep this. Delete something first.',
-  quota_full: 'Your storage is full.',
-  too_big: 'This file is too big.',
-  not_a_picture: 'This file is not a picture that can be used here.',
-  consent_needed: 'Allow this module to do that first.',
-  locked: 'Locked notes stay closed here.',
-  read_only: 'You can only view this note.',
-  unknown_method: 'This needs a newer version of the app. Reload it first.',
+  rate_limited: 'Too many requests. Wait a minute.',
+  storage_full: 'Module storage full. Delete data first.',
+  quota_full: 'Storage full',
+  too_big: 'File is too large',
+  not_a_picture: 'Unsupported image format',
+  consent_needed: 'Permission required',
+  locked: 'Locked notes not supported',
+  read_only: 'Note is view only',
+  unknown_method: 'Newer app version required. Reload the app.',
 };

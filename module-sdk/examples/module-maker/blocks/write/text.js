@@ -65,7 +65,7 @@ export const DATES = {
     const day = String(w.field(block, 'DAY'));
     const date = /^\d{4}-\d\d-\d\d$/.test(day) && new Date(`${day}T12:00:00Z`);
     if (date && !Number.isNaN(+date) && date.toISOString().slice(0, 10) === day) return textValue(day, DAY);
-    w.problem(block, t('There is no such day.'));
+    w.problem(block, t('Invalid date'));
     return { ...w.call('today', [], DAY), sure: true };
   },
   add_days(w, block) {

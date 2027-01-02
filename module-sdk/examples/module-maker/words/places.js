@@ -4,7 +4,7 @@ import { kindOf } from '../model/catalogue.js';
 import { mapBlocks, screenOfPart } from '../model/project.js';
 import { quote } from '../model/print.js';
 
-const NAMES = { name: () => t('Name'), summary: () => t('Summary'), place: () => t('In the app'), screen: () => t('Screen'), bar: () => t('App bar'), blocks: () => t('Blocks'), code: () => t('Code') };
+const NAMES = { name: () => t('Name'), summary: () => t('Description'), place: () => t('Placement'), screen: () => t('Screen'), bar: () => t('App bar'), blocks: () => t('Blocks'), code: () => t('Code') };
 /** What it is, in a word. */
 export const nameOfUse = ({ kind, type }) => (kind === 'part' ? t(kindOf(type)?.name ?? 'Text') : NAMES[kind]());
 

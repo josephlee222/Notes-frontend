@@ -500,9 +500,13 @@ body {
   width: min(340px, calc(100% - 48px));
   color: var(--ink);
   text-align: center;
+  text-wrap: balance;
   pointer-events: none;
   transform: translate(-50%, -50%);
   transition: opacity var(--notes-short) linear, top var(--notes-medium) var(--notes-ease), left var(--notes-medium) var(--notes-ease);
+}
+.empty:lang(ja) {
+  word-break: auto-phrase; /* (lines end between phrases) */
 }
 .empty.faint {
   opacity: 0;

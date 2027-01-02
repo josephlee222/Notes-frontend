@@ -19,7 +19,7 @@ import { loadGuideWords, tg } from './words.js';
 function placeName(at, searching) {
   const entry = entryOf(at);
   if (entry) return { name: isCode(entry) ? nameOf(entry) : tg(entry.title), mono: isCode(entry) };
-  return { name: chapterOf(at) ? tg(chapterOf(at).title) : searching ? t('What was found') : t('All chapters') };
+  return { name: chapterOf(at) ? tg(chapterOf(at).title) : searching ? t('Results') : t('All chapters') };
 }
 
 /** Nothing has the focus, or what had it is gone or lies under this. */

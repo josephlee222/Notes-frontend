@@ -10,8 +10,8 @@ export function nameOf(text, taken = []) {
   const words = String(text ?? '').trim();
   if (!words) return { name: '', wrong: '' };
   const name = isName(words) ? words : nameFrom(words, '');
-  if (!name) return { name, wrong: /\p{L}/u.test(words) ? t('This name means something else in sums.') : t('A name needs letters, such as glasses.') };
-  return { name, wrong: taken.includes(name) ? t('There is one with this name already') : '' };
+  if (!name) return { name, wrong: /\p{L}/u.test(words) ? t('Reserved name') : t('Must contain letters, e.g. glasses') };
+  return { name, wrong: taken.includes(name) ? t('Name already in use') : '' };
 }
 
 /**

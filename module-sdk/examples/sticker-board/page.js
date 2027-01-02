@@ -41,7 +41,7 @@ export function createPage({ dark, recent, top, onChange }) {
 
   const canvas = createCanvas({
     board: () => board,
-    label: t('This board'),
+    label: t('Board'),
     keys: 'keys',
     onView() {
       selection.draw();
@@ -49,7 +49,7 @@ export function createPage({ dark, recent, top, onChange }) {
     },
     onSize: () => shift({ calm: false }),
   });
-  const keys = el('p', { id: 'keys', hidden: true }, t('The arrow keys move it, plus and minus change its size, the square brackets turn it, and Delete removes it. Enter goes to its buttons.'));
+  const keys = el('p', { id: 'keys', hidden: true }, t('Arrow keys: move. Plus and minus: resize. Square brackets: rotate. Delete: remove. Enter: go to buttons.'));
   const selection = createSelection({ canvas, run, room });
   const drawing = createDrawing({ canvas, board: () => board, newId, ink: () => paper().ink, onEnd: drawn });
   const tray = createTray({
@@ -75,19 +75,19 @@ export function createPage({ dark, recent, top, onChange }) {
   const bin = el('div', { class: 'bin', 'aria-hidden': 'true' }, icon(DELETE), el('span', null, t('Remove')));
   const tools = el(
     'div',
-    { class: 'float tools', role: 'group', 'aria-label': t('Put on the board') },
+    { class: 'float tools', role: 'group', 'aria-label': t('Add to board') },
     tool('stickers', STICKERS, t('Stickers'), () => toggle(tray)),
     tool('draw', DRAW, t('Draw'), () => draw()),
     tool('photo', PHOTO, t('Photo'), () => photos.choose()),
-    tool('words', WORDS, t('Words'), () => write()),
+    tool('words', WORDS, t('Text'), () => write()),
     bin,
   );
-  const scale = el('button', { type: 'button', class: 'scale', title: t('Real size'), onclick: () => canvas.zoom(middle(), 1 / canvas.view.zoom, { calm: true }) });
+  const scale = el('button', { type: 'button', class: 'scale', title: t('Actual size'), onclick: () => canvas.zoom(middle(), 1 / canvas.view.zoom, { calm: true }) });
   const closerBy = (label, path, times) => button(label, { icon: path, round: true, class: 'fine', onclick: () => canvas.zoom(middle(), times, { calm: true }) });
-  const all = button(t('Show everything'), { icon: FIT, round: true, onclick: () => showAll() });
-  const closer = el('div', { class: 'float zoomer', role: 'group', 'aria-label': t('Zoom') }, closerBy(t('Further away'), LESS, 1 / 1.4), scale, closerBy(t('Closer'), ADD, 1.4), all);
+  const all = button(t('Zoom to fit'), { icon: FIT, round: true, onclick: () => showAll() });
+  const closer = el('div', { class: 'float zoomer', role: 'group', 'aria-label': t('Zoom') }, closerBy(t('Zoom out'), LESS, 1 / 1.4), scale, closerBy(t('Zoom in'), ADD, 1.4), all);
   const some = ['strawberry', 'cat', 'sun'].map(stickerOf).filter(Boolean);
-  const empty = el('div', { class: 'empty', hidden: true }, el('div', { class: 'some', 'aria-hidden': 'true' }, some.map((s) => el('img', { alt: '', src: urlOf(s) }))), el('h2', null, t('Nothing on this board yet')), el('p', null, t('Stick something on it: stickers, photos, a few words, or a drawing of your own.')));
+  const empty = el('div', { class: 'empty', hidden: true }, el('div', { class: 'some', 'aria-hidden': 'true' }, some.map((s) => el('img', { alt: '', src: urlOf(s) }))), el('h2', null, t('Empty board')), el('p', null, t('Add stickers, photos, text or drawings.')));
   // (The bar comes first, so that nobody has to go through all the things to get to it.)
   const node = el('main', { class: 'page loading' }, tools, keys, canvas.node, empty, drawing.wet, selection.node, drawing.node, closer, tray.node, papers.node);
   const gestures = createGestures({
@@ -238,7 +238,7 @@ export function createPage({ dark, recent, top, onChange }) {
     on.change({ [id]: it });
     if (!here || !on.get(id)) return;
     if (too) select(id, { focus });
-    say(t('{name} is on the board', { name: kindOf(it).name(it) }));
+    say(t('{name} added', { name: kindOf(it).name(it) }));
   }
   function add(what, at = null, { focus = true } = {}) {
     recent.set(usedLast(recent.get(), what));
@@ -257,7 +257,7 @@ export function createPage({ dark, recent, top, onChange }) {
     const both = is && changed.text && is.text !== item.text && is.text !== changed.text;
     if (!is || both) put({ kind: 'words', ...words }, null, { turn: words.style === 'note' ? 3 : 0 });
     else if (Object.keys(changed).length) board.change({ [id]: { ...is, ...changed } }, { quick: true });
-    if (both) snack(t('These words were changed on another device meanwhile. Yours are beside them.'));
+    if (both) snack(t('Also changed on another device. Your text was added beside it.'));
     selection.draw();
   }
   function draw(id = null) {
@@ -308,7 +308,7 @@ export function createPage({ dark, recent, top, onChange }) {
       const last = what === 'front' ? board.items.at(-1)?.[0] : board.items[0]?.[0];
       if (last !== id) board.change({ [id]: { ...item, z: what === 'front' ? board.top + 1 : board.bottom - 1 } }, { quick: true });
       canvas.stick(id);
-      say(what === 'front' ? t('It is on top now') : t('It is under everything now'));
+      say(what === 'front' ? t('Brought to front') : t('Sent to back'));
     }
   }
   function remove(id) {
@@ -318,7 +318,7 @@ export function createPage({ dark, recent, top, onChange }) {
     const next = selection.id === id && canvas.nodeOf(id)?.contains(document.activeElement);
     board.change({ [id]: null });
     if (next) tools.querySelector('button').focus({ preventScroll: true });
-    snack(t('Removed from the board'), { undo: () => on === board && board.get(id) === null && board.change({ [id]: item }) });
+    snack(t('Removed'), { undo: () => on === board && board.get(id) === null && board.change({ [id]: item }) });
   }
   function step(way) {
     const ids = board?.[way]();
@@ -381,7 +381,7 @@ export function createPage({ dark, recent, top, onChange }) {
     board.change({ [selection.id]: item }, { what: `${what} ${selection.id}`, quick: true });
     comeAlong(item);
     // (Once the key is let go: a key that is held down would go on talking.)
-    say(what === 'move' ? t('Moved') : what === 'size' ? percent(item.size) : t('Turned to {n}°', { n: item.turn }), 600);
+    say(what === 'move' ? t('Moved') : what === 'size' ? percent(item.size) : t('Rotated to {n}°', { n: item.turn }), 600);
   }
   /** Whoever goes by keys sees where they are. */
   function comeAlong(item) {

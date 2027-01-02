@@ -43,7 +43,7 @@ afterEach(async () => {
 });
 
 it('what can not be shown can be reported all the same, and one’s own taken out', async () => {
-  fill([{ kind: 'module', title: 'Broken', content: { json: 'x' } }, { kind: 'deck', title: 'Words', content: {} }, { kind: 'module', title: 'Mine', content: {}, mine: true }, { kind: 'deck', title: 'My words', content: {}, mine: true }]);
+  fill([{ kind: 'module', title: 'Broken', content: { json: 'x' } }, { kind: 'deck', title: 'Translations', content: {} }, { kind: 'module', title: 'Mine', content: {}, mine: true }, { kind: 'deck', title: 'My words', content: {}, mine: true }]);
   const has = [];
   for (const [i, { title }] of made.all.entries()) {
     await open(LookPage, { id: `shared-${i + 1}` });
@@ -63,7 +63,7 @@ it('what held everything up the last time runs when one wants that', async () =>
   page.held = 'shared-1';
   await open(LookPage, { id: 'shared-1' });
   expect([document.body.textContent.includes('It runs'), menu()]).toEqual([false, ['Report…']]);
-  await press(button('Run it again'));
+  await press(button('Run again'));
   expect(document.body.textContent).toContain('It runs');
   await act(async () => root.unmount());
   await open(LookPage, { id: 'shared-2' });
@@ -72,7 +72,7 @@ it('what held everything up the last time runs when one wants that', async () =>
 it('a button that takes a while keeps the focus', async () => {
   fill([{ kind: 'part', title: 'Water', content: { json } }]);
   await open(LookPage, { id: 'shared-1' });
-  const add = button('Add to yours');
+  const add = button('Add to My components');
   await press(add);
   expect([add.disabled, add.getAttribute('aria-busy')]).toEqual([false, 'true']);
   await act(async () => page.take(true));
@@ -95,7 +95,7 @@ it('so does the one for more, also when none came, and the one to try it again',
   expect(document.activeElement).toBe(more);
 });
 it('says where one shares one’s own, which is another place for parts', async () => {
-  const places = { Modules: 'Share yours: ⋮ on its card', Parts: 'Share yours: Layout › Yours › ⋮' };
+  const places = { Modules: 'Share a module: ⋮ on its card', Components: 'Share a component: Layout › My components › ⋮' };
   for (const all of [[], [...many(1), ...many(1, { kind: 'part' })]]) {
     fill(all);
     await open(GalleryPage, {});

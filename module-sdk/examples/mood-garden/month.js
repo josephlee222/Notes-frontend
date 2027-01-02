@@ -66,7 +66,7 @@ export function createMonthPage({ store, go, today, openYear }) {
     onRemove(day, keys) {
       const back = store.remove(day);
       draw();
-      snack(t('Taken out of the garden'), {
+      snack(t('Plant removed'), {
         undo() {
           back();
           if (monthOf(day) === month) selected = day;
@@ -117,7 +117,7 @@ export function createMonthPage({ store, go, today, openYear }) {
 
   function recall() {
     if (!selected) return null;
-    for (const [n, label] of [[12, t('A year ago')], [1, t('A month ago')]]) {
+    for (const [n, label] of [[12, t('1 year ago')], [1, t('1 month ago')]]) {
       const day = monthsBefore(selected, n);
       if (!day) continue;
       go.read([monthOf(day)]);
@@ -135,25 +135,25 @@ export function createMonthPage({ store, go, today, openYear }) {
 
   function about(days) {
     if (!days.length) {
-      return el('section', { class: 'card quiet' }, el('h2', null, t('Nothing grows here yet')), el('p', null, t('Tap a day in the garden to plant something for it.')));
+      return el('section', { class: 'card quiet' }, el('h2', null, t('No plants')), el('p', null, t('Select a day and mood to add a plant.')));
     }
     const here = visitorsFor(days.length);
     const next = nextVisitor(days.length);
     const past = month < monthOf(today());
     const spoken = days.filter((d) => d.words && d.day !== selected).reverse();
     return [
-      el('section', { class: 'card' }, el('h2', null, monthLong(month)), el('p', { class: 'when' }, tn(days.length, '{n} day planted', '{n} days planted')), bouquet(days)),
+      el('section', { class: 'card' }, el('h2', null, monthLong(month)), el('p', { class: 'when' }, tn(days.length, '{n} plant', '{n} plants')), bouquet(days)),
       el(
         'section',
         { class: 'card' },
         el('h2', null, t('Visitors')),
-        el('p', { class: 'when' }, next && !past ? tn(next.left, 'Someone new comes after {n} more planted day', 'Someone new comes after {n} more planted days') : next ? t('The more days are planted, the more of them come') : t('Everyone is here')),
+        el('p', { class: 'when' }, next && !past ? tn(next.left, 'Next visitor after {n} more plant', 'Next visitor after {n} more plants') : next ? t('More plants bring more visitors') : t('All visitors arrived')),
         el(
           'ul',
           { class: 'visitors' },
           VISITORS.map((v) => {
             const is = here.includes(v);
-            return el('li', { class: is ? '' : 'none' }, picture(VISITOR_BOX, v.drawing, 'animal'), el('span', null, is ? t(v.name) : tn(v.days, '{n} day', '{n} days')));
+            return el('li', { class: is ? '' : 'none' }, picture(VISITOR_BOX, v.drawing, 'animal'), el('span', null, is ? t(v.name) : tn(v.days, '{n} plant', '{n} plants')));
           }),
         ),
       ),
@@ -161,7 +161,7 @@ export function createMonthPage({ store, go, today, openYear }) {
         el(
           'section',
           { class: 'card' },
-          el('h2', null, t('In your words')),
+          el('h2', null, t('Diary')),
           el(
             'ul',
             { class: 'spoken' },
@@ -231,7 +231,7 @@ export function createMonthPage({ store, go, today, openYear }) {
       const actions = [
         { id: 'before', icon: BEFORE, label: t('Previous month'), stay: true, onPress: () => turn(-1) && tell() },
         { id: 'after', icon: AFTER, label: t('Next month'), stay: true, disabled: !canTurn(1), onPress: () => turn(1) && tell() },
-        { id: 'year', icon: YEAR, label: t('The whole year'), onPress: () => openYear(yearOf(month)) },
+        { id: 'year', icon: YEAR, label: t('Year view'), onPress: () => openYear(yearOf(month)) },
       ];
       // It comes and goes, so it is where it moves none of the others; a phone puts the last ones in a menu.
       return { title: monthName(month), depth: 0, actions: innerWidth < 480 ? [...actions, now] : [now, ...actions] };

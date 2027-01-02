@@ -24,7 +24,7 @@ const later = (fetch, title) => {
 };
 // What one works on a module with is a lot more than the first page, so it isn't a part of that (home/ahead.js fetches it once the first page is there).
 const ProjectPage = later(() => fetchAhead().then((page) => ({ default: page.ProjectPage })));
-const GalleryPage = later(() => import('./gallery/GalleryPage.jsx'), () => t('From others here'));
+const GalleryPage = later(() => import('./gallery/GalleryPage.jsx'), () => t('Gallery'));
 const LookPage = later(() => import('./gallery/LookPage.jsx'));
 
 const Maker = () => (

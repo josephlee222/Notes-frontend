@@ -65,7 +65,7 @@ export function PlannerProvider({ children }) {
   const value = useMemo(() => {
     const select = (name, { quiet = true } = {}) => {
       setView({ part: name ?? null });
-      if (!quiet) say(name ? spoken(editor.project, name) : t('Nothing is selected'));
+      if (!quiet) say(name ? spoken(editor.project, name) : t('Nothing selected'));
     };
     /** fn(project) gives { project, name }: one step, and then that is selected. */
     const run = (fn, words) => {
@@ -80,7 +80,7 @@ export function PlannerProvider({ children }) {
     const isPart = (name) => !!name && !!findPart(editor.project, name);
     const fit = (p, to, type) => fitPlace(p, to, type, now.current.panes) || to;
     const translated = (text) => (language() === editor.project.language ? t(text) : text);
-    const notNow = (e) => void snack(trouble(e, t("Couldn't load this. Try again.")));
+    const notNow = (e) => void snack(trouble(e, t("Couldn't load. Try again.")));
     /** One of one's own goes to(project), a place as in putPart. */
     const putOwn = async (tile, to, onFetched) => {
       const { putIn, sayNewer } = await import('./putting.js');
@@ -92,14 +92,14 @@ export function PlannerProvider({ children }) {
         partBody(tile.own).catch(() => {});
       },
       keep: (name) => isPart(name) && import('./SavePart.jsx').then(({ openSave }) => openSave({ editor, show }, name)).catch(notNow),
-      add: (tile, onFetched) => tile.own ? putOwn(tile, (p) => placeFor(p, now.current.screen, now.current.selected, tile.type, now.current.panes), onFetched).catch(notNow) : run((p) => addNew(p, tile, placeFor(p, now.current.screen, now.current.selected, tile.type, now.current.panes), translated), () => t('{part} was added', { part: t(tile.name) })),
+      add: (tile, onFetched) => tile.own ? putOwn(tile, (p) => placeFor(p, now.current.screen, now.current.selected, tile.type, now.current.panes), onFetched).catch(notNow) : run((p) => addNew(p, tile, placeFor(p, now.current.screen, now.current.selected, tile.type, now.current.panes), translated), () => t('{part} added', { part: t(tile.name) })),
       drop: (what, { inside, at, same }) => {
         const to = { screen: now.current.screen, inside: inside ?? undefined, at };
         // (Until it is here, what it goes into may be gone.)
         if (what.own) putOwn(what.own, (p) => (to.inside && !findPart(p, to.inside) ? { screen: to.screen } : fit(p, to, what.type))).catch(notNow);
-        else if (what.tile) run((p) => addNew(p, what.tile, fit(p, to, what.type), translated), () => t('{part} was added', { part: what.label }));
+        else if (what.tile) run((p) => addNew(p, what.tile, fit(p, to, what.type), translated), () => t('{part} added', { part: what.label }));
         else if (same) select(what.name);
-        else run((p) => ({ project: movePart(p, what.name, fit(p, to, what.type)), name: what.name }), () => t('{part} was moved', { part: what.label }));
+        else run((p) => ({ project: movePart(p, what.name, fit(p, to, what.type)), name: what.name }), () => t('{part} moved', { part: what.label }));
       },
       step: (name, way) => isPart(name) && run((p) => step(p, name, way), (to) => place(editor.project, to)),
       out: (name) => isPart(name) && run((p) => moveOut(p, name), (to) => place(editor.project, to)),
@@ -107,7 +107,7 @@ export function PlannerProvider({ children }) {
       remove: (name, { told = false } = {}) => {
         if (!isPart(name)) return;
         const { part } = findPart(editor.project, name);
-        const words = t('{part} was deleted', { part: kindName(part) });
+        const words = t('{part} deleted', { part: kindName(part) });
         // (On a phone the sheet goes with it, so that what is left can be seen.)
         const gone = (p) => {
           const left = remove(p, name);
@@ -115,17 +115,17 @@ export function PlannerProvider({ children }) {
         };
         if (run(gone, told ? undefined : words) && told) snack(words, { undo });
       },
-      copy: (name) => isPart(name) && run((p) => copy(p, name), (to) => t('{part} was copied', { part: spoken(editor.project, to) })),
+      copy: (name) => isPart(name) && run((p) => copy(p, name), (to) => t('{part} duplicated', { part: spoken(editor.project, to) })),
       take: (name) => {
         if (!isPart(name)) return;
         taken = findPart(editor.project, name).part;
-        say(t('{part} can be pasted now', { part: kindName(taken) }));
+        say(t('{part} copied', { part: kindName(taken) }));
       },
       cut: (name) => {
         actions.take(name);
         actions.remove(name);
       },
-      paste: () => taken && run((p) => paste(p, taken, pasteAt(p, now.current.screen, now.current.selected, taken.type, now.current.panes)), () => t('{part} was added', { part: kindName(taken) })),
+      paste: () => taken && run((p) => paste(p, taken, pasteAt(p, now.current.screen, now.current.selected, taken.type, now.current.panes)), () => t('{part} added', { part: kindName(taken) })),
       walk: (way, from = now.current.selected) => select(neighbour(editor.project, now.current.screen, from, way, now.current.panes), { quiet: false }),
     };
     const drag = makeDrag({ onDrop: actions.drop });

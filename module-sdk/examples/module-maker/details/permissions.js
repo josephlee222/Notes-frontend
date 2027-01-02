@@ -13,14 +13,14 @@ import { ORDER } from '../model/uses.js';
 import { partTitle, screenName } from '../problems/titles.js';
 
 const WORDS = {
-  'notes.read': { icon: VisibilityOutlined, name: () => t('Read notes'), about: () => t('See the notes of the person, except locked ones') },
-  'notes.write': { icon: EditNoteOutlined, name: () => t('Change notes'), about: () => t('Make notes and change them') },
-  'labels.read': { icon: LabelOutlined, name: () => t('See labels'), about: () => t('See what labels there are') },
-  storage: { icon: StorageOutlined, name: () => t('Keep its own data'), about: () => t('Up to 1 MB for each person') },
-  uploads: { icon: AddPhotoAlternateOutlined, name: () => t('Add pictures'), about: () => t('Put pictures into the files of the person') },
-  events: { icon: NotificationsActiveOutlined, name: () => t('Know when notes change'), about: () => t('Be told which notes change while it is open') },
-  packages: { icon: Inventory2Outlined, name: () => t('Hand over modules'), about: () => t('Offer modules that it made') },
-  gallery: { icon: GroupsOutlined, name: () => t('Use the gallery'), about: () => t('Show what others share, and share too') },
+  'notes.read': { icon: VisibilityOutlined, name: () => t('Read notes'), about: () => t("View the user's notes, except locked ones") },
+  'notes.write': { icon: EditNoteOutlined, name: () => t('Edit notes'), about: () => t('Create and edit notes') },
+  'labels.read': { icon: LabelOutlined, name: () => t('Read labels'), about: () => t("View the user's labels") },
+  storage: { icon: StorageOutlined, name: () => t('Store data'), about: () => t('Up to 1 MB per user') },
+  uploads: { icon: AddPhotoAlternateOutlined, name: () => t('Upload images'), about: () => t("Add images to the user's files") },
+  events: { icon: NotificationsActiveOutlined, name: () => t('Detect note changes'), about: () => t('See which notes change while it is open') },
+  packages: { icon: Inventory2Outlined, name: () => t('Export modules'), about: () => t('Ask to save or install modules') },
+  gallery: { icon: GroupsOutlined, name: () => t('Use the gallery'), about: () => t('Browse and share items') },
 };
 /** { icon, name, about } of a permission, translated. */
 export function permissionOf(id) {
@@ -35,7 +35,7 @@ export function reasonText(project, why) {
   const words = why.map((name) => {
     if (name in project.data) return name;
     const part = findPart(project, name)?.part;
-    return part ? partTitle(part) : name.includes('.') ? name : t('what “{screen}” does', { screen: screenName(project, name) });
+    return part ? partTitle(part) : name.includes('.') ? name : t('“{screen}” logic', { screen: screenName(project, name) });
   });
   const shown = [...new Set(words)];
   return shown.length > MOST ? t('{places} and {n} more', { places: commas(shown.slice(0, MOST)), n: shown.length - MOST }) : commas(shown);

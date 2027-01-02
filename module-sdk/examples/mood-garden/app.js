@@ -54,9 +54,9 @@ function open(next, way) {
 
 /** Why the days can't be read, or else why they aren't saved, in words. */
 function wrong() {
-  const own = { storage_full: t('There is no room left to keep your days.'), consent_needed: t('Allow Mood garden to keep its own data first.') };
-  if (failed) return trouble(failed, t("Your garden can't be read right now. Trying again…"), own);
-  return store.problem ? trouble(store.problem, t("Your last change isn't saved yet. Trying again…"), own) : '';
+  const own = { storage_full: t("Module storage full. Changes can't be saved."), consent_needed: t('Allow Mood garden to store data.') };
+  if (failed) return trouble(failed, t("Couldn't load garden. Retrying…"), own);
+  return store.problem ? trouble(store.problem, t('Not saved yet. Retrying…'), own) : '';
 }
 function draw() {
   if (notice.show(wrong())) document.body.style.setProperty('--notice', `${notice.el.offsetHeight}px`);

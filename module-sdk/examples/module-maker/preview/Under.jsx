@@ -13,9 +13,9 @@ import { useEvents, useLog } from './store.js';
 const LiveData = lazy(() => import('../data/Live.jsx').then((m) => ({ default: m.LiveData })));
 const Steps = lazy(() => import('./Steps.jsx').then((m) => ({ default: m.Steps })));
 const TABS = [
-  { id: 'messages', name: () => t('Messages'), Shows: Messages },
-  { id: 'data', name: () => t('Data'), Shows: LiveData },
-  { id: 'steps', name: () => t('See it run'), Shows: Steps },
+  { id: 'messages', name: () => t('Console'), Shows: Messages },
+  { id: 'data', name: () => t('Variables'), Shows: LiveData },
+  { id: 'steps', name: () => t('Trace'), Shows: Steps },
 ];
 
 /** Each tab shows one element, which is as high as the box and moves in it. height: of what shows when it is open; fill: as high as there is room. onGo(fields): to the place in the editor. */
@@ -32,7 +32,7 @@ export function Under({ of, onGo, height = 'clamp(88px, 19vh, 176px)', fill = fa
     <Box sx={[{ flex: 'none', borderRadius: '16px', border: 1, borderColor: 'divider', bgcolor: 'background.paper', overflow: 'hidden', ...(fill && { display: 'flex', flexDirection: 'column', alignSelf: open ? 'stretch' : 'flex-start' }) }, sx].flat()}>
       <Box sx={{ containerType: 'inline-size', flex: 'none', mx: 0.75, boxShadow: (th) => (open ? `inset 0 -1px ${th.palette.divider}` : 'none') }}>
         <Box sx={{ display: 'flex', alignItems: 'center', height: 44 }}>
-          <Box role="tablist" aria-label={t('While it runs')} onKeyDown={(e) => goByArrows(e, '[role=tab]')?.click()} sx={{ flex: 1, minWidth: 0, display: 'flex', overflowX: 'auto', scrollbarWidth: 'none' }}>
+          <Box role="tablist" aria-label={t('Debug tools')} onKeyDown={(e) => goByArrows(e, '[role=tab]')?.click()} sx={{ flex: 1, minWidth: 0, display: 'flex', overflowX: 'auto', scrollbarWidth: 'none' }}>
             {TABS.map(({ id: tab, name }) => {
               const on = open && tab === chosen;
               return (
@@ -51,7 +51,7 @@ export function Under({ of, onGo, height = 'clamp(88px, 19vh, 176px)', fill = fa
                 >
                   {name()}
                   {tab === 'messages' && errors > 0 && (
-                    <Box component="span" aria-label={tn(errors, '{n} mistake', '{n} mistakes')} sx={{ minWidth: 20, px: 0.75, borderRadius: '10px', bgcolor: 'error.main', color: 'background.paper', fontSize: '0.75rem', fontWeight: 700, lineHeight: '20px', textAlign: 'center' }}>{errors > 99 ? '99+' : errors}</Box>
+                    <Box component="span" aria-label={tn(errors, '{n} error', '{n} errors')} sx={{ minWidth: 20, px: 0.75, borderRadius: '10px', bgcolor: 'error.main', color: 'background.paper', fontSize: '0.75rem', fontWeight: 700, lineHeight: '20px', textAlign: 'center' }}>{errors > 99 ? '99+' : errors}</Box>
                   )}
                   {tab === 'steps' && settings.steps && !on && <Box component="span" role="img" aria-label={t('On')} sx={{ width: 8, height: 8, ml: -0.25, borderRadius: '50%', bgcolor: (th) => runs(th.palette) }} />}
                 </ButtonBase>

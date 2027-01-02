@@ -44,11 +44,11 @@ export function OwnTiles({ tiles, few, loading, error, reload, tall, best, at, o
     setTimeout(() => group.current?.querySelectorAll('[data-tile]')[FEW]?.focus());
   };
   return (
-    <Box ref={group} component="section" aria-label={t('Yours')} sx={{ mb: 2 }}>
-      <GroupName sx={{ mb: 1 }}>{t('Yours')}</GroupName>
+    <Box ref={group} component="section" aria-label={t('My components')} sx={{ mb: 2 }}>
+      <GroupName sx={{ mb: 1 }}>{t('My components')}</GroupName>
       {error && !tiles.length ? (
         <Typography variant="body2" color="textSecondary" component="div">
-          {t("Couldn't load your parts.")}
+          {t("Couldn't load components")}
           <Button size="small" onClick={reload} sx={{ display: 'block', ml: -0.75 }}>{t('Try again')}</Button>
         </Typography>
       ) : tiles.length ? (
@@ -57,9 +57,9 @@ export function OwnTiles({ tiles, few, loading, error, reload, tall, best, at, o
           {shown.length < tiles.length && <TileButton id="all" name={t('Show all {n}', { n: tiles.length })} tall={tall} tabIndex={-1} onClick={more} sx={{ justifyContent: 'center', px: 1, color: 'text.secondary', bgcolor: 'transparent' }} />}
         </Box>
       ) : (
-        <Typography variant="body2" color="textSecondary">{t('Save a part to use it in all your modules.')}</Typography>
+        <Typography variant="body2" color="textSecondary">{t('Save a component to use it in all your modules.')}</Typography>
       )}
-      {canFind && <Button size="small" startIcon={<GroupsOutlined />} onClick={() => openPage('gallery', { kind: 'part' })} sx={{ mt: 0.5, ml: -1.25 }}>{t('Find parts from others')}</Button>}
+      {canFind && <Button size="small" startIcon={<GroupsOutlined />} onClick={() => openPage('gallery', { kind: 'part' })} sx={{ mt: 0.5, ml: -1.25 }}>{t('Browse gallery')}</Button>}
     </Box>
   );
 }
@@ -89,7 +89,7 @@ function OwnTile({ tile, tall, best, isStop, onStop, onAdded, onGone }) {
     here();
   };
   const rename = async () => {
-    const next = await ask({ title: t('Rename part'), ok: t('Rename'), value: name, taken: Object.values(parts.value).map((card) => card.name) });
+    const next = await ask({ title: t('Rename component'), ok: t('Rename'), value: name, taken: Object.values(parts.value).map((card) => card.name) });
     if (next) changePart(own, { name: next });
   };
   const choose = async () => {
@@ -100,10 +100,10 @@ function OwnTile({ tile, tall, best, isStop, onStop, onAdded, onGone }) {
     try {
       const isShared = !!parts.value[own]?.shared;
       const bringBack = await removePart(own);
-      snack(wasDeleted(name, isShared), { undo: () => bringBack().catch((e) => snack(trouble(e, t("Couldn't restore it. Try again.")))) });
+      snack(wasDeleted(name, isShared), { undo: () => bringBack().catch((e) => snack(trouble(e, t("Couldn't restore. Try again.")))) });
       onGone();
     } catch (e) {
-      snack(trouble(e, t("Couldn't delete it. Try again.")));
+      snack(trouble(e, t("Couldn't delete. Try again.")));
     }
   }
   const menu = (at) =>
@@ -111,7 +111,7 @@ function OwnTile({ tile, tall, best, isStop, onStop, onAdded, onGone }) {
       at,
       [
         { label: t('Rename…'), icon: EditOutlined, onPick: rename },
-        { label: t('Choose an icon…'), icon: InterestsOutlined, onPick: choose },
+        { label: t('Choose icon…'), icon: InterestsOutlined, onPick: choose },
         shareItem(() => sharePart(own)),
         { divider: true },
         { label: t('Delete'), icon: DeleteOutlineRounded, danger: true, onPick: remove },
@@ -143,7 +143,7 @@ function OwnTile({ tile, tall, best, isStop, onStop, onAdded, onGone }) {
       {/* (Beside the button and not in it: some browsers lose a press on a button in a button.) */}
       <IconButton
         data-more
-        aria-label={t('More about {name}', { name })}
+        aria-label={t('Options for {name}', { name })}
         aria-haspopup="menu"
         tabIndex={isStop ? 0 : -1}
         onClick={menu}

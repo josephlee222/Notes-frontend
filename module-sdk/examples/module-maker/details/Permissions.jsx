@@ -35,8 +35,8 @@ export function Permissions({ wrong }) {
   const found = Object.entries(needs);
   return (
     <>
-      <Lines aria-label={t('What it asks for')}>
-        {!found.length && <Line icon={VerifiedUserOutlined} name={t('It asks for nothing')} note={t('It starts without a question.')} />}
+      <Lines aria-label={t('Permissions')}>
+        {!found.length && <Line icon={VerifiedUserOutlined} name={t('No permissions needed')} note={t('Starts without asking')} />}
         {found.map(([id, why]) => {
           const { icon, name, about } = permissionOf(id);
           return (
@@ -44,8 +44,8 @@ export function Permissions({ wrong }) {
               key={id}
               icon={icon}
               name={name}
-              note={why.length ? `${about} · ${t('for {places}', { places: reasonText(project, why) })}` : `${about} · ${t('added by you')}`}
-              end={!why.length && <Away label={t("Don't ask for “{name}”", { name })} onClick={() => change((p) => setFields(p, { asks: p.asks.filter((one) => one !== id) }))} />}
+              note={why.length ? `${about} · ${t('for {places}', { places: reasonText(project, why) })}` : `${about} · ${t('added manually')}`}
+              end={!why.length && <Away label={t('Remove “{name}”', { name })} onClick={() => change((p) => setFields(p, { asks: p.asks.filter((one) => one !== id) }))} />}
             />
           );
         })}
@@ -53,9 +53,9 @@ export function Permissions({ wrong }) {
       {missing.length > 0 && (
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, mt: 1, ml: -0.5 }}>
           <Button size="small" startIcon={<AddRounded />} aria-haspopup="menu" onClick={add}>
-            {t('Ask for more')}
+            {t('Add permission')}
           </Button>
-          <Typography variant="caption" color="textSecondary" sx={{ ml: 0.5 }}>{t('For what your code needs and was not found.')}</Typography>
+          <Typography variant="caption" color="textSecondary" sx={{ ml: 0.5 }}>{t("For permissions that weren't detected")}</Typography>
         </Box>
       )}
       <GroupName sx={{ mt: 3, mb: 0.5 }}>{t('Websites')}</GroupName>
@@ -73,8 +73,8 @@ function Sites({ wrong }) {
   const add = () => {
     const site = siteFrom(text);
     if (!text.trim()) return;
-    if (!site) return void setSaid(t('That is no website, such as https://api.example.com'));
-    if (network.includes(site)) return void setSaid(t('That one is in the list already'));
+    if (!site) return void setSaid(t('Enter a valid URL, e.g. https://api.example.com'));
+    if (network.includes(site)) return void setSaid(t('Already in the list'));
     change((p) => setFields(p, { network: [...p.network, site] }));
     setText('');
     setSaid('');
@@ -83,7 +83,7 @@ function Sites({ wrong }) {
   return (
     <>
       <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>
-        {t('It can load data from these, and send some there. People are asked about each.')}
+        {t('The module can load and send data here. Users are asked about each website.')}
       </Typography>
       {network.length > 0 && (
         <Lines aria-label={t('Websites')} sx={{ mb: 1.5 }}>
@@ -95,7 +95,7 @@ function Sites({ wrong }) {
               mono
               name={site.replace(/^https:\/\//, '')}
               note={wrong[`network ${site}`]}
-              end={<Away label={t('Take {site} away', { site: site.replace(/^https:\/\//, '') })} onClick={() => change((p) => setFields(p, { network: p.network.filter((one) => one !== site) }))} />}
+              end={<Away label={t('Remove {site}', { site: site.replace(/^https:\/\//, '') })} onClick={() => change((p) => setFields(p, { network: p.network.filter((one) => one !== site) }))} />}
             />
           ))}
         </Lines>
@@ -109,10 +109,10 @@ function Sites({ wrong }) {
           }}
           disabled={full}
           error={said}
-          note={full ? t('A module can use up to {n} websites', { n: MOST_SITES }) : undefined}
+          note={full ? t('Maximum {n} websites', { n: MOST_SITES }) : undefined}
           placeholder="https://api.example.com"
           onKeyDown={(e) => isEnter(e) && (e.preventDefault(), add())}
-          inputProps={{ 'aria-label': t('Address of a website'), 'data-field': 'network', inputMode: 'url', autoCapitalize: 'off', spellCheck: false }}
+          inputProps={{ 'aria-label': t('Website URL'), 'data-field': 'network', inputMode: 'url', autoCapitalize: 'off', spellCheck: false }}
           sx={{ flex: 1 }}
         />
         <Button variant="outlined" onClick={add} disabled={full || !text.trim()} sx={{ minHeight: 44, flex: 'none' }}>

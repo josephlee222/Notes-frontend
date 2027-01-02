@@ -84,7 +84,7 @@ function dataOf(...files) {
 
 /** What a file is called for people: "Settings · Layout". isData: it is about the data in module.json. */
 export function titleOf(project, file, isData = false) {
-  if (file === HEAD) return [t('Details'), ...(isData ? [t('Data')] : [])].join(' · ');
+  if (file === HEAD) return [t('Details'), ...(isData ? [t('Variables')] : [])].join(' · ');
   const name = nameOf(file);
   if (name === 'shared') return screenName(project, name);
   return project.screens[name] && !Object.hasOwn(project.files, file) ? [screenName(project, name), isCode(file) ? t('Logic') : t('Layout')].join(' · ') : file;
@@ -109,5 +109,5 @@ export function changesOf(before, after, sent = null) {
     return { file, title: titleOf(project, file, !!parts), what: !Object.hasOwn(was, file) ? 'new' : !Object.hasOwn(now, file) ? 'gone' : 'changed', ...(parts && { parts }), ...shown(linesOf(was[file], now[file])), ...(sent && Object.hasOwn(was, file) && sent[file] !== printOf(was[file]) && { byHand: true }) };
   });
   const words = wordLines(before, after);
-  return [...files, ...(words.length ? [{ file: WORDS, title: t('Words'), what: 'changed', ...shown(words) }] : [])];
+  return [...files, ...(words.length ? [{ file: WORDS, title: t('Translations'), what: 'changed', ...shown(words) }] : [])];
 }

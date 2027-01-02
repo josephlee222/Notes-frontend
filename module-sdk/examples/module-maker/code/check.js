@@ -42,10 +42,10 @@ function kindFrom(node, parents) {
 /** What to say of when.pressed('title', …) where that can't happen to the part. */
 const neverRuns = (event, name) =>
   ({
-    pressed: t("“{name}” can't be pressed, so this never runs", { name }),
-    edited: t('Nothing can be filled in at “{name}”, so this never runs', { name }),
-    done: t("“{name}” isn't a timer, so this never runs", { name }),
-    moved: t('“{name}” has no cards to move, so this never runs', { name }),
+    pressed: t("“{name}” can't be pressed", { name }),
+    edited: t("“{name}” doesn't accept input", { name }),
+    done: t("“{name}” isn't a timer", { name }),
+    moved: t("“{name}” isn't a board", { name }),
   })[event];
 
 export function checkCode(code, { project, name, guide } = {}) {
@@ -61,8 +61,8 @@ export function checkCode(code, { project, name, guide } = {}) {
   const { made, imports, uses, all } = scopeOf(tree);
   const parts = partsByName(project);
   const own = ownFunctions(project, name);
-  const replace = (node, insert) => ({ label: t('Write {name}', { name: insert }), changes: [{ from: node.start, to: node.end, insert }] });
-  const bring = (one, source = KIT) => ({ label: t('Import it'), changes: [addImport(code, one, source)].filter(Boolean) });
+  const replace = (node, insert) => ({ label: t('Use {name}', { name: insert }), changes: [{ from: node.start, to: node.end, insert }] });
+  const bring = (one, source = KIT) => ({ label: t('Import'), changes: [addImport(code, one, source)].filter(Boolean) });
 
   // ---- What is brought in
   const file = name?.includes('.') ? name : `${name}.js`;
@@ -73,7 +73,7 @@ export function checkCode(code, { project, name, guide } = {}) {
     const path = pathOf(file, source);
     if (!path || !files.has(path)) {
       const near = path && nearest(path, files);
-      say('error', node.source, wrongImport(source), near && { label: t('Write {name}', { name: near }), changes: [{ from: node.source.start + 1, to: node.source.end - 1, insert: `./${near}` }] });
+      say('error', node.source, wrongImport(source), near && { label: t('Use {name}', { name: near }), changes: [{ from: node.source.start + 1, to: node.source.end - 1, insert: `./${near}` }] });
       continue;
     }
     if (!node.specifiers || path === 'project.js' || path === 'words.js') continue;
@@ -108,13 +108,13 @@ export function checkCode(code, { project, name, guide } = {}) {
         // (In { glasses } it is the name of the field, too.)
         const short = parent?.type === 'Property' && parent.shorthand;
         const changes = [...bring('data').changes, { from: node.start, to: node.start, insert: short ? `${word}: data.` : 'data.' }];
-        say('error', node, t('“{name}” is data. Write data.{name}', { name: word }), { label: t('Write {name}', { name: `data.${word}` }), changes });
+        say('error', node, t('“{name}” is a variable, use data.{name}', { name: word }), { label: t('Use {name}', { name: `data.${word}` }), changes });
       } else if (parts.has(word) && parent?.type === 'MemberExpression') {
         const insert = `part('${word}')`;
-        say('error', node, t("“{name}” is a part. Write part('{name}')", { name: word }), { label: t('Write {name}', { name: insert }), changes: [...bring('part').changes, { from: node.start, to: node.end, insert }] });
+        say('error', node, t("“{name}” is a component, use part('{name}')", { name: word }), { label: t('Use {name}', { name: insert }), changes: [...bring('part').changes, { from: node.start, to: node.end, insert }] });
       } else {
         const near = nearest(word, [...made.keys(), ...index.tops.keys(), ...own.keys()]);
-        say('error', node, t('There is no “{name}” here', { name: word }), near && replace(node, near));
+        say('error', node, t('“{name}” is not defined', { name: word }), near && replace(node, near));
       }
     }
   }
@@ -125,12 +125,12 @@ export function checkCode(code, { project, name, guide } = {}) {
     const word = textOf(node);
     if (word == null || names.has(word)) return word;
     const near = nearest(word, names.keys());
-    say('error', node, text(word), near && { label: t('Write {name}', { name: `'${near}'` }), changes: [{ from: node.start + 1, to: node.end - 1, insert: near }] });
+    say('error', node, text(word), near && { label: t('Use {name}', { name: `'${near}'` }), changes: [{ from: node.start + 1, to: node.end - 1, insert: near }] });
     return null;
   };
-  const noPart = (word) => t('There is no part called “{name}”', { name: word });
-  const noScreen = (word) => t('There is no screen called “{name}”', { name: word });
-  const noData = (word) => t('There is no data called “{name}”', { name: word });
+  const noPart = (word) => t('Component “{name}” not found', { name: word });
+  const noScreen = (word) => t('Screen “{name}” not found', { name: word });
+  const noData = (word) => t('Variable “{name}” not found', { name: word });
   const screens = new Map(Object.entries(project.screens));
   const data = new Map(Object.entries(project.data));
   for (const { name: word, node, parents } of all) {
@@ -143,7 +143,7 @@ export function checkCode(code, { project, name, guide } = {}) {
       const near = nearest(field, data.keys());
       const kind = kindFrom(parent, parents.slice(0, -1));
       say('error', parent.property, noData(field), near && (parent.computed ? replace(parent.property, `'${near}'`) : replace(parent.property, near)), {
-        label: t('Add it to the data'),
+        label: t('Create variable'),
         run: (p) => addData(p, field, { kind }).project,
       });
       continue;
@@ -165,7 +165,7 @@ export function checkCode(code, { project, name, guide } = {}) {
       const part = parts.get(lookFor(first, parts, noPart));
       if (!part || canHappen(part.type, what)) continue;
       const other = eventsOf(part.type)[0]?.event;
-      say('warning', first, neverRuns(what, part.name), other && { label: t('Write {name}', { name: `when.${other}` }), changes: [{ from: parent.property.start, to: parent.property.end, insert: other }] });
+      say('warning', first, neverRuns(what, part.name), other && { label: t('Use {name}', { name: `when.${other}` }), changes: [{ from: parent.property.start, to: parent.property.end, insert: other }] });
     }
   }
 
@@ -188,8 +188,8 @@ export function checkCode(code, { project, name, guide } = {}) {
     const puts = (parent?.type === 'AssignmentExpression' && parent.left === node) || parent?.type === 'UpdateExpression';
     const [one, ...others] = made.get(word) || [];
     if (!puts || others.length || !['const', 'import'].includes(one?.kind)) continue;
-    if (one.kind === 'import') say('error', node, t("“{name}” is from another file and can't change here", { name: word }));
-    else say('error', node, t("“{name}” is made with const, so it can't change", { name: word }), { label: t('Make it with let'), changes: [{ from: one.statement.start, to: one.statement.start + 5, insert: 'let' }] });
+    if (one.kind === 'import') say('error', node, t("Can't reassign imported “{name}”", { name: word }));
+    else say('error', node, t("Can't reassign const “{name}”", { name: word }), { label: t('Use {name}', { name: 'let' }), changes: [{ from: one.statement.start, to: one.statement.start + 5, insert: 'let' }] });
   }
   wrongHere(tree, { project, made, say, code, bring, hasKit: !!index });
   tooEarly(tree, { all, ofKit, say, code, data, bring: () => (made.has('when') ? [] : bring('when').changes) });

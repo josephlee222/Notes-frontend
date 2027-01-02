@@ -24,10 +24,10 @@ describe('choose', () => {
     expect(await answer).toBe(books[1]);
   });
   it('goes through them with the arrow keys, round and round', () => {
-    choose('Which size?', ['Small', 'Middle', 'Large']);
+    choose('Which size?', ['Small', 'Centre', 'Large']);
     buttons()[0].focus();
     const went = ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp'].map((key) => (press(key), document.activeElement.textContent));
-    expect(went).toEqual(['Middle', 'Large', 'Small', 'Large']);
+    expect(went).toEqual(['Centre', 'Large', 'Small', 'Large']);
   });
   it('gives nothing when there is nothing to choose, or when it is dismissed', async () => {
     expect(await choose('Which one?', [])).toBe(null);

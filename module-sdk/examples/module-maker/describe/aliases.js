@@ -9,7 +9,7 @@ const table = (lines) => new Map(Object.entries(lines).flatMap(([to, from]) => f
 export const PARTS = table({
   textField: 'input textinput textbox textarea edittext', numberField: 'stepper counter numberinput spinner', switch: 'toggle', checkbox: 'check todo tickbox', choice: 'select dropdown radio radiogroup picker segmented segmentedbuttons chips', date: 'datepicker dateinput',
   slider: 'range', rating: 'stars', button: 'btn', iconButton: 'fab', picture: 'image img', progress: 'progressbar progressring progresscircle circularprogress linearprogress gauge meter', text: 'label paragraph caption typography span', heading: 'title header h1 h2 h3',
-  chart: 'graph barchart sparkline', divider: 'separator hr line', row: 'hstack horizontal', column: 'stack vstack container group section view box vertical', list: 'listview repeat repeater', board: 'kanban', timer: 'countdown stopwatch', photo: 'upload imageupload camera', area: 'canvas', notes: 'notelist noteslist',
+  chart: 'graph barchart sparkline', divider: 'separator hr line', row: 'hstack horizontal', column: 'stack vstack container group section view box vertical', list: 'listview repeat repeater', board: 'kanban', timer: 'countdown stopwatch', photo: 'upload imageupload camera', area: 'canvas freearea', calendar: 'monthcalendar', notes: 'notelist noteslist',
 });
 /** our property: theirs. Only where a part has the one and not the other. */
 export const PROPS = {

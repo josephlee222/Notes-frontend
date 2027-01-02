@@ -53,7 +53,7 @@ describe('putting in a part of one’s own', () => {
     expect([isIn, order, asked]).toEqual([true, ['fetched', 'in'], []]);
     expect(findPart(editor.project, 'today')).toMatchObject({ screen: 'main', part: { type: 'card' } });
     expect(editor.project.data).toHaveProperty('count');
-    expect(said.map(([text]) => text)).toEqual(['Added “Mine”']);
+    expect(said.map(([text]) => text)).toEqual(['“Mine” added']);
     const [[, takeBack]] = said;
     takeBack();
     expect(order).toEqual(['fetched', 'in', 'undo']);
@@ -94,7 +94,7 @@ describe('putting in a part of one’s own', () => {
     const own = setLogic(takePart(count, 'today').own, 'main', { use: 'code', text: "import { on } from './kit.js';\n\non('add', () => {});\n" });
     const refused = await put(here, own);
     expect([refused.isIn, refused.editor.project]).toEqual([false, here]);
-    expect(asked[0].title).toMatch(/^Turn “.+” into code\?$/);
+    expect(asked[0].title).toMatch(/^Convert “.+” to code\?$/);
     answer = true;
     const { editor } = await put(here, own);
     expect(editor.project.logic.main.use).toBe('code');
@@ -105,13 +105,13 @@ describe('putting in a part of one’s own', () => {
       const { isIn, editor } = await put(tasks, raw);
       expect([!!isIn, editor.project, said.pop()[0]]).toEqual([false, tasks, text]);
     };
-    await nothing({ ...own, format: FORMAT + 1 }, '“Mine” is too new. Reload the app.');
-    await nothing({ ...own, screens: { main: { ...own.screens.main, parts: [{ type: 'hologram', name: 'h', props: {} }] } } }, '“Mine” is too new. Reload the app.');
-    await nothing(() => Promise.reject(Object.assign(new Error('?'), { code: 'gone' })), '“Mine” was deleted on another device.');
+    await nothing({ ...own, format: FORMAT + 1 }, '“Mine” needs a newer version. Reload the app.');
+    await nothing({ ...own, screens: { main: { ...own.screens.main, parts: [{ type: 'hologram', name: 'h', props: {} }] } } }, '“Mine” needs a newer version. Reload the app.');
+    await nothing(() => Promise.reject(Object.assign(new Error('?'), { code: 'gone' })), '“Mine” deleted on another device');
     expect(read).toBe(1);
-    await nothing(() => Promise.reject(new Error('?')), "Couldn't load this. Try again.");
+    await nothing(() => Promise.reject(new Error('?')), "Couldn't load. Try again.");
     const [card] = own.screens.main.parts;
     await put(tasks, { ...own, screens: { main: { ...own.screens.main, parts: [{ ...card, parts: [...card.parts, { type: 'hologram', name: 'h', props: {} }] }] } } });
-    expect(said.pop()[0]).toBe("Added “Mine” without what can't be read");
+    expect(said.pop()[0]).toBe('“Mine” added without unreadable content');
   });
 });

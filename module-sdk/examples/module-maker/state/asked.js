@@ -16,4 +16,4 @@ export function useAsked() {
   }, [reload]);
   return (id, packed) => asked.find((ask) => ask.id === id && (ask.state === 'waiting' || (ask.state === 'declined' && ask.version === packed)));
 }
-export const askedText = ({ state }) => (state === 'waiting' ? t('Waiting for an admin') : t('Declined'));
+export const askedText = ({ state }) => (state === 'waiting' ? t('Pending approval') : t('Declined'));

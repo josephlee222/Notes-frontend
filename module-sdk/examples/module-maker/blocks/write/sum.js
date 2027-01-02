@@ -29,14 +29,14 @@ function nameOf(w, block, name) {
   if (name === 'note') return w.noteBeside();
   if (name === 'given') return w.givenHere();
   if (name === 'screen') return w.call('screen', [], TEXT);
-  w.problem(block, t('There is no “{name}” here.', { name }));
+  w.problem(block, t('“{name}” is not defined', { name }));
   return value('null', ANY);
 }
 
 export function writeSum(w, block, source) {
   const text = String(source ?? '');
   if (compile(text).error) {
-    w.problem(block, text.trim() ? t("The sum “{sum}” can't be read.", { sum: text.trim() }) : t('Write a sum here, such as goal - glasses.'));
+    w.problem(block, text.trim() ? t('Invalid formula “{sum}”', { sum: text.trim() }) : t('Empty formula'));
     return value('0', NUMBER);
   }
   const all = tokens(text);
@@ -78,7 +78,7 @@ export function writeSum(w, block, source) {
       if (take('.')) {
         const key = all[at++].text;
         const type = key === 'length' && isOf(is, 'text', 'list', 'any') ? NUMBER : fieldOfType(is.type, key);
-        if (!type) w.problem(block, t('“{name}” is not one of its fields.', { name: key }));
+        if (!type) w.problem(block, t('Field “{name}” not found', { name: key }));
         is = value(memberOf(is, key), type || ANY, ATOM, { maybe: is.maybe });
       } else if (take('[')) {
         const key = choice();

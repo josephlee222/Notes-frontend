@@ -22,13 +22,13 @@ export function PanesInput({ part }) {
     else if (how === 'remove') {
       change((p) => removePart(p, one.name));
       const after = editor.project;
-      if (one.parts.length) snack(t('{part} was deleted', { part: one.props.text || kindName(one) }), { undo: () => editor.project === after && undo() });
+      if (one.parts.length) snack(t('{part} deleted', { part: one.props.text || kindName(one) }), { undo: () => editor.project === after && undo() });
     } else change((p) => typing.keep(p, setProps(p, one.name, { text: now }), was, now), { merge });
   };
   return (
     <OptionsInput
       label={kindName(part)}
-      add={t('Add a tab')}
+      add={t('Add tab')}
       least={1}
       value={parts.map((one) => one.props.text ?? '')}
       onFocus={(at) => {

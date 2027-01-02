@@ -62,7 +62,7 @@ describe('a chart', () => {
   it('says when there is nothing to show', () => {
     for (const look of ['line', 'pie']) {
       const { el } = show({ data: { none: [] }, parts: [part('chart', 'one', { look, values: 'none' })] });
-      expect([says(el), el.textContent]).toEqual(['Nothing here yet', 'Nothing here yet']);
+      expect([says(el), el.textContent]).toEqual(['No items', 'No items']);
     }
   });
   it('becomes another one when its look is set, and back', () => {

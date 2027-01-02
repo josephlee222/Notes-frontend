@@ -27,53 +27,53 @@ export function deckSettings(store, deck) {
   const voices = el('div');
   const drawVoices = () => {
     const all = spoken();
-    if (!all.length) return voices.replaceChildren(el('p', { class: 'note' }, t('This device has no voices to read cards aloud.')));
+    if (!all.length) return voices.replaceChildren(el('p', { class: 'note' }, t('No text-to-speech voices on this device')));
     const names = all.map((code) => ({ value: code, label: languageName(code) })).sort((a, b) => compareText(a.label, b.label));
     const side = (label, key) => {
       const found = sample(key);
-      const auto = found && canSay(found) ? t('Automatic: {language}', { language: languageName(found.split('-')[0]) }) : t('Automatic: not read');
+      const auto = found && canSay(found) ? t('Automatic: {language}', { language: languageName(found.split('-')[0]) }) : t("Automatic: don't read aloud");
       const now = store.options(deck)[key];
       const gone = now && now !== 'auto' && !all.includes(now) && { value: now, label: languageName(now) };
-      return pick(label, [{ value: 'auto', label: auto }, { value: '', label: t('Not read') }, ...names, gone].filter(Boolean), now, (v) => set({ [key]: v }));
+      return pick(label, [{ value: 'auto', label: auto }, { value: '', label: t("Don't read aloud") }, ...names, gone].filter(Boolean), now, (v) => set({ [key]: v }));
     };
     return voices.replaceChildren(
       pick(
-        t('Read aloud by itself'),
+        t('Read aloud automatically'),
         [
           { value: '', label: t('Off') },
-          { value: 'answer', label: t('The answer') },
+          { value: 'answer', label: t('Answer') },
           { value: 'both', label: t('Question and answer') },
         ],
         store.options(deck).aloud,
         (v) => set({ aloud: v }),
       ),
-      side(t('Language of the fronts'), 'front'),
-      side(t('Language of the backs'), 'back'),
+      side(t('Front language'), 'front'),
+      side(t('Back language'), 'back'),
     );
   };
   drawVoices();
   const deaf = onVoices(drawVoices);
   return dialog({
-    title: t('How to study this deck'),
+    title: t('Deck settings'),
     body: [
       choose(
-        t('Answer by'),
+        t('Answer method'),
         [
-          { value: 'show', label: t('Thinking of it'), hint: t('Then show the answer and say how well you knew it') },
-          { value: 'choose', label: t('Choosing from four') },
-          { value: 'type', label: t('Typing it') },
-          { value: 'grow', label: t('Choosing first, typing later'), hint: t('Typed once a card is learnt') },
+          { value: 'show', label: t('Self-rated'), hint: t('Show the answer, then rate your recall') },
+          { value: 'choose', label: t('Multiple choice') },
+          { value: 'type', label: t('Typing') },
+          { value: 'grow', label: t('Multiple choice, then typing'), hint: t('Typing for learnt cards') },
         ],
         o.ask,
         (v) => set({ ask: v }),
       ),
       canTurn &&
         choose(
-          t('Ask'),
+          t('Direction'),
           [
-            { value: 'written', label: t('As the cards are written'), hint: t('Front first; “:::” cards both ways') },
+            { value: 'written', label: t('As written'), hint: t('Front first; “:::” cards both ways') },
             { value: 'back', label: t('Back first') },
-            { value: 'both', label: t('Every card both ways') },
+            { value: 'both', label: t('Both ways') },
           ],
           o.way,
           (v) => set({ way: v }),
@@ -81,12 +81,12 @@ export function deckSettings(store, deck) {
       el(
         'div',
         null,
-        pick(t('New cards a day'), [{ value: null, label: t('No own limit') }, ...withNow(LIMITS, o.fresh).map((n) => ({ value: n, label: n ? tn(n, 'Up to {n}', 'Up to {n}') : t('None') }))], o.fresh, (v) => set({ fresh: v })),
+        pick(t('New cards per day'), [{ value: null, label: t('No deck limit') }, ...withNow(LIMITS, o.fresh).map((n) => ({ value: n, label: n ? tn(n, 'Up to {n}', 'Up to {n}') : t('None') }))], o.fresh, (v) => set({ fresh: v })),
         pick(
-          t('Order of new cards'),
+          t('New card order'),
           [
-            { value: 'note', label: t('As in the note') },
-            { value: 'mixed', label: t('Mixed') },
+            { value: 'note', label: t('Note order') },
+            { value: 'mixed', label: t('Random') },
           ],
           o.order,
           (v) => set({ order: v }),
@@ -108,13 +108,13 @@ export function allSettings(store) {
         'div',
         null,
         pick(
-          t('New cards a day'),
+          t('New cards per day'),
           withNow([...LIMITS, NO_LIMIT], store.newPerDay).map((n) => ({ value: n, label: n === 0 ? t('None') : n >= NO_LIMIT ? t('No limit') : num(n) })),
           store.newPerDay,
           store.setNewPerDay,
-          t('In all decks together'),
+          t('Total for all decks'),
         ),
-        pick(t('Cards to remember'), withNow(SHARES, store.keep).map((n) => ({ value: n, label: percent(n) })), store.keep, store.setKeep, t('More means knowing them better, and being asked more often')),
+        pick(t('Target retention'), withNow(SHARES, store.keep).map((n) => ({ value: n, label: percent(n) })), store.keep, store.setKeep, t('Higher values mean more reviews')),
       ),
     ],
     actions: close(),

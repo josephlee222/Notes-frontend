@@ -1,5 +1,5 @@
 // The side panel: which column the open note is in, and what else is there. Picking a column moves the note.
-import { animate, el, icon, keepFocus, oncePerFrame, refill, start, t, titleOf } from 'notes-kit';
+import { animate, button, el, icon, keepFocus, oncePerFrame, refill, start, t, titleOf } from 'notes-kit';
 import LOCK from 'notes-kit/icons/LockOutlined';
 import { notes, onContext, ui } from 'notes-sdk';
 import { columnOf, moveLabels, withLabels } from './board.js';
@@ -37,7 +37,7 @@ async function drawOthers() {
   const at = column && `${board.id}/${column.id}`;
   if (!column) {
     drawn = '';
-    const hint = board.columns.length ? t('Pick a column to put this note on the board.') : '';
+    const hint = board.columns.length ? t('Select a column to add this note') : '';
     refill(more, hint, () => (hint ? el('p', null, hint) : null));
     return;
   }
@@ -47,7 +47,7 @@ async function drawOthers() {
   const rest = list.filter((n) => n.id !== id);
   // (With the same cards it doesn't blink.)
   const others = () => rest.map((n) => el('button', { type: 'button', class: 'button', 'data-color': n.color || '', onclick: () => ui.openNote(n.id) }, n.locked && icon(LOCK), el('span', { class: 'label' }, titleOf(n))));
-  refill(more, JSON.stringify([at, column.name, rest.map((n) => [n.id, n.title])]), () => [el('h2', null, t('Also in {column}', { column: column.name })), rest.length ? el('div', { class: 'others' }, others()) : el('p', null, t('Nothing else yet.'))]);
+  refill(more, JSON.stringify([at, column.name, rest.map((n) => [n.id, n.title])]), () => [el('h2', null, t('Also in {column}', { column: column.name })), rest.length ? el('div', { class: 'others' }, others()) : el('p', null, t('No other cards'))]);
   if (at !== drawn) animate(more, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }]);
   drawn = at;
 }
@@ -72,7 +72,7 @@ async function load(now) {
     draw();
     await drawOthers();
   } catch (e) {
-    if (now.id === id && !note) where.replaceChildren(el('p', null, e.code === 'locked' ? t('Locked notes stay off the board.') : t("Couldn't read this note. It loads again when it changes.")));
+    if (now.id === id && !note) where.replaceChildren(...(e.code === 'locked' ? [el('p', null, t("Locked notes can't be added."))] : [el('p', null, t("Couldn't read note. Try again.")), button(t('Try again'), { class: 'tonal', onclick: () => load(now) })]));
   }
 }
 
@@ -89,7 +89,7 @@ async function move(column) {
     if (saved[0].id === id) note = { ...note, ...saved[0] };
   } catch (e) {
     if (was.id === id) note = was;
-    ui.toast(problem(e, t("Couldn't move the note. Try again.")));
+    ui.toast(problem(e, t("Couldn't move note. Try again.")));
   }
   saving = false;
   if (!note) return void load({ id }); // (another note is open by now)

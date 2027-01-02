@@ -34,7 +34,7 @@ export function PictureDialog({ open, close }) {
       close(`pictures/${name}`);
     } catch (e) {
       if (here.current) setBusy(false);
-      snack(e.code === 'too_big' ? t('No room for more pictures. Delete one in Details first.') : trouble(e, t("Can't read this picture. Try another one.")));
+      snack(e.code === 'too_big' ? t('Image storage full. Delete an image in Details.') : trouble(e, t("Couldn't read image. Try another one.")));
     }
   }
   const onDrop = (e) => {
@@ -43,7 +43,7 @@ export function PictureDialog({ open, close }) {
     take([...e.dataTransfer.files].find((f) => f.type.startsWith('image/')));
   };
   return (
-    <Sheet open={open} onClose={() => close()} title={t('Choose a picture')} width={520}>
+    <Sheet open={open} onClose={() => close()} title={t('Choose image')} width={520}>
       <Box
         onDragOver={(e) => (e.preventDefault(), setOver(true))}
         onDragLeave={(e) => e.currentTarget.contains(e.relatedTarget) || setOver(false)}
@@ -58,7 +58,7 @@ export function PictureDialog({ open, close }) {
           sx={{ aspectRatio: '1', borderRadius: '16px', border: '2px dashed', borderColor: over ? 'primary.main' : 'divider', bgcolor: over ? 'action.hover' : 'transparent', flexDirection: 'column', gap: 1, px: 1, transition: 'background-color 200ms', '&:hover': { bgcolor: 'action.hover' } }}
         >
           {busy ? <CircularProgress size={28} /> : <AddPhotoAlternateOutlined sx={{ fontSize: 28, color: 'text.secondary' }} />}
-          <Typography variant="body2" sx={{ fontWeight: 600, textAlign: 'center' }}>{busy ? t('Making it small…') : t('From this device')}</Typography>
+          <Typography variant="body2" sx={{ fontWeight: 600, textAlign: 'center' }}>{busy ? t('Resizing…') : t('Upload image')}</Typography>
         </ButtonBase>
         {names.map((name) => (
           <ButtonBase key={name} aria-label={name} onClick={() => close(`pictures/${name}`)} sx={{ aspectRatio: '1', borderRadius: '16px', overflow: 'hidden', bgcolor: 'action.hover', flexDirection: 'column', transition: 'box-shadow 200ms', '&:hover, &.Mui-focusVisible': { boxShadow: (theme) => `0 0 0 2px ${theme.palette.primary.main}` } }}>
@@ -68,7 +68,7 @@ export function PictureDialog({ open, close }) {
         ))}
       </Box>
       <Box sx={{ mt: 2.5 }}>
-        <LinearProgress variant="determinate" value={Math.min((used / PICTURES_MOST) * 100, 100)} aria-label={t('Room for pictures')} sx={{ height: 4, borderRadius: 1 }} />
+        <LinearProgress variant="determinate" value={Math.min((used / PICTURES_MOST) * 100, 100)} aria-label={t('Image storage')} sx={{ height: 4, borderRadius: 1 }} />
         <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 1 }}>
           {t('{used} of {limit} used', { used: sizeText(used), limit: sizeText(PICTURES_MOST) })}
         </Typography>

@@ -6,13 +6,13 @@
     "zh-Hans": "看板",
     "zh-Hant": "看板"
   },
-  "version": "2.2.0",
+  "version": "2.2.1",
   "hostApi": 2,
-  "summary": "Boards of your notes: columns, dates, checklists and labels",
+  "summary": "Boards for your notes, with dates, checklists and labels",
   "summary_localized": {
-    "ja": "ノートを並べるボード。列、日付、チェックリスト、ラベルで整理できます",
-    "zh-Hans": "用看板整理笔记：列、日期、清单和标签",
-    "zh-Hant": "用看板整理筆記：欄、日期、清單和標籤"
+    "ja": "ノートを整理するボード。日付、チェックリスト、ラベルに対応",
+    "zh-Hans": "用看板整理笔记，支持日期、清单和标签",
+    "zh-Hant": "用看板整理筆記，支援日期、清單和標籤"
   },
   "icon": "icon.svg",
   "entry": "index.html",

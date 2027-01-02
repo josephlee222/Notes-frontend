@@ -31,7 +31,7 @@ export const galleryItems = (samples) =>
 /** data.gallery: the items; keep(): runs after a change. */
 export function galleryMethods(data, keep) {
   const find = (id) => data.gallery.find((item) => item.id === id) || refuse('No longer shared', 'gone');
-  const own = (id) => (find(id).mine ? find(id) : refuse('Only its author can change it', 'not_yours'));
+  const own = (id) => (find(id).mine ? find(id) : refuse('Only the author can edit this', 'not_yours'));
   const view = ({ content: _content, ...item }) => item;
   return {
     'gallery.list'({ kind, query, mine = false, sort = 'popular', limit = 24, offset = 0 }) {
@@ -67,7 +67,7 @@ export function galleryMethods(data, keep) {
       if (!item.title.trim()) wrong('Add a title');
       const ownId = key == null ? `mine-${Date.now().toString(36)}-${data.gallery.length}` : `mine-${key}`;
       const was = id == null ? data.gallery.find((one) => one.id === ownId) : own(id);
-      if (!was && data.gallery.filter((one) => one.mine).length >= ITEMS_MOST) refuse("You've shared too many. Stop sharing one first.", 'gallery_full');
+      if (!was && data.gallery.filter((one) => one.mine).length >= ITEMS_MOST) refuse('Sharing limit reached. Stop sharing one first.', 'gallery_full');
       const at = time(Date.now());
       const now = { takes: 0, created_at: at, id: ownId, author: MY_NAME, mine: true, ...was, ...item, revision: (was?.revision || 0) + 1, size, made_with: version, updated_at: at };
       if (was) data.gallery.splice(data.gallery.indexOf(was), 1, now);

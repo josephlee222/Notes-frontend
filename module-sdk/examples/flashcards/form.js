@@ -20,8 +20,8 @@ export function cardsForm({ title, named = false, action, save, onClose, start =
     const { cards, odd } = read();
     submit.disabled = !cards.length && !name?.value.trim();
     found.textContent = !text.value.trim()
-      ? t('One card on each line: question :: answer. You can also paste two columns from a spreadsheet.')
-      : list([tn(asks(cards).length, '{n} card', '{n} cards'), odd.length && tn(odd.length, '{n} line has no “::” yet', '{n} lines have no “::” yet')]);
+      ? t('One card per line: question :: answer. You can also paste two spreadsheet columns.')
+      : list([tn(asks(cards).length, '{n} card', '{n} cards'), odd.length && tn(odd.length, '{n} line without “::”', '{n} lines without “::”')]);
   };
   // (Not on every letter: a file can bring thousands of lines.)
   let soon = 0;
@@ -43,11 +43,11 @@ export function cardsForm({ title, named = false, action, save, onClose, start =
       count();
       text.focus();
     } catch {
-      ui.toast(t("Couldn't read this file. Try a text or CSV file."));
+      ui.toast(t("Couldn't read file. Try a text or CSV file."));
     }
   };
-  const name = named ? el('input', { type: 'text', maxLength: 200, placeholder: t('Name, like French words'), 'aria-label': t('Name'), oninput: count, onkeydown: (e) => isEnter(e) && (e.preventDefault(), text.focus()) }) : null;
-  const text = el('textarea', { rows: 6, placeholder: example(), 'aria-label': t('Cards, one on each line'), spellcheck: 'false', dir: 'auto', oninput: countSoon }, start);
+  const name = named ? el('input', { type: 'text', maxLength: 200, placeholder: t('Name, e.g. French words'), 'aria-label': t('Name'), oninput: count, onkeydown: (e) => isEnter(e) && (e.preventDefault(), text.focus()) }) : null;
+  const text = el('textarea', { rows: 6, placeholder: example(), 'aria-label': t('Cards, one per line'), spellcheck: 'false', dir: 'auto', oninput: countSoon }, start);
   const found = el('p', { class: 'note', role: 'status' });
   const submit = button(action, { type: 'submit', class: 'primary' });
   const file = el('input', { type: 'file', hidden: true, accept: '.txt,.csv,.tsv,.md,text/plain,text/csv,text/tab-separated-values', onchange: open });
@@ -59,7 +59,7 @@ export function cardsForm({ title, named = false, action, save, onClose, start =
     text,
     found,
     file,
-    el('div', { class: 'form-foot' }, button(t('Open a file'), { icon: UPLOAD, class: 'text file', onclick: () => file.click() }), button(t('Cancel'), { class: 'text', onclick: onClose }), submit),
+    el('div', { class: 'form-foot' }, button(t('Import file'), { icon: UPLOAD, class: 'text file', onclick: () => file.click() }), button(t('Cancel'), { class: 'text', onclick: onClose }), submit),
   );
   const form = el(
     'form',

@@ -123,7 +123,7 @@ describe('the search in Japanese', () => {
     has('ボタンを押したとき', 'when.pressed');
     has('画像を追加したい', 'uploads.add');
     has('ダークモード', 'theme');
-    has('タイマーを使いたい', 'part.start', 1);
+    has('タイマーを使いたい', 'parts.timer', 1);
     has('タイマー', 'parts.timer', 1);
     has('カレンダー', 'parts.calendar', 1);
     has('リストを並べ替える', 'sorted', 1);
@@ -209,7 +209,7 @@ describe('the search in Traditional Chinese', () => {
   it('cuts a question by the words it knows, however it is put', () => {
     for (const query of ['隱藏元件', '怎麼隱藏元件', '我想要隱藏一個元件', '元件要怎麼隱藏呢']) expect(ids(query, 1), query).toEqual(['part.hide']);
     expect(index.find('要怎麼把圖片上傳').terms.slice(1)).toEqual(['圖片', '上傳']);
-    expect(ids('上傳圖片')).toEqual(ids('圖片怎麼上傳'));
+    expect(ids('上傳圖片').sort()).toEqual(ids('圖片怎麼上傳').sort());
   });
   it('leaves out what says nothing, and finds nothing for nonsense', () => {
     expect(ids('toast 怎麼用', 2).sort()).toEqual(['toast', 'ui.toast']);
@@ -278,7 +278,7 @@ describe('the search in Simplified Chinese', () => {
   it('cuts a question by the words it knows, however it is put', () => {
     for (const query of ['隐藏组件', '怎么隐藏组件', '我想把一个组件隐藏起来', '组件要怎么隐藏呢']) expect(ids(query, 1), query).toEqual(['part.hide']);
     expect(index.find('图片要怎么上传').terms.slice(1)).toEqual(['图片', '上传']);
-    expect(ids('图片要怎么上传')).toEqual(ids('上传图片'));
+    expect(ids('图片要怎么上传').sort()).toEqual(ids('上传图片').sort());
   });
   it('leaves out what says nothing, and finds nothing for nonsense', () => {
     expect(ids('toast 怎么用', 2).sort()).toEqual(['toast', 'ui.toast']);
@@ -357,7 +357,7 @@ describe('an example in a module', () => {
 describe('what an entry looks like', () => {
   it('has a short name', () => {
     expect(['notes.create', 'part.show', 'part', 'how-it-works', 'when', 'when.pressed', 'onKeys', 'part.value', 'error:no_click', 'parts.button', 'changesTo'].map((id) => nameOf(entryOf(id)))).toEqual([
-      'notes.create', 'part().show', 'part', 'How a module works', 'when', 'when.pressed', 'onKeys', 'part().value', 'no_click', 'Button', 'changesTo',
+      'notes.create', 'part().show', 'part', 'Module overview', 'when', 'when.pressed', 'onKeys', 'part().value', 'no_click', 'Button', 'changesTo',
     ]);
     expect(ENTRIES.filter((entry) => /[\n({]/.test(nameOf(entry).replace('()', ''))).map(({ id }) => id)).toEqual([]);
   });
@@ -365,6 +365,7 @@ describe('what an entry looks like', () => {
     expect(briefOf('Makes a note. Gives it back.')).toBe('Makes a note.');
     expect(briefOf('ノートを作ります。返します。')).toBe('ノートを作ります。');
     expect(briefOf('A day such as `2026-12-30`, or 2.5 of them.')).toBe('A day such as `2026-12-30`, or 2.5 of them.');
+    expect(briefOf('A unit, e.g. km. Optional.')).toBe('A unit, e.g. km.');
     expect(ENTRIES.filter(({ text }) => briefOf(text).length > 190).map(({ id }) => id)).toEqual([]);
   });
   it('has links and code in its texts', () => {

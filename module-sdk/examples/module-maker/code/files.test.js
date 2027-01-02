@@ -26,7 +26,7 @@ describe('the files of a module', () => {
     expect(wrongName(p, 'main.js')).toContain('already');
     expect(wrongName(p, 'kit.js')).toContain('already');
     expect(wrongName(p, 'kit.css')).toContain('already');
-    expect(wrongName(p, 'a.html')).toContain('ends in');
+    expect(wrongName(p, 'a.html')).toContain('end in');
     expect(wrongName(p, 'a/b.js')).toContain('letters');
   });
   it('are followed by those that import them', () => {

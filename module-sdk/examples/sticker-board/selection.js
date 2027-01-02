@@ -20,7 +20,7 @@ const AWAY = 14; // between the outline and the buttons
 export function createSelection({ canvas, run, room }) {
   const handle = el('span', { class: 'handle', 'aria-hidden': 'true' }, icon(PULL));
   const outline = el('div', { class: 'outline', hidden: true }, handle);
-  const tools = el('div', { class: 'float tools-of', role: 'group', 'aria-label': t('What to do with it'), hidden: true });
+  const tools = el('div', { class: 'float tools-of', role: 'group', 'aria-label': t('Item actions'), hidden: true });
   const node = el('div', { class: 'over' }, outline, tools);
   let id = null;
   let quiet = false;
@@ -34,8 +34,8 @@ export function createSelection({ canvas, run, room }) {
       ...own.map((x) => one(x.id, x.icon, x.label, { own: x, on: x.on })),
       kind.flips && one('flip', FLIP, t('Mirror')),
       one('copy', COPY, t('Duplicate')),
-      one('front', FRONT, t('To the front')),
-      one('back', BACK, t('To the back')),
+      one('front', FRONT, t('Bring to front')),
+      one('back', BACK, t('Send to back')),
       one('delete', DELETE, t('Remove')),
     ];
     keepFocus(tools, () => {

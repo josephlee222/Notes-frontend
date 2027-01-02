@@ -51,7 +51,7 @@ export function screenFrom(raw, { icon, before, say }) {
       // (Empty words are as good as none, but for those that a new part has: "empty": "" of a list says that nothing is to stand there.)
       if (value === '' && (!prop.start || (was && !(prop.key in was.props)))) continue;
       if (value !== undefined) props[(from || prop).key] = value;
-      else if (prop.kind !== 'icon') say(name, t('“{name}” can\'t be “{value}”', { name: prop.key, value: shown(v) }));
+      else if (prop.kind !== 'icon') say(name, t('Invalid value for “{name}”: “{value}”', { name: prop.key, value: shown(v) }));
     }
     for (const { key, kind, start } of known) if (STARTS.includes(kind) && start != null && !(key in props) && !(was && !(key in was.props))) props[key] = start;
     // (What was there before and isn't known here comes from a newer maker.)
@@ -66,7 +66,7 @@ export function screenFrom(raw, { icon, before, say }) {
       const inside = partsFrom(parts ?? children, deep + 1);
       const is = partNamed(given ?? 'column');
       if (!is) {
-        say(text(name), t('No kind of part “{type}”', { type: shown(given) }));
+        say(text(name), t('Unknown component “{type}”', { type: shown(given) }));
         return inside;
       }
       const kind = kindOf(is.type);
@@ -74,7 +74,7 @@ export function screenFrom(raw, { icon, before, say }) {
       const was = old?.type === is.type ? old : null;
       const part = { type: is.type, name: text(name) || nameFrom(wordsOf(raw), is.type), props: propsFrom(is.type, text(name), { ...(is.look && { look: is.look }), ...flat, ...(isObject(props) && props) }, was) };
       if (kind.holds) return [{ ...part, parts: inside }];
-      if (inside.length) say(part.name, t("“{part}” can't hold parts. They are below it now.", { part: is.type }));
+      if (inside.length) say(part.name, t("“{part}” can't contain components. Moved below it.", { part: is.type }));
       return [part, ...inside];
     });
   }

@@ -8,7 +8,7 @@ import { DataThere } from './DataThere.jsx';
 import { roomForPictures } from './pictures.js';
 
 /** Someone saved it with a newer maker. */
-export const sayNewer = (name) => snack(t('“{name}” is too new. Reload the app.', { name }));
+export const sayNewer = (name) => snack(t('“{name}” needs a newer version. Reload the app.', { name }));
 
 /** Those of `names` that get another name when this comes: ['count2']. */
 const namesApart = (project, own, to, names, code) => {
@@ -18,9 +18,9 @@ const namesApart = (project, own, to, names, code) => {
 async function asksToTurn(project, screens, name) {
   const [screen] = screens;
   return confirm({
-    title: screen === 'shared' ? t('Turn the shared functions into code?') : t('Turn “{screen}” into code?', { screen: screenTitle(project, screen) }),
-    text: t('“{name}” needs code. Nothing else changes, and Undo brings the blocks back.', { name }),
-    ok: t('Go on in code'),
+    title: screen === 'shared' ? t('Convert shared functions to code?') : t('Convert “{screen}” to code?', { screen: screenTitle(project, screen) }),
+    text: t('“{name}” requires code. Undo restores the blocks.', { name }),
+    ok: t('Convert to code'),
   });
 }
 
@@ -42,7 +42,7 @@ export async function putIn({ key, editor, show, undo }, { own: id, name, from }
     if (turnsToCode(project, own, to(project)).length) own = inBlocks(project, own, to(project), (await import('../blocks/read/index.js')).withBlocks);
   } catch (e) {
     if (e?.code === 'gone') readParts(); // (the list still had it)
-    return void snack(trouble(e, t("Couldn't load this. Try again."), { gone: t('“{name}” was deleted on another device.', { name }) }));
+    return void snack(trouble(e, t("Couldn't load. Try again."), { gone: t('“{name}” deleted on another device', { name }) }));
   }
   onFetched?.();
 
@@ -64,6 +64,6 @@ export async function putIn({ key, editor, show, undo }, { own: id, name, from }
   });
   const after = editor.project;
   const isLess = unknown.parts || unknown.blocks || left.unread;
-  snack(left.pictures.length ? t('Added “{name}” without its pictures: no room left', { name }) : isLess ? t("Added “{name}” without what can't be read", { name }) : t('Added “{name}”', { name }), { undo: () => editor.project === after && undo() });
+  snack(left.pictures.length ? t('“{name}” added without images: storage full', { name }) : isLess ? t('“{name}” added without unreadable content', { name }) : t('“{name}” added', { name }), { undo: () => editor.project === after && undo() });
   return true;
 }

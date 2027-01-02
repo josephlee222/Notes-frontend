@@ -23,7 +23,7 @@ function ChangeSheet({ open, close, talk }) {
   useEffect(() => void problemsNow(it), []); // eslint-disable-line react-hooks/exhaustive-deps -- (what was changed a moment ago is in it, too)
   const wrong = useMemo(() => problems.filter(({ level }) => level !== 'hint'), [problems]);
   const other = LANGUAGES.find((language) => ![project.language, ...project.languages].includes(language));
-  const examples = [t('Make it look nicer'), t('Make it simpler'), other && t('Translate it into {language}', { language: languageName(other) })].filter(Boolean);
+  const examples = [t('Improve the design'), t('Simplify the module'), other && t('Translate into {language}', { language: languageName(other) })].filter(Boolean);
 
   function take({ project: next }) {
     change(next);
@@ -36,8 +36,8 @@ function ChangeSheet({ open, close, talk }) {
   return (
     <TalkSheet
       {...{ open, close, talk, take }}
-      title={t('Change it with an AI app')}
-      first={t('Copy the request. The whole module is in it.')}
+      title={t('Edit with AI')}
+      first={t('Copy the prompt. It contains the whole module.')}
       canAsk={!!wish.trim() || (fix && wrong.length > 0)}
       requestOf={({ changeRequest }, state) => changeRequest(project, { wish: state.wish, problems: state.fix ? wrong : [] })}
       base={project}
@@ -46,8 +46,8 @@ function ChangeSheet({ open, close, talk }) {
       canTake={({ changes }) => changes.length > 0}
       takes={t('Apply')}
     >
-      <Wish label={t('What should change?')} examples={examples} value={wish} onChange={(text) => talk.set({ wish: text })} />
-      {wrong.length > 0 && <SwitchRow label={t('Fix problems')} note={tn(wrong.length, '{n} thing', '{n} things')} checked={fix} onChange={(on) => talk.set({ fix: on })} sx={{ mt: 1.5 }} />}
+      <Wish label={t('Requested changes')} examples={examples} value={wish} onChange={(text) => talk.set({ wish: text })} />
+      {wrong.length > 0 && <SwitchRow label={t('Fix issues')} note={tn(wrong.length, '{n} issue', '{n} issues')} checked={fix} onChange={(on) => talk.set({ fix: on })} sx={{ mt: 1.5 }} />}
     </TalkSheet>
   );
 }

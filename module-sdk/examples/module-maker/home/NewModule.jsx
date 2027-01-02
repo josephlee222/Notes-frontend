@@ -27,7 +27,7 @@ export function NewModule({ open, close, project, isCopy }) {
       close(await createFrom({ ...project, color, icon }, name.trim(), { isCopy }));
     } catch (e) {
       setBusy(false);
-      snack(trouble(e, t("Couldn't create it. Try again.")));
+      snack(trouble(e, t("Couldn't create module. Try again.")));
     }
   }
   const choose = async () => {
@@ -49,7 +49,7 @@ export function NewModule({ open, close, project, isCopy }) {
       }
     >
       <Box sx={{ display: 'flex', gap: 2.5, alignItems: 'flex-start' }}>
-        <ButtonBase aria-label={t('Choose an icon')} title={t('Choose an icon')} onClick={choose} sx={{ borderRadius: '20px', flex: 'none', mt: '4px', position: 'relative' }}>
+        <ButtonBase aria-label={t('Choose icon')} title={t('Choose icon')} onClick={choose} sx={{ borderRadius: '20px', flex: 'none', mt: '4px', position: 'relative' }}>
           <Tile color={color} icon={icon?.d} size={72} sx={{ transition: 'background-color 200ms' }} />
           <Box aria-hidden sx={{ position: 'absolute', right: -6, bottom: -6, width: 26, height: 26, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: 'background.paper', color: 'text.secondary', border: 1, borderColor: 'divider' }}>
             <EditOutlined sx={{ fontSize: 15 }} />
@@ -59,7 +59,7 @@ export function NewModule({ open, close, project, isCopy }) {
           label={t('Name')}
           value={name}
           onChange={setName}
-          error={taken && !busy && t('There is one with this name already')}
+          error={taken && !busy && t('Name already in use')}
           autoFocus={wide} // (On a phone the keyboard would be over half of the sheet before anyone has seen it.)
           onFocus={(e) => {
             // (The name is there to be written over.)

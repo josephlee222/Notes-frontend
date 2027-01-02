@@ -22,23 +22,23 @@ export function About({ item, project, isLess, children }) {
   const asks = useMemo(() => permissionsOf(project).map((id) => ({ id, ...permissionOf(id) })), [project]);
   const sites = project.network.map((site) => site.replace(/^https:\/\//, ''));
   const began = startedFrom(project);
-  const lines = [t('Shared on {day}', { day: sharedOn(item) }), commas(item.languages.map(languageName)), began && (began.by ? t('Started from “{name}” by {by}', began) : t('Started from “{name}”', began))].filter(Boolean);
+  const lines = [t('Shared on {day}', { day: sharedOn(item) }), commas(item.languages.map(languageName)), began && (began.by ? t('Based on “{name}” by {by}', began) : t('Based on “{name}”', began))].filter(Boolean);
   return (
     <>
       {about.text && <Typography lang={about.lang} sx={{ my: 2, whiteSpace: 'pre-line', overflowWrap: 'anywhere', ...written(about.lang) }}>{about.text}</Typography>}
       {children && <Box sx={{ mt: 2 }}>{children}</Box>}
-      {item.hidden && <Note>{t("An admin hid this. Others can't see it.")}</Note>}
-      {isLess && <Note>{t('Parts of it need a newer module maker.')}</Note>}
+      {item.hidden && <Note>{t('Hidden by admin. Not visible to others.')}</Note>}
+      {isLess && <Note>{t('Some features need a newer module maker.')}</Note>}
       {asks.length + sites.length > 0 && (
         <>
-          <GroupName sx={{ mt: 3, mb: 0.5 }}>{t('What it asks for')}</GroupName>
+          <GroupName sx={{ mt: 3, mb: 0.5 }}>{t('Permissions')}</GroupName>
           <Rows>
             {asks.map(({ id, icon, name, about: text }) => <Row key={id} title={name} {...{ icon, text }} />)}
             {sites.length > 0 && <Row icon={PublicOutlined} color="warning.main" strong="warning.main" title={t('Websites')} text={commas(sites)} />}
           </Rows>
         </>
       )}
-      <GroupName sx={{ mt: 2.5, mb: 0.5 }}>{t('About it')}</GroupName>
+      <GroupName sx={{ mt: 2.5, mb: 0.5 }}>{t('Details')}</GroupName>
       {lines.map((line) => <Typography key={line} variant="body2" sx={{ py: 0.5, overflowWrap: 'anywhere' }}>{line}</Typography>)}
     </>
   );

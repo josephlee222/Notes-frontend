@@ -16,15 +16,15 @@ export const Original = memo(function Original({ one: { text, one, where }, lang
     const to = (use) => setView(placeOfUse(project, use, text));
     if (where.length === 1) return to(where[0]);
     const nameOf = (use) => [nameOfUse(use), use.screen || ['blocks', 'code', 'screen'].includes(use.kind) ? (use.name?.includes?.('.') ? use.name : screenTitle(project, use.screen ?? use.name)) : null].filter(Boolean).join(' · ');
-    return openMenu(e, where.map((use) => ({ label: nameOf(use), hint: use.screen ? use.name : undefined, onPick: () => to(use) })), { label: t('Where it is used') });
+    return openMenu(e, where.map((use) => ({ label: nameOf(use), hint: use.screen ? use.name : undefined, onPick: () => to(use) })), { label: t('Used in') });
   };
   return (
     <div role={role} className="from">
       <div className="original" lang={language} style={written(language)}>
         {text.split(HOLE).map((piece, i) => (i % 2 ? <i key={i}>{piece}</i> : piece))}
-        {one && <span className="one">{t('For 1: {text}', { text: one })}</span>}
+        {one && <span className="one">{t('Singular: {text}', { text: one })}</span>}
       </div>
-      <ButtonBase className="where" onClick={go} aria-haspopup={where.length > 1 ? 'menu' : undefined} aria-label={t('{place}: go there', { place: commas(names) })}>
+      <ButtonBase className="where" onClick={go} aria-haspopup={where.length > 1 ? 'menu' : undefined} aria-label={t('Go to {place}', { place: commas(names) })}>
         <span>{names[0]}</span>
         {names.length + where.length > 2 && <span>&nbsp;+{where.length - 1}</span>}
       </ButtonBase>

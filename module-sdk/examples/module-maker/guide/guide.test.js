@@ -116,10 +116,10 @@ describe('how it hangs together', () => {
   });
   it('has what each kind of entry needs', () => {
     const wrong = [];
-    for (const { id, kind, title, text, code, body, example, params = [], gives, permission, server, errors = [] } of ENTRIES) {
+    for (const { id, kind, title, text, code, body, example, params = [], gives, permission, server, errors = [], auto } of ENTRIES) {
       if (kind === 'topic' && !(title && body?.length)) wrong.push(`${id}: no title or nothing to read`);
       if (kind !== 'topic' && !code) wrong.push(`${id}: no code`);
-      if (typeof text !== 'string' || !/[.?!:)]$/.test(text)) wrong.push(`${id}: ${text}`);
+      if (typeof text !== 'string' || !(auto ? text : /[.?!:)]$/.test(text))) wrong.push(`${id}: ${text}`);
       if (['method', 'value', 'command'].includes(kind) && !example) wrong.push(`${id}: no example`);
       if (params.some((one) => !one.name || !one.type || !one.text)) wrong.push(`${id}: a param without words`);
       // All that is between the brackets is explained.

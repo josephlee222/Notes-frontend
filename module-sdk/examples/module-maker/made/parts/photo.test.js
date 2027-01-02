@@ -46,7 +46,7 @@ const upload = () => {
 
 describe('a photo', () => {
   it('asks for a picture, and has the small copy of the one there is', async () => {
-    expect((await setUp()).names()).toEqual(['Add a picture', 'Take a photo']);
+    expect((await setUp()).names()).toEqual(['Add image', 'Take a photo']);
     const { names, src, el } = await setUp(CAT);
     expect([names(), src(), el.querySelector('img').alt]).toEqual([['Change', 'Remove'], `${CAT}?w=960`, 'Cover']);
   });
@@ -68,7 +68,7 @@ describe('a photo', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:picked');
   });
   it('goes back to the one before when it fails, and says why', async () => {
-    for (const [error, words] of [[new Error('x'), "Couldn't add this picture."], [Object.assign(new Error('x'), { code: 'quota_full' }), 'Your storage is full.']]) {
+    for (const [error, words] of [[new Error('x'), "Couldn't add this picture."], [Object.assign(new Error('x'), { code: 'quota_full' }), 'Storage full']]) {
       const end = upload();
       const { pick, src, data, heard } = await setUp(CAT);
       pick();
@@ -84,7 +84,7 @@ describe('a photo', () => {
     const { button, names, data, src, heard } = await setUp(CAT);
     button('Remove').focus();
     button('Remove').click();
-    expect([data.cover, src(), names(), document.activeElement.textContent, document.querySelector('.snack span').textContent]).toEqual(['', null, ['Add a picture', 'Take a photo'], 'Add a picture', 'Picture removed']);
+    expect([data.cover, src(), names(), document.activeElement.textContent, document.querySelector('.snack span').textContent]).toEqual(['', null, ['Add image', 'Take a photo'], 'Add image', 'Picture removed']);
     document.querySelector('.snack button').click();
     await soon();
     expect([data.cover, src(), heard()]).toEqual([CAT, `${CAT}?w=960`, ['', CAT]]);
@@ -109,7 +109,7 @@ describe('a photo', () => {
     expect([names(), drag('dragover')]).toEqual([[], false]);
     const canvas = await setUp('', {}, { design: true });
     canvas.pick();
-    expect([canvas.names(), canvas.el.querySelectorAll('button:not([tabindex="-1"])').length, sdk.add.mock.calls.length]).toEqual([['Add a picture', 'Take a photo'], 0, 0]);
+    expect([canvas.names(), canvas.el.querySelectorAll('button:not([tabindex="-1"])').length, sdk.add.mock.calls.length]).toEqual([['Add image', 'Take a photo'], 0, 0]);
   });
   it('says that a picture is not there any more, and can still be changed', async () => {
     const { el, src, names, data, update } = await setUp(CAT);

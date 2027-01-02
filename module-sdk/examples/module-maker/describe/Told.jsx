@@ -17,8 +17,8 @@ export function Told({ told }) {
   if (!told.length) return null;
   const shown = all ? told : told.slice(0, MOST);
   return (
-    <Box component="section" aria-label={t('What to look at')} sx={{ mt: 2 }}>
-      <GroupName sx={{ mb: 1 }}>{t('What to look at')}</GroupName>
+    <Box component="section" aria-label={t('Issues')} sx={{ mt: 2 }}>
+      <GroupName sx={{ mb: 1 }}>{t('Issues')}</GroupName>
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, border: 1, borderColor: 'divider', borderRadius: '14px' }}>
         {shown.map(({ level, text, where }, i) => (
           <Box component="li" key={i} sx={{ display: 'flex', gap: 1.5, px: 1.5, py: 1, '& + &': { borderTop: 1, borderColor: 'divider' } }}>

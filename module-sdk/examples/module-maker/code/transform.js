@@ -114,7 +114,7 @@ export function prepare(files, { guard = true, marks = null, whole = WHOLE } = {
       const ring = way.slice(way.indexOf(path));
       cycles.push(ring);
       const last = ring.at(-1);
-      errors.push({ path: last, ...lineAt(files.get(last), scripts.get(last).needs.find((n) => n.path === path).at), text: t('These files import each other: {files}. Put what both need into another file.', { files: [...ring, path].join(' → ') }) });
+      errors.push({ path: last, ...lineAt(files.get(last), scripts.get(last).needs.find((n) => n.path === path).at), text: t('Circular import: {files}. Move shared code to another file.', { files: [...ring, path].join(' → ') }) });
       return false;
     }
     if (is) return is === 'done';
@@ -131,7 +131,7 @@ export function prepare(files, { guard = true, marks = null, whole = WHOLE } = {
 
 /** Why something can't be imported, in plain words. */
 export function wrongImport(source) {
-  if (/^(?:https?:)?\/\//.test(source)) return t('No code from other websites: “{name}”', { name: source });
-  if (!/^\.{0,2}\//.test(source)) return t("“{name}” can't be imported, only files such as ./kit.js", { name: source });
-  return t('There is no file “{name}” in this module', { name: source.replace(/^\.?\//, '') });
+  if (/^(?:https?:)?\/\//.test(source)) return t("Can't import from websites: “{name}”", { name: source });
+  if (!/^\.{0,2}\//.test(source)) return t("Can't import “{name}”: only files, e.g. ./kit.js", { name: source });
+  return t('File “{name}” not found', { name: source.replace(/^\.?\//, '') });
 }

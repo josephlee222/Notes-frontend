@@ -42,7 +42,7 @@ function draw() {
   drawn = code;
   const items = linesOf(code);
   rows = typing ? aroundTyping(items) : match(rows, items);
-  const hint = items.every((item) => !item.raw.trim()) ? t('Write a sum, like 3 * 4.50 or Rent = 1200') : '';
+  const hint = items.every((item) => !item.raw.trim()) ? t('e.g. 3 * 4.50 or Rent = 1200') : '';
   unsure = false;
   rows.forEach((row, i) => update(row, items[i], i ? '' : hint));
   const nodes = rows.map((row) => row.node);
@@ -50,9 +50,9 @@ function draw() {
   root.classList.toggle('editable', editable());
   const long = code.length > MOST_LINES && code.split('\n').length > MOST_LINES;
   more.hidden = !long;
-  more.textContent = long ? t('Only the first {n} lines show here.', { n: count(MOST_LINES) }) : '';
+  more.textContent = long ? t('Showing first {n} lines', { n: count(MOST_LINES) }) : '';
   add.hidden = !editable() || !!hint || long;
-  add.lastChild.textContent = t('Add a line');
+  add.lastChild.textContent = t('Add line');
   setTabStop();
 }
 
@@ -151,7 +151,7 @@ function showResult(row) {
   set(result, 'aria-label', t('Copy {result}', { result: row.shown }));
   set(result, 'title', t('Copy'));
   // What is wrong is said once, under the line where it is.
-  const why = !row.loud ? '' : because ? t('“{name}” doesn’t work out', { name: because }) : troubleText(error);
+  const why = !row.loud ? '' : because ? t('Error in “{name}”', { name: because }) : troubleText(error);
   if (mark.title === why) return;
   mark.hidden = !why;
   mark.title = why;
@@ -174,7 +174,7 @@ function setTabStop() {
 const rowOf = (node) => node.closest?.('.line')?.row || null;
 
 function copy({ says }) {
-  toast(copyText(plainText(says.value, words())) ? t('Copied') : t('Couldn’t copy it'));
+  toast(copyText(plainText(says.value, words())) ? t('Copied') : t("Couldn't copy"));
 }
 
 // ---- Changes ---------------------------------------------------------------------------------------------------------
@@ -191,7 +191,7 @@ const changes = changesTo({
     history.lost();
     draw();
     change.back?.();
-    toast(change.back ? t('Couldn’t save that. What you typed is still here.') : t('Couldn’t save that. Try again.'));
+    toast(change.back ? t("Couldn't save. Your text is kept.") : t("Couldn't save. Try again."));
     keep();
   },
 });

@@ -162,7 +162,7 @@ it('say that something isn’t saved only when it isn’t', async () => {
   app.answers['storage.set'] = () => refused('storage_full');
   await act(async () => kept.now.set({ sort: 'b' }));
   await soon(700);
-  expect(shown().snack.props.text).toMatch('There is no room left');
+  expect(shown().snack.props.text).toMatch('Module storage full');
   const { id } = shown().snack;
   await act(async () => kept.now.set({ sort: 'c' })); // (nothing tries that again by itself: so each time)
   await soon(700);
@@ -194,7 +194,7 @@ it('let go of a question with a mistake in it, and keep the page', async () => {
     throw new Error('a mistake');
   });
   await soon();
-  expect([await asked, shown().snack.props.text]).toEqual([null, 'Something went wrong']);
+  expect([await asked, shown().snack.props.text]).toEqual([null, 'Unexpected error']);
   await act(async () => root.unmount());
   vi.restoreAllMocks();
 });

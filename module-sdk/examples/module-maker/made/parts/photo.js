@@ -25,7 +25,7 @@ export const photo = {
     const image = el('img', { draggable: false, onerror: () => ((broken = true), draw()) });
     const missing = el('span', { class: 'missing' }, icon(IMAGE));
     const spinner = el('div', { class: 'spinner' });
-    const pick = el('button', { type: 'button', class: 'add', 'aria-label': own('Add a picture'), ...still, onclick: () => file.click() }, icon(CHANGE), el('span', null, own('Add a picture')));
+    const pick = el('button', { type: 'button', class: 'add', 'aria-label': own('Add image'), ...still, onclick: () => file.click() }, icon(CHANGE), el('span', null, own('Add image')));
     const shoot = button(own('Take a photo'), { class: 'text shoot', ...still, onclick: () => camera.click() });
     const empty = el('div', { class: 'empty' }, pick, shoot);
     const tools = el('div', { class: 'on-it' }, button(own('Change'), { icon: CHANGE, round: true, ...still, onclick: () => file.click() }), button(own('Remove'), { icon: REMOVE, round: true, ...still, onclick: remove }));

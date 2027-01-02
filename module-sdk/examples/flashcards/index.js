@@ -19,7 +19,7 @@ const MORE = 10; // new cards the last screen offers on top of today's
 
 // (hold: drawing makes new buttons.)
 const drawSoon = oncePerFrame(() => draw(), { hold: true });
-const unsaved = () => (store.problem ? trouble(store.problem, t("Your answers aren't saved yet. Trying again…")) : '');
+const unsaved = () => (store.problem ? trouble(store.problem, t('Not saved yet. Retrying…')) : '');
 const store = createStore({
   notes,
   storage,
@@ -160,7 +160,7 @@ async function begin(decks, key, { extra = 0, only = null, practice = false } = 
     study.unsaved(unsaved());
     root.removeAttribute('aria-busy');
   } catch (e) {
-    if (mine === turn) ui.toast(trouble(e, t("Couldn't open the cards. Try again.")));
+    if (mine === turn) ui.toast(trouble(e, t("Couldn't open cards. Try again.")));
   }
   if (mine !== turn) return;
   ctx.opening = null;

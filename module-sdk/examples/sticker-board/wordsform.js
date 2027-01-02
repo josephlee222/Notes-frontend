@@ -24,7 +24,7 @@ export function askWords(item) {
   let { style, colour } = item || last;
   let on = () => {};
   const example = t('Hello!');
-  const field = el('textarea', { rows: 3, maxlength: MOST_LETTERS, placeholder: t('Write something'), 'aria-label': t('Words'), 'data-focus': true }, item?.text || '');
+  const field = el('textarea', { rows: 3, maxlength: MOST_LETTERS, placeholder: t('Enter text'), 'aria-label': t('Text'), 'data-focus': true }, item?.text || '');
   const preview = el('div', { class: 'preview', 'aria-hidden': 'true' });
   const styles = STYLES.map((s) => el('button', { type: 'button', class: 'style', onclick: () => ((style = s.id), draw()) }, el('span', { class: 'sample', 'aria-hidden': 'true' }), el('span', null, t(s.name))));
   const colours = SHEETS.map((c) => el('button', { type: 'button', class: 'dot', 'aria-label': t(c.name), title: t(c.name), style: { '--dot': c.strong }, onclick: () => ((colour = c.id), draw()) }));
@@ -42,9 +42,9 @@ export function askWords(item) {
   }
   field.addEventListener('input', draw);
   const done = dialog({
-    title: item ? t('Change the words') : t('Add words'),
+    title: item ? t('Edit text') : t('Add text'),
     name: 'writing',
-    body: [preview, el('div', { class: 'field' }, field), el('div', { class: 'styles', role: 'group', 'aria-label': t('Written on') }, styles), el('div', { class: 'row colours', role: 'group', 'aria-label': t('Colour') }, colours)],
+    body: [preview, el('div', { class: 'field' }, field), el('div', { class: 'styles', role: 'group', 'aria-label': t('Style') }, styles), el('div', { class: 'row colours', role: 'group', 'aria-label': t('Colour') }, colours)],
     actions: [
       { label: t('Cancel'), value: null },
       { label: item ? t('Save') : t('Add'), primary: true, value: () => (read().trim() ? { text: read(), style, colour } : undefined) },

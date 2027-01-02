@@ -72,11 +72,11 @@ const IF = {
     addLine(block, t(known.text), known.args, { more: [plus(t('Add “else” or “else if”'), IF.more)] });
     block.appendStatementInput('DO0');
     for (let i = 1; i <= elseif; i++) {
-      addLine(block, t('else if %1'), [{ input: `IF${i}`, is: 'yesno' }], { more: [minus(t('Take this part away'), () => reshape(block, { ...block.parts, elseif: elseif - 1 }, without('IF', i, 'DO')))] });
+      addLine(block, t('else if %1'), [{ input: `IF${i}`, is: 'yesno' }], { more: [minus(t('Remove branch'), () => reshape(block, { ...block.parts, elseif: elseif - 1 }, without('IF', i, 'DO')))] });
       block.appendStatementInput(`DO${i}`);
     }
     if (!has) return;
-    block.appendDummyInput().appendField(LABEL(t('else'))).appendField(minus(t('Take this part away'), () => reshape(block, { ...block.parts, else: false })));
+    block.appendDummyInput().appendField(LABEL(t('else'))).appendField(minus(t('Remove branch'), () => reshape(block, { ...block.parts, else: false })));
     block.appendStatementInput('ELSE');
   },
   more(block, anchor) {
@@ -100,8 +100,8 @@ const ITEMS = {
     }
     const last = block.appendDummyInput();
     if (!items) last.appendField(label);
-    if (items > fewest) last.appendField(minus(t('One less'), () => reshape(block, { items: items - 1 })));
-    last.appendField(plus(t('One more'), () => (reshape(block, { items: items + 1 }), fill(block, [`ITEM${items}`]))));
+    if (items > fewest) last.appendField(minus(t('Remove item'), () => reshape(block, { items: items - 1 })));
+    last.appendField(plus(t('Add item'), () => (reshape(block, { items: items + 1 }), fill(block, [`ITEM${items}`]))));
   },
   methods: methods((s) => ({ items: s.items }), (s) => ({ items: upTo(s.items ?? 2, 50) })),
 };
@@ -110,17 +110,17 @@ const FIELDS = {
   first: first({ fields: [] }),
   draw(block, known) {
     const { fields } = block.parts;
-    addLine(block, t(known.text), known.args, { more: [plus(t('Add a field'), FIELDS.more)], breaks: true });
+    addLine(block, t(known.text), known.args, { more: [plus(t('Add field'), FIELDS.more)], breaks: true });
     for (const name of fields) {
       block.appendValueInput(`FIELD_${name}`).appendField(LABEL(name));
-      block.appendEndRowInput().appendField(minus(t('Leave this field out'), () => reshape(block, { fields: fields.filter((f) => f !== name) })));
+      block.appendEndRowInput().appendField(minus(t('Remove field'), () => reshape(block, { fields: fields.filter((f) => f !== name) })));
     }
   },
   all: (block) => Object.keys(placeAt(block).project.data[block.getFieldValue('DATA')]?.fields || {}),
   more(block, anchor) {
     const left = FIELDS.all(block).filter((name) => !block.parts.fields.includes(name));
     const add = (name) => together(() => (reshape(block, { fields: [...block.parts.fields, name] }), fill(block, [`FIELD_${name}`])));
-    openMenu(anchor, left.length ? left.map((name) => ({ label: name, onPick: () => add(name) })) : [{ label: t('All its fields are here'), disabled: true }], { label: t('Add a field') });
+    openMenu(anchor, left.length ? left.map((name) => ({ label: name, onPick: () => add(name) })) : [{ label: t('All fields added'), disabled: true }], { label: t('Add field') });
   },
   /** Another list was chosen: its fields, and what is in those of the same name. */
   start(block) {
@@ -138,9 +138,9 @@ const INPUTS = {
     addLine(block, t(known.text), known.args);
     for (let i = 0; i < inputs; i++) {
       const gone = () => reshape(block, { inputs: inputs - 1 }, without('IN', i));
-      block.appendDummyInput().appendField(LABEL(i ? t('and with') : t('with'))).appendField(new Line(write(`IN${i}`, 'name', `value${i + 1}`)), `IN${i}`).appendField(minus(t('Take this away'), gone));
+      block.appendDummyInput().appendField(LABEL(i ? t('and with') : t('with'))).appendField(new Line(write(`IN${i}`, 'name', `value${i + 1}`)), `IN${i}`).appendField(minus(t('Remove parameter'), gone));
     }
-    if (inputs < 9) block.appendDummyInput().appendField(plus(t('Give it something to work with'), () => reshape(block, { inputs: inputs + 1 })));
+    if (inputs < 9) block.appendDummyInput().appendField(plus(t('Add parameter'), () => reshape(block, { inputs: inputs + 1 })));
   },
   methods: methods((s) => (s.inputs ? { inputs: s.inputs } : null), (s) => ({ inputs: upTo(s.inputs, 9) })),
 };

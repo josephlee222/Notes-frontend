@@ -241,6 +241,9 @@ body {
   text-align: center;
   text-wrap: balance;
 }
+.empty:lang(ja) {
+  word-break: auto-phrase; /* (lines end between phrases) */
+}
 .empty:not([hidden]) + .cards {
   padding: 0 8px var(--room, 0);
 }

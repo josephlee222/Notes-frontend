@@ -6,22 +6,22 @@ import { icon, inWords, note } from './written.js';
 
 const WORDS = inWords(
   ['Random picker', 'くじ引き', '随机抽取', '隨機抽籤'],
-  ['Picks one of your choices, and rolls dice', '候補から1つを選びます。サイコロも振れます', '从你的选项里抽一个，还能掷骰子', '從你的選項中抽一個，也能擲骰子'],
+  ['Random choice and dice', 'ランダム選択とサイコロ', '随机选择和掷骰子', '隨機選擇與擲骰子'],
   ['Dice', 'サイコロ', '骰子', '骰子'],
-  ['What will it be?', '何になるかな?', '会是哪一个呢？', '會是哪一個呢？'],
-  ['Let me see…', 'どれにしようかな…', '让我想想…', '讓我想想…'],
-  ['This one!', 'これに決まり!', '就是它了！', '就是它了！'],
-  ['Pick one', 'くじを引く', '抽一个', '抽一個'],
-  ['Choices', '候補', '选项', '選項'],
-  ['One more choice', '候補を追加', '再加一个选项', '再加一個選項'],
-  ['Add this choice', 'この候補を追加', '添加这个选项', '新增這個選項'],
+  ['No result', '結果なし', '暂无结果', '尚無結果'],
+  ['Picking…', '抽選中…', '正在抽取…', '正在抽籤…'],
+  ['Result', '結果', '结果', '結果'],
+  ['Pick', '抽選', '抽取', '抽籤'],
+  ['Options', '選択肢', '选项', '選項'],
+  ['New option', '新しい選択肢', '新选项', '新選項'],
+  ['Add option', '選択肢を追加', '添加选项', '新增選項'],
   ['Delete', '削除', '删除', '刪除'],
   ['Deleted', '削除しました', '已删除', '已刪除'],
-  ['Nothing to pick from yet', '候補がまだありません', '还没有选项', '還沒有選項'],
-  ['Add at least two choices first.', '先に候補を2つ以上追加してください。', '请先添加至少两个选项。', '請先新增至少兩個選項。'],
-  ['{sum(dice)} in all', '合計 {sum(dice)}', '共 {sum(dice)} 点', '共 {sum(dice)} 點'],
+  ['No options', '選択肢はありません', '没有选项', '沒有選項'],
+  ['Add at least 2 options.', '選択肢を2つ以上追加してください。', '请至少添加 2 个选项。', '請至少新增 2 個選項。'],
+  ['Total: {sum(dice)}', '合計 {sum(dice)}', '共 {sum(dice)} 点', '共 {sum(dice)} 點'],
   ['Roll', '振る', '掷骰子', '擲骰子'],
-  ['How many dice', 'サイコロの数', '骰子数量', '骰子數量'],
+  ['Number of dice', 'サイコロの数', '骰子数量', '骰子數量'],
 );
 const COMMENTS = inWords(
   ['It goes through some of them, slower and slower. The last one stays.', 'いくつかの候補を、だんだんゆっくり表示します。最後の1つが残ります。', '依次显示几个选项，越来越慢，最后停下的就是结果。', '依序顯示幾個選項，越來越慢，最後停下的就是結果。'],
@@ -48,17 +48,17 @@ const main = {
   bar: [{ name: 'toDice', icon: icon('Casino'), label: 'Dice', opens: 'dice' }],
   parts: [
     part('card', 'result', { gap: 'small' }, [
-      part('text', 'caption', { text: 'What will it be?', look: 'quiet', align: 'center' }),
+      part('text', 'caption', { text: 'No result', look: 'quiet', align: 'center' }),
       part('text', 'picked', { text: '{picked}', look: 'huge', align: 'center' }),
     ]),
-    part('button', 'pickOne', { text: 'Pick one', icon: icon('Shuffle'), wide: true }),
-    part('heading', 'choicesTitle', { text: 'Choices', size: 'small' }),
-    part('list', 'choiceList', { items: 'choices', look: 'lines', empty: 'Nothing to pick from yet' }, [
+    part('button', 'pickOne', { text: 'Pick', icon: icon('Shuffle'), wide: true }),
+    part('heading', 'choicesTitle', { text: 'Options', size: 'small' }),
+    part('list', 'choiceList', { items: 'choices', look: 'lines', empty: 'No options' }, [
       part('row', 'choiceRow', { wrap: false }, [part('text', 'choiceName', { text: '{item}', grow: true }), part('iconButton', 'remove', { icon: icon('Delete'), label: 'Delete' })]),
     ]),
     part('row', 'newRow', { wrap: false }, [
-      part('textField', 'newField', { hint: 'One more choice', data: 'newChoice' }),
-      part('iconButton', 'add', { icon: icon('Add'), label: 'Add this choice', look: 'tonal' }),
+      part('textField', 'newField', { hint: 'New option', data: 'newChoice' }),
+      part('iconButton', 'add', { icon: icon('Add'), label: 'Add option', look: 'tonal' }),
     ]),
   ],
 };
@@ -66,13 +66,13 @@ const newChoice = on('change_case', { HOW: 'trim', TEXT: data('newChoice') });
 const mainDoes = does(
   [
     on('when_pressed', { PART: 'pickOne' }),
-    when(is(on('count', { LIST: data('choices') }), '<', number(2)), [on('say', { TEXT: words('Add at least two choices first.') }), on('focus', { PART: 'newField' }), on('stop')]),
-    caption('Let me see…'),
+    when(is(on('count', { LIST: data('choices') }), '<', number(2)), [on('say', { TEXT: words('Add at least 2 options.') }), on('focus', { PART: 'newField' }), on('stop')]),
+    caption('Picking…'),
     note(
       'It goes through some of them, slower and slower. The last one stays.',
       on('count_up', { VAR: 'i', FROM: number(1), TO: number(15), DO: [on('set_data', { DATA: 'picked', VALUE: on('one_of', { WHICH: 'pick', LIST: data('choices') }) }), wait(80)] }),
     ),
-    caption('This one!'),
+    caption('Result'),
   ],
   [on('when_pressed', { PART: 'add' }), run('addChoice')],
   [on('when_pressed', { PART: 'newField' }), run('addChoice')],
@@ -89,9 +89,9 @@ const dice = {
   title: 'Dice',
   bar: [],
   parts: [
-    part('card', 'table', { gap: 'large' }, [part('row', 'diceRow', { align: 'center', gap: 'large' }, [0, 1, 2, 3].map(die)), part('text', 'total', { text: '{sum(dice)} in all', look: 'strong', align: 'center' })]),
+    part('card', 'table', { gap: 'large' }, [part('row', 'diceRow', { align: 'center', gap: 'large' }, [0, 1, 2, 3].map(die)), part('text', 'total', { text: 'Total: {sum(dice)}', look: 'strong', align: 'center' })]),
     part('button', 'roll', { text: 'Roll', icon: icon('Casino'), wide: true }),
-    part('numberField', 'howMany', { label: 'How many dice', data: 'many', min: '1', max: '4' }),
+    part('numberField', 'howMany', { label: 'Number of dice', data: 'many', min: '1', max: '4' }),
   ],
 };
 const diceDoes = does(
@@ -113,7 +113,7 @@ const diceDoes = does(
 export default function picker(language = 'en') {
   const project = newProject({
     name: 'Random picker',
-    summary: 'Picks one of your choices, and rolls dice',
+    summary: 'Random choice and dice',
     color: '#7b4fc9',
     icon: icon('Shuffle'),
     words: WORDS,

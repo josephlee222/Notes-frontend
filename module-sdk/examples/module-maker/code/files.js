@@ -44,12 +44,12 @@ export const cleanName = (text) => {
 /** What is wrong with a name for a file, or ''. */
 export function wrongName(project, name, now = '') {
   if (name === now) return '';
-  if (!/\.(?:js|css)$/.test(name)) return t('A file ends in .js or .css');
+  if (!/\.(?:js|css)$/.test(name)) return t('Must end in .js or .css');
   if (!/^[\p{L}\p{N}][\p{L}\p{N}_-]*\.\w+$/u.test(name)) return t('Use letters, numbers, - and _');
   const base = name.replace(/\.\w+$/, '').toLowerCase();
   const taken = name.endsWith('.css') ? ['kit'] : [...RESERVED, ...Object.keys(project.screens).map((s) => s.toLowerCase())];
-  if (taken.includes(base)) return t('The module has a file with this name already');
-  return Object.keys(project.files).some((one) => one !== now && one.toLowerCase() === name.toLowerCase()) ? t('There is one with this name already') : '';
+  if (taken.includes(base)) return t('File already exists');
+  return Object.keys(project.files).some((one) => one !== now && one.toLowerCase() === name.toLowerCase()) ? t('File already exists') : '';
 }
 
 /** A file gets another name, and those that import it follow. */

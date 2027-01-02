@@ -17,11 +17,11 @@ function Panel() {
     const book = await show(BookDialog, { title: here.note.title });
     if (!book) return;
     all.add(book);
-    snack(t('“{title}” is on your reading list', book));
+    snack(t('“{title}” added to reading list', book));
   };
   const button = (
     <Button variant="outlined" startIcon={<Add />} onClick={add}>
-      {t('Add a book')}
+      {t('Add book')}
     </Button>
   );
   return (
@@ -40,7 +40,7 @@ function Panel() {
             {button}
           </>
         ) : (
-          <Empty icon={MenuBook} title={t('No book of yours is in this note')} action={button} />
+          <Empty icon={MenuBook} title={t('No books in this note')} action={button} />
         )}
       </Load>
     </Page>

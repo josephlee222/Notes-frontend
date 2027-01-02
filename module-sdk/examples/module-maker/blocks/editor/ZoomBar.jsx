@@ -10,10 +10,10 @@ import { ToolButton } from '../../ui/controls.jsx';
 /** (On a phone two fingers do it, so there is only what they can't.) */
 export function ZoomBar({ narrow, board, selected, onDelete }) {
   const items = [
-    !narrow && { label: t('Smaller'), icon: RemoveRounded, onClick: () => board.current.zoom(-1) },
-    !narrow && { label: t('Larger'), icon: AddRounded, onClick: () => board.current.zoom(1) },
-    { label: t('Show all blocks'), icon: FitScreenOutlined, onClick: () => board.current.fit() },
-    { label: t('Delete the block'), icon: DeleteOutlined, onClick: onDelete, disabled: !selected },
+    !narrow && { label: t('Zoom out'), icon: RemoveRounded, onClick: () => board.current.zoom(-1) },
+    !narrow && { label: t('Zoom in'), icon: AddRounded, onClick: () => board.current.zoom(1) },
+    { label: t('Zoom to fit'), icon: FitScreenOutlined, onClick: () => board.current.fit() },
+    { label: t('Delete block'), icon: DeleteOutlined, onClick: onDelete, disabled: !selected },
   ].filter(Boolean);
   return (
     <Box

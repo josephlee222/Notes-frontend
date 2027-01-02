@@ -22,17 +22,17 @@ export function OwnStrip({ of: { settings, pickNotes }, sx }) {
   }, [mine]);
   if (notes !== 'mine') return null;
   const text =
-    (mine === 'ended' && t('No access to your notes.')) ||
-    (mine === 'failed' && t("Couldn't load your notes.")) ||
+    (mine === 'ended' && t('No access to your notes')) ||
+    (mine === 'failed' && t("Couldn't load notes")) ||
     (mine === 'getting' && late && t('Loading notes…')) ||
-    (wrote !== seen && t('Only changed here.')) ||
-    (mine === 'empty' && t('No notes yet.')) ||
-    t('Your notes, read only');
+    (wrote !== seen && t('Changed in the preview only')) ||
+    (mine === 'empty' && t('No notes')) ||
+    t('Your notes (read-only)');
   return (
     <Box sx={[{ flex: 'none', alignSelf: 'center', maxWidth: 1, minHeight: 36, display: 'flex', alignItems: 'center', gap: 1, pl: 1.5, pr: '4px', borderRadius: '18px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', fontSize: '0.8125rem', fontWeight: 600, lineHeight: 1.3 }, sx].flat()}>
       <VisibilityOutlined sx={{ fontSize: 18, flex: 'none' }} />
       <Box component="span" role="status" sx={{ minWidth: 0 }}>{text}</Box>
-      <Button size="small" color="inherit" onClick={() => pickNotes('many')} sx={{ flex: 'none', minWidth: 0, minHeight: 28, px: 1.25, py: 0, borderRadius: '14px', fontSize: 'inherit', bgcolor: 'action.hover', '&:hover': { bgcolor: 'action.selected' }, '&::after': { content: '""', position: 'absolute', inset: '-8px -4px' } }}>{t('Made-up notes')}</Button>
+      <Button size="small" color="inherit" onClick={() => pickNotes('many')} sx={{ flex: 'none', minWidth: 0, minHeight: 28, px: 1.25, py: 0, borderRadius: '14px', fontSize: 'inherit', bgcolor: 'action.hover', '&:hover': { bgcolor: 'action.selected' }, '&::after': { content: '""', position: 'absolute', inset: '-8px -4px' } }}>{t('Sample notes')}</Button>
     </Box>
   );
 }

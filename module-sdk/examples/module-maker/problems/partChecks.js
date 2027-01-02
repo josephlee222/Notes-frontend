@@ -5,7 +5,7 @@ import { nearest } from '../code/names.js';
 import { nameOf } from '../data/saveData.js';
 import { kindNamed } from '../data/values.js';
 import { columnField, giveColumns } from '../layout/actions.js';
-import { namesAt, wrongIn } from '../layout/sums.js';
+import { namesAt, NO_DATA, wrongIn } from '../layout/sums.js';
 import { kindOf, propsOf, tileOf } from '../model/catalogue.js';
 import { addData, fieldsOf, freeName, placeOfScreen, setBar, setFields, setProps, setScreen } from '../model/project.js';
 import { atPart, partTitle, screenName } from './titles.js';
@@ -49,9 +49,9 @@ export function partProblems(project, screen, facts) {
     const wrong = wrongIn(value, { mode, names: known });
     if (!wrong) return;
     const [text, values] = wrong;
-    const strange = /^There is no data/.test(text) ? values.a.slice(1, -1) : null;
+    const strange = text === NO_DATA ? values.a.slice(1, -1) : null;
     const near = strange && nearest(strange, new Set(known.map((n) => n.name)));
-    say(part, `sum ${key}`, 'warning', t('{name}: {text}', { name, text: t(text, values) }), near && { label: t('Write {name}', { name: near }), run: put(mode === 'text' ? renameInText(value, strange, near) : renameIn(value, strange, near)) });
+    say(part, `sum ${key}`, 'warning', t('{name}: {text}', { name, text: t(text, values) }), near && { label: t('Use {name}', { name: near }), run: put(mode === 'text' ? renameInText(value, strange, near) : renameIn(value, strange, near)) });
   };
 
   (function look(list, items, fields, inList, inTab) {
@@ -72,46 +72,46 @@ export function partProblems(project, screen, facts) {
         if (prop.kind === 'data') {
           if (!value) {
             // (The code may take what is in it: part('name').value)
-            if (!mayBeEmpty && !facts.said(part.name)) say(part, 'keeps', 'warning', t("What is filled in here isn't kept anywhere"), { label: t('Make data for it'), run: makeData(part, prop) });
+            if (!mayBeEmpty && !facts.said(part.name)) say(part, 'keeps', 'warning', t('Input not stored'), { label: t('Create variable'), run: makeData(part, prop) });
             // (Only the open tab is there. A list needs a field of its things instead.)
-            if (part.type === 'timer' && inTab) say(part, 'tab', 'warning', t('Without data it stops when another tab opens'), !inList && { label: t('Make data for it'), run: makeData(part, prop) });
+            if (part.type === 'timer' && inTab) say(part, 'tab', 'warning', t('Stops on tab change without a variable'), !inList && { label: t('Create variable'), run: makeData(part, prop) });
           } else {
             const to = dataAt(project, value, fields, inList);
             if (to === null) {
               const near = nearest(value, [...(prop.of ? Object.keys(project.data).filter((n) => prop.of.includes(project.data[n].kind)) : []), ...Object.keys(fields || {})]);
-              say(part, 'data', 'warning', t('There is no data called {a}', { a: t('“{words}”', { words: value }) }), near ? { label: t('Write {name}', { name: near }), run: (p) => setProps(p, part.name, { [prop.key]: near }) } : { label: t('Make data for it'), run: remake(part, prop, value) });
+              say(part, 'data', 'warning', t('Variable {a} not found', { a: t('“{words}”', { words: value }) }), near ? { label: t('Use {name}', { name: near }), run: (p) => setProps(p, part.name, { [prop.key]: near }) } : { label: t('Create variable'), run: remake(part, prop, value) });
             } else if (to && prop.of && !prop.of.includes(to.kind)) {
               wrongKind(part, prop, value, to);
             }
           }
         }
-        if (prop.kind === 'list' && !value && !prop.more && !mayBeEmpty) say(part, 'list', 'warning', kind.repeats ? t("It doesn't say which list it shows") : t("It doesn't say which numbers it shows"), { label: t('Make a list for it'), run: makeData(part, prop) });
+        if (prop.kind === 'list' && !value && !prop.more && !mayBeEmpty) say(part, 'list', 'warning', kind.repeats ? t('No list selected') : t('No numbers selected'), { label: t('Create list'), run: makeData(part, prop) });
         else if (prop.kind === 'list' && prop.of && Object.hasOwn(project.data, String(value ?? '').trim()) && !prop.of.includes(project.data[value.trim()].kind)) wrongKind(part, prop, value.trim(), project.data[value.trim()]);
         if (prop.kind === 'field') {
           const own = fieldsOf(project, props[prop.in]);
           if (value && own && !own[value]) {
             const near = nearest(value, Object.keys(own));
-            say(part, `field ${prop.key}`, 'warning', t('{name}: {text}', { name, text: t('The things in this list have no field “{name}”', { name: value }) }), near && { label: t('Write {name}', { name: near }), run: (p) => setProps(p, part.name, { [prop.key]: near }) });
+            say(part, `field ${prop.key}`, 'warning', t('{name}: {text}', { name, text: t('Field “{name}” not found', { name: value }) }), near && { label: t('Use {name}', { name: near }), run: (p) => setProps(p, part.name, { [prop.key]: near }) });
           } else if (!value && own && part.type === 'board') {
             const there = columnField(own);
-            say(part, 'column', 'warning', t("The card's column has no field"), { label: there ? t('Take {name}', { name: there }) : t('Add a field'), run: (p) => giveColumns(p, part.name) });
+            say(part, 'column', 'warning', t('“{name}” not set', { name }), { label: there ? t('Use {name}', { name: there }) : t('Add field'), run: (p) => giveColumns(p, part.name) });
           } else if (!value && own && !prop.more && !mayBeEmpty) {
             const fitting = Object.keys(own).filter((n) => !prop.of || prop.of.includes(own[n].kind));
-            say(part, `field ${prop.key}`, 'warning', t('Choose “{name}”', { name }), fitting.length && { label: t('Take {name}', { name: fitting[0] }), run: (p) => setProps(p, part.name, { [prop.key]: fitting[0] }) });
+            say(part, `field ${prop.key}`, 'warning', t('“{name}” not set', { name }), fitting.length && { label: t('Use {name}', { name: fitting[0] }), run: (p) => setProps(p, part.name, { [prop.key]: fitting[0] }) });
           }
         }
         if (prop.kind === 'screen' && value) opens(part, value, (p) => setProps(p, part.name, { [prop.key]: undefined }));
         if (prop.kind === 'picture' && value) picture(part, value);
       }
-      if (part.type === 'progress' && !props.value && !facts.said(part.name)) say(part, 'value', 'warning', t("It doesn't say how far it is"));
-      if (part.type === 'picture' && !props.from && !facts.said(part.name)) say(part, 'from', 'warning', t('No picture is chosen yet'));
-      if (part.type === 'picture' && props.from && !props.words) say(part, 'words', 'hint', t('Say what is in the picture'));
+      if (part.type === 'progress' && !props.value && !facts.said(part.name)) say(part, 'value', 'warning', t('Value not set'));
+      if (part.type === 'picture' && !props.from && !facts.said(part.name)) say(part, 'from', 'warning', t('No image selected'));
+      if (part.type === 'picture' && props.from && !props.words) say(part, 'words', 'hint', t('Add alt text'));
       if (part.type === 'board') board(part);
-      if (part.type === 'area' && !facts.said(part.name)) say(part, 'area', 'hint', t('Empty until code draws in it.'));
-      if (part.type === 'button' && !props.text && !props.icon) say(part, 'text', 'warning', t('There is nothing on this button'));
-      if (part.type === 'tab' && !props.text && !props.icon) say(part, 'text', 'warning', t('This tab is empty'));
-      if (part.type === 'iconButton' && !props.icon) say(part, 'text', 'warning', t('This button has no icon'));
-      if (part.type === 'iconButton' && !props.label) say(part, 'label', 'warning', t('Say what this button does'));
+      if (part.type === 'area' && !facts.said(part.name)) say(part, 'area', 'hint', t('No drawing code'));
+      if (part.type === 'button' && !props.text && !props.icon) say(part, 'text', 'warning', t('Add text or icon'));
+      if (part.type === 'tab' && !props.text && !props.icon) say(part, 'text', 'warning', t('Add text or icon'));
+      if (part.type === 'iconButton' && !props.icon) say(part, 'text', 'warning', t('Add icon'));
+      if (part.type === 'iconButton' && !props.label) say(part, 'label', 'warning', t('Add label'));
       if (['button', 'iconButton'].includes(part.type)) presses(part, props.opens);
       if (part.parts) {
         if (kind.repeats) look(part.parts, props.items, fieldsOf(project, props.items), true, inTab);
@@ -121,8 +121,8 @@ export function partProblems(project, screen, facts) {
   })(parts, undefined, null, false);
 
   for (const button of bar) {
-    if (!button.icon) say(button, 'text', 'warning', t('This button has no icon'));
-    if (!button.label) say(button, 'label', 'warning', t('Say what this button does'));
+    if (!button.icon) say(button, 'text', 'warning', t('Add icon'));
+    if (!button.label) say(button, 'label', 'warning', t('Add label'));
     else sum(button, 'label', t('Label'), button.label, 'text', namesFor(undefined), (now) => (p) => setBar(p, screen, p.screens[screen].bar.map((b) => (b.name === button.name ? { ...b, label: now } : b))));
     presses(button, button.opens);
     if (button.opens) opens(button, button.opens, (p) => setBar(p, screen, p.screens[screen].bar.map((b) => (b.name === button.name ? { ...b, opens: undefined } : b))));
@@ -136,39 +136,39 @@ export function partProblems(project, screen, facts) {
   }
   if (search) {
     const field = project.data[search];
-    const without = { label: t('Take the search away'), run: (p) => setScreen(p, screen, { search: undefined }) };
-    if (!field) sayScreen('search', 'warning', t('The search writes into “{name}”, which is not there', { name: search }), without);
-    else if (field.kind !== 'text') sayScreen('search', 'warning', t('The search writes into “{name}”, which is not a text', { name: search }), without);
+    const without = { label: t('Remove search'), run: (p) => setScreen(p, screen, { search: undefined }) };
+    if (!field) sayScreen('search', 'warning', t('Search variable “{name}” not found', { name: search }), without);
+    else if (field.kind !== 'text') sayScreen('search', 'warning', t('Search variable “{name}” is not text', { name: search }), without);
   }
   return found;
 
   function presses(part, to) {
-    if (!to && !facts.pressed(part.name)) say(part, 'nothing', 'warning', t('Nothing happens when it is pressed'));
+    if (!to && !facts.pressed(part.name)) say(part, 'nothing', 'warning', t('No action set'));
   }
   function opens(part, to, without) {
-    const fix = { label: t('Take it away'), run: without };
-    if (!project.screens[to]) say(part, 'opens', 'warning', t('It opens “{name}”, which is not there', { name: to }), fix);
-    else if (placeOfScreen(project, to) !== placeOfScreen(project, screen)) say(part, 'opens', 'warning', t('It opens “{name}”, which belongs to another place', { name: screenName(project, to) }), fix);
+    const fix = { label: t('Remove'), run: without };
+    if (!project.screens[to]) say(part, 'opens', 'warning', t('Screen “{name}” not found', { name: to }), fix);
+    else if (placeOfScreen(project, to) !== placeOfScreen(project, screen)) say(part, 'opens', 'warning', t('Screen “{name}” is in another placement', { name: screenName(project, to) }), fix);
   }
   function wrongKind(part, prop, name, to) {
-    say(part, 'kind', 'warning', t('“{name}” is of the kind “{kind}”. This needs “{wanted}”.', { name, kind: t(kindNamed(to.kind).name), wanted: prop.of.map((k) => t(kindNamed(k).name)).join(' / ') }));
+    say(part, 'kind', 'warning', t('“{name}” is “{kind}”, expected “{wanted}”', { name, kind: t(kindNamed(to.kind).name), wanted: prop.of.map((k) => t(kindNamed(k).name)).join(' / ') }));
   }
   function board(part) {
     const { columns = [], from } = part.props;
     const twice = !from && columns.find((one, i) => columns.indexOf(one) !== i);
-    if (twice) say(part, 'columns', 'warning', t('Two columns are called “{name}”', { name: twice }));
+    if (twice) say(part, 'columns', 'warning', t('Duplicate column “{name}”', { name: twice }));
   }
   function picture(part, from) {
     if (from.startsWith('pictures/')) {
-      if (!from.includes('{') && !project.pictures[from.slice(9)]) say(part, 'picture', 'warning', t('The picture {name} is not there any more', { name: from.slice(9) }));
+      if (!from.includes('{') && !project.pictures[from.slice(9)]) say(part, 'picture', 'warning', t('Image {name} not found', { name: from.slice(9) }));
       return;
     }
     const [, origin] = /^(https:\/\/[^/{}?#]+)/i.exec(from) || [];
     if (origin) {
       const site = origin.toLowerCase();
-      if (!project.network.includes(site)) say(part, 'site', 'warning', t('Pictures from {site} need that website to be allowed', { site: site.slice(8) }), project.network.length < 10 && { label: t('Allow it'), run: (p) => setFields(p, { network: [...new Set([...p.network, site])] }) });
-    } else if (/^http:/i.test(from)) say(part, 'site', 'warning', t('Only pictures from addresses with https:// show'));
-    else if (!from.includes('{') && !/^(?:data|blob):/.test(from)) say(part, 'picture', 'warning', t("This isn't the address of a picture"));
+      if (!project.network.includes(site)) say(part, 'site', 'warning', t('Website {site} not allowed', { site: site.slice(8) }), project.network.length < 10 && { label: t('Allow'), run: (p) => setFields(p, { network: [...new Set([...p.network, site])] }) });
+    } else if (/^http:/i.test(from)) say(part, 'site', 'warning', t('URL must start with https://'));
+    else if (!from.includes('{') && !/^(?:data|blob):/.test(from)) say(part, 'picture', 'warning', t('Invalid image URL'));
   }
 }
 

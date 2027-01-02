@@ -14,9 +14,9 @@ async function put(note, board, column, only = false) {
   try {
     const { failed } = await notes.updateMany([note.id], moveLabels(board, [note], column));
     if (failed.length) throw failed[0];
-    ui.toast(!column ? t('Taken off the board') : only ? t('Moved to {column}', { column: column.name }) : t('Moved to {column} on {board}', { column: column.name, board: board.name }));
+    ui.toast(!column ? t('Removed from board') : only ? t('Moved to {column}', { column: column.name }) : t('Moved to {column} on {board}', { column: column.name, board: board.name }));
   } catch (e) {
-    ui.toast(problem(e, t("Couldn't add the note to the board. Try again.")));
+    ui.toast(problem(e, t("Couldn't add note to board. Try again.")));
   }
   ui.close();
 }
@@ -25,7 +25,7 @@ function choose(note, boards, place) {
   const { board, column } = place;
   const onBoard = (b) => choose(note, boards, placeOf([b], note.tags));
   const onColumn = (c) => (c === column ? ui.close() : put(note, board, c, boards.length === 1));
-  keepFocus(main, () => main.replaceChildren(el('p', null, column ? t('This note is in {column}. Move it to:', { column: column.name }) : t('Where should this note go?')), ...pickers(boards, place, { onBoard, onColumn })));
+  keepFocus(main, () => main.replaceChildren(el('p', null, column ? t('Currently in {column}. Move to:', { column: column.name }) : t('Select a column to add this note')), ...pickers(boards, place, { onBoard, onColumn })));
   fitHeight();
 }
 
@@ -39,7 +39,7 @@ start({
       if (boards.length === 1 && !place.column && place.board.columns.length) await put(note, place.board, place.board.columns[0], true);
       else choose(note, boards, place);
     } catch (e) {
-      ui.toast(e.code === 'locked' ? t('Locked notes stay off the board.') : t("Couldn't read this note. Try again."));
+      ui.toast(e.code === 'locked' ? t("Locked notes can't be added.") : t("Couldn't read note. Try again."));
       ui.close();
     }
   },

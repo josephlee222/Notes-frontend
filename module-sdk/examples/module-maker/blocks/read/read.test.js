@@ -200,14 +200,14 @@ describe('files that can not be blocks', () => {
     return whyText(is);
   };
   it('say why, and where', () => {
-    expect(why("import { a } from './week.js';\na();")).toBe('Line 1: blocks can\'t import “./week.js”.');
-    expect(why("import { data } from './kit.js';\n\ndata.glasses = 1;")).toBe('Line 3: blocks begin with “when …” or a function.');
-    expect(why("let timer = null;\nwhen.pressed('add', () => { timer = 1; });")).toBe('Line 1: blocks begin with “when …” or a function.');
-    expect(why("when.pressed('add', () => {\n  if (\n});")).toBe('Fix the mistake in line 3 first.');
+    expect(why("import { a } from './week.js';\na();")).toBe("Line 1: blocks can't import “./week.js”");
+    expect(why("import { data } from './kit.js';\n\ndata.glasses = 1;")).toBe('Line 3: not in an event or function');
+    expect(why("let timer = null;\nwhen.pressed('add', () => { timer = 1; });")).toBe('Line 1: not in an event or function');
+    expect(why("when.pressed('add', () => {\n  if (\n});")).toBe('Line 3: syntax error');
     // (The button is in no list, so nothing comes with it.)
-    expect(why("import { toast, when } from './kit.js';\nwhen.opens('book', () => toast('Hello'));")).toBe('Line 2: this belongs to the screen “book”.');
-    expect(why("import { toast, when } from './kit.js';\nwhen.every(0.5, () => toast('Hello'));")).toBe('Line 2: there is no block for this “when …”.');
-    expect(why("import { data, when } from './kit.js';\nwhen.pressed('add', (item) => { data.draft = item.title; });")).toBe("Line 2: blocks can't use what this is given.");
+    expect(why("import { toast, when } from './kit.js';\nwhen.opens('book', () => toast('Hello'));")).toBe('Line 2: belongs to screen “book”');
+    expect(why("import { toast, when } from './kit.js';\nwhen.every(0.5, () => toast('Hello'));")).toBe('Line 2: no block for this event');
+    expect(why("import { data, when } from './kit.js';\nwhen.pressed('add', (item) => { data.draft = item.title; });")).toBe("Line 2: blocks can't use these parameters");
   });
 });
 
@@ -221,7 +221,7 @@ describe('a whole project', () => {
     const { project: now, things, asCode, left } = withBlocks(p);
     expect(Object.entries(now.logic).map(([name, { use }]) => [name, use])).toEqual([['shared', 'blocks'], ['main', 'blocks'], ['book', 'code']]);
     expect([things, asCode]).toEqual([3, 2]);
-    expect(left).toEqual([{ name: 'main', line: 6, text: 'item.title.padEnd(3)' }, { name: 'book', line: 1, text: "import { x } from './week.js';", why: 'Line 1: blocks can\'t import “./week.js”.' }]);
+    expect(left).toEqual([{ name: 'main', line: 6, text: 'item.title.padEnd(3)' }, { name: 'book', line: 1, text: "import { x } from './week.js';", why: "Line 1: blocks can't import “./week.js”" }]);
     expect(codeOf(now, 'main').code).toContain('data.glasses = number(pages(data.books));');
     expect(typesIn(now.logic.main.blocks)).toContain('result');
   });

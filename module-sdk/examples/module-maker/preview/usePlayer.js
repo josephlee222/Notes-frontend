@@ -64,7 +64,7 @@ export function usePlayer({ project, store, state: settings, place, language, to
     const latest = now.current;
     const made = makePlayer({
       box,
-      words: { endless: t('This loop never ends, so it was stopped.'), missing: t('There is no “{name}” to import from {file}.') },
+      words: { endless: t('Infinite loop stopped'), missing: t('{file} has no “{name}”') },
       onLog: (rows, left) => store.log.add(...rows.map((row) => (row.site ? { ...row, text: siteLine(latest.project, row.site) } : row)), ...(left ? [{ level: 'note', text: t('And {n} more', { n: left }) }] : [])),
       onPlace: (at) => (store.kept[place] = { ...store.kept[place], ...at }),
       onData: store.live.take,
@@ -186,5 +186,5 @@ export function usePlayer({ project, store, state: settings, place, language, to
     store.live.mine(name, value);
     player?.setData(name, value);
   };
-  return { ...state, ...(trouble && state.phase !== 'shown' && { phase: 'failed', failed: { text: (trouble.ownNotes && (settings.mine === 'ended' ? t('No access to your notes.') : t("Couldn't load your notes."))) || t("Couldn't load this. Try again.") } }), setBox, waiting, lang, run, label: run?.label ?? labelOf(project, place, lang), context, code, note, stamp, again, stop: () => player?.stop(), press, focus: () => player?.focus(), ask: (name) => player?.ask(name), setData, resetData: (name) => player?.resetData(name) };
+  return { ...state, ...(trouble && state.phase !== 'shown' && { phase: 'failed', failed: { text: (trouble.ownNotes && (settings.mine === 'ended' ? t('No access to your notes') : t("Couldn't load notes"))) || t("Couldn't load. Try again.") } }), setBox, waiting, lang, run, label: run?.label ?? labelOf(project, place, lang), context, code, note, stamp, again, stop: () => player?.stop(), press, focus: () => player?.focus(), ask: (name) => player?.ask(name), setData, resetData: (name) => player?.resetData(name) };
 }

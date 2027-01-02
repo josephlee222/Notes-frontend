@@ -78,7 +78,6 @@ export async function readColumn(board, column) {
 
 /** What to say when something didn't work. */
 export function problem(e, otherwise) {
-  const offline = t("Couldn't reach the server. Check your connection and try again.");
-  // (What can't be saved is taken back here, not tried again by itself: so they have to.)
-  return trouble(e, otherwise, { rate_limited: t('That was a lot of changes at once. Wait a minute and try again.'), network: offline, timeout: offline });
+  const offline = t("Couldn't reach the server. Check your connection.");
+  return trouble(e, otherwise, { network: offline, timeout: offline });
 }

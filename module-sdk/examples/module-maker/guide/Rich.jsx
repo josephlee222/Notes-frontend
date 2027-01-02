@@ -68,7 +68,7 @@ export function CodeBox({ code, kind, label, sx }) {
 export function CopyButton({ text, ...rest }) {
   const [done, setDone] = useState(0);
   const copy = () => {
-    if (!copyText(text)) return void snack(t("Couldn't copy it. Select the text and copy it."));
+    if (!copyText(text)) return void snack(t("Couldn't copy. Copy the text manually."));
     say(t('Copied'));
     clearTimeout(done);
     setDone(setTimeout(() => setDone(0), 2000));
@@ -83,7 +83,7 @@ export function CopyButton({ text, ...rest }) {
 
 const Row = ({ one, auto }) => {
   const words = auto ? t : tg;
-  const said = one.start != null ? (auto ? t('at first') : t('otherwise')) : one.of ? one.needed && t('needed') : !one.needed && one.optional && t('can be left out');
+  const said = one.start != null ? t('default') : one.of ? one.needed && t('required') : !one.needed && one.optional && t('optional');
   return (
     <Box sx={{ py: 1 }}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 1.25, rowGap: 0.25 }}>

@@ -62,7 +62,7 @@ export function PhoneSheet({ open, onClose, onHeight }) {
       ref={sheet}
       role="dialog"
       aria-modal={false}
-      aria-label={t('What can be set')}
+      aria-label={t('Properties')}
       inert={!shown}
       onKeyDown={(e) => e.key === 'Escape' && !isComposing(e) && !e.defaultPrevented && onClose()}
       sx={{
@@ -79,7 +79,7 @@ export function PhoneSheet({ open, onClose, onHeight }) {
         </Box>
       )}
       <Box data-scroll sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
-        <Properties end={<Buttons onClose={onClose} />} foot={<Button startIcon={<BookmarkAddOutlined />} onClick={() => act.keep(selected)} sx={{ alignSelf: 'flex-start', ml: -1 }}>{t('Save part')}</Button>} sx={{ pt: side ? 1 : 0, px: 2 }} />
+        <Properties end={<Buttons onClose={onClose} />} foot={<Button startIcon={<BookmarkAddOutlined />} onClick={() => act.keep(selected)} sx={{ alignSelf: 'flex-start', ml: -1 }}>{t('Save component')}</Button>} sx={{ pt: side ? 1 : 0, px: 2 }} />
       </Box>
     </Box>,
     document.body,
@@ -100,14 +100,14 @@ function Buttons({ onClose }) {
         { label: t('Move up'), disabled: !canStep(project, selected, -1), onPick: () => act.step(selected, -1) },
         { label: t('Move down'), disabled: !canStep(project, selected, 1), onPick: () => act.step(selected, 1) },
         around && { divider: true },
-        around && { label: t('Select what it is in: {part}', { part: kindName(around) }), onPick: () => select(around.name) },
+        around && { label: t('Select parent: {part}', { part: kindName(around) }), onPick: () => select(around.name) },
       ].filter(Boolean),
       { label: t('Move') },
     );
   return (
     <Box sx={{ display: 'flex', ml: 'auto', flex: 'none', mr: -1 }}>
       <IconButton size="small" aria-label={t('Move')} aria-haspopup="menu" onPointerDown={(e) => grab(e, at.part, { handle: true })} onClick={menu} sx={{ touchAction: 'none' }}><DragIndicatorRounded /></IconButton>
-      <IconButton size="small" aria-label={t('Copy')} onClick={() => act.copy(selected)}><ContentCopyOutlined sx={{ fontSize: 22 }} /></IconButton>
+      <IconButton size="small" aria-label={t('Duplicate')} onClick={() => act.copy(selected)}><ContentCopyOutlined sx={{ fontSize: 22 }} /></IconButton>
       <IconButton size="small" aria-label={t('Delete')} disabled={!canRemove(project, selected)} onClick={() => act.remove(selected, { told: true })}><DeleteOutlineRounded /></IconButton>
       {close}
     </Box>

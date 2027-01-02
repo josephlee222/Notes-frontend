@@ -2,13 +2,13 @@
 import { t } from 'notes-kit/react';
 
 export const phrases = () => ({
-  Completions: t('What can go on here'),
+  Completions: t('Autocomplete'),
   'Control character': t('Control character'),
   'Selection deleted': t('Deleted'),
-  'current match': t('This one'),
-  'on line': t('in line'),
+  'current match': t('Current match'),
+  'on line': t('on line'),
   'replaced $ matches': t('{n} replaced', { n: '$' }),
-  'replaced match on line $': t('Replaced in line {n}', { n: '$' }),
+  'replaced match on line $': t('Replaced on line {n}', { n: '$' }),
   'folded code': t('folded code'),
   unfold: t('Unfold'),
   'Folded lines': t('Folded lines'),

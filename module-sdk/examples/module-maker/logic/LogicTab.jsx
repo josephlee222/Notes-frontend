@@ -32,7 +32,7 @@ export default function LogicTab() {
       const { turnToBlocks } = await import('./turnToBlocks.jsx');
       await turnToBlocks(open, name);
     } catch (e) {
-      snack(trouble(e, t("Couldn't load this. Try again.")));
+      snack(trouble(e, t("Couldn't load. Try again.")));
     }
   }
   const goOnInCode = () => {
@@ -45,7 +45,7 @@ export default function LogicTab() {
         <ScreenPicker shared />
         {!isFile && (
           <Segments
-            label={t('Blocks or code')}
+            label={t('Editor mode')}
             value={shown}
             onChange={turn}
             options={[
@@ -59,10 +59,10 @@ export default function LogicTab() {
         {shown === 'code' && use === 'blocks' && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, pl: 2.5, pr: 1.5, py: 1, flexWrap: 'wrap', borderBottom: 1, borderColor: 'divider', bgcolor: 'action.hover' }}>
             <Typography variant="body2" sx={{ flex: '1 1 240px' }}>
-              {t('This is what the blocks do. It follows them.')}
+              {t('Read-only. Generated from the blocks.')}
             </Typography>
             <Button size="small" onClick={goOnInCode}>
-              {t('Go on in code')}
+              {t('Convert to code')}
             </Button>
           </Box>
         )}

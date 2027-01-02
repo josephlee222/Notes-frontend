@@ -46,7 +46,7 @@ const kindOfPart = (project, part) => Object.values(project.screens).flatMap((s)
 /** What can be changed of a part: { value: 'text', label: 'Text' } */
 export function propChoices(project, part) {
   const type = kindOfPart(project, part);
-  const props = type ? propsOf(type) : [{ key: 'label', kind: 'text', name: 'What it does' }];
+  const props = type ? propsOf(type) : [{ key: 'label', kind: 'text', name: 'Label' }];
   return props.filter((p) => SETTABLE.has(p.kind) && p.key !== 'look').map((p) => ({ value: p.key, label: t(p.name), kind: p.kind, options: p.options }));
 }
 export const lookChoices = (project, part) => (propsOf(kindOfPart(project, part)).find((p) => p.key === 'look')?.options || []).map(({ value, name }) => ({ value, label: t(name) }));

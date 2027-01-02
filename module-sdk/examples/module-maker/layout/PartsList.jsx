@@ -61,7 +61,7 @@ export function PartsList({ tall = false, search = true, onAdded }) {
         <TextInput
           value={asked}
           onChange={setAsked}
-          placeholder={t('Find a part')}
+          placeholder={t('Search components')}
           startAdornment={<InputAdornment position="start"><SearchRounded sx={{ fontSize: 20 }} /></InputAdornment>}
           endAdornment={asked && <IconButton size="small" edge="end" aria-label={t('Clear')} onClick={() => setAsked('')} sx={{ minWidth: 32, minHeight: 32 }}><CloseRounded sx={{ fontSize: 18 }} /></IconButton>}
           onKeyDown={onKeyDown}
@@ -78,7 +78,7 @@ export function PartsList({ tall = false, search = true, onAdded }) {
         </Box>
       ))}
       {!mine.length && !asked.trim() && yours}
-      {!groups.length && !mine.length && <Typography variant="body2" color="textSecondary" sx={{ py: 3, textAlign: 'center' }}>{t('No part is called “{name}”.', { name: asked.trim() })}</Typography>}
+      {!groups.length && !mine.length && <Typography variant="body2" color="textSecondary" sx={{ py: 3, textAlign: 'center' }}>{t('No results for “{name}”', { name: asked.trim() })}</Typography>}
     </Box>
   );
 }

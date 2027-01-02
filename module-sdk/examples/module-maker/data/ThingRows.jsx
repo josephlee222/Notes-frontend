@@ -49,7 +49,7 @@ export function ThingRows({ fields, rows, onChange, now = false }) {
   };
   const bin = (row, i) => (
     <Tooltip title={t('Remove')}>
-      <IconButton size="small" aria-label={t('Remove thing {n}', { n: i + 1 })} onClick={(e) => remove(e, row)} sx={{ color: 'text.secondary' }}>
+      <IconButton size="small" aria-label={t('Remove record {n}', { n: i + 1 })} onClick={(e) => remove(e, row)} sx={{ color: 'text.secondary' }}>
         <DeleteOutlineRounded fontSize="small" />
       </IconButton>
     </Tooltip>
@@ -67,7 +67,7 @@ export function ThingRows({ fields, rows, onChange, now = false }) {
   const columns = `${fields.map((f) => WIDTH[f.kind] || WIDTH.text).join(' ')} 44px`;
   const shown = fields.filter((f) => f.name);
   return (
-    <Labelled label={now ? t('Now') : t('At first')} end={rows.length > 1 && <Typography variant="caption" color="textSecondary">{tn(rows.length, '{n} thing', '{n} things')}</Typography>}>
+    <Labelled label={now ? t('Current value') : t('Default value')} end={rows.length > 1 && <Typography variant="caption" color="textSecondary">{tn(rows.length, '{n} record', '{n} records')}</Typography>}>
       <Box data-rows onKeyDown={onKeyDown}>
         {wide && !!rows.length && (
           <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '12px', bgcolor: 'background.paper', overflowX: 'auto', maxHeight: 320, overflowY: 'auto' }}>
@@ -107,11 +107,11 @@ export function ThingRows({ fields, rows, onChange, now = false }) {
         )}
         {!rows.length && (
           <Typography variant="body2" color="textSecondary" sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: '12px', px: 2, py: 1.5 }}>
-            {now ? t('The list is empty.') : t('Empty at first.')}
+            {t('No records')}
           </Typography>
         )}
         <Button size="small" startIcon={<AddRounded />} onClick={add} disabled={!shown.length || rows.length >= MOST} sx={{ mt: 1, ml: -2 }}>
-          {t('Add a thing')}
+          {t('Add record')}
         </Button>
       </Box>
     </Labelled>

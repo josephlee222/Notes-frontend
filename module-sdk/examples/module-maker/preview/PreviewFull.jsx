@@ -34,29 +34,29 @@ export default function PreviewFull() {
   return (
     <>
       <TopBar
-        title={t('Try it')}
+        title={t('Preview')}
         depth={2}
         back={() => setView({ preview: false })}
         menu={otherItems(preview)}
-        menuLabel={t('How to try it')}
+        menuLabel={t('Preview options')}
         actions={[
           { id: 'dark', icon: DarkModeOutlined, label: t('Dark'), on: dark, stay: true, onPress: () => set({ dark: !dark }) },
           { id: 'language', icon: TranslateOutlined, label: t('Language: {name}', { name: languageName(lang) }), menu: languageItems(preview) },
-          { id: 'again', icon: RefreshRounded, label: t('Start again'), stay: true, onPress: () => player.again() },
+          { id: 'again', icon: RefreshRounded, label: t('Restart'), stay: true, onPress: () => player.again() },
         ]}
       />
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 1.5, p: { xs: 1.5, sm: 2.5 }, pt: { xs: 1, sm: 1.5 }, [LOW]: { pt: 0.5, pb: 0.5 } }}>
         {(places.length > 1 || roomy) && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 'none' }}>
             {places.length > 1 && (
-              <Box role="group" aria-label={t('Where it shows')} sx={{ display: 'flex', gap: 1, overflowX: 'auto', mx: { xs: -1.5, sm: 0 }, px: { xs: 1.5, sm: 0 }, py: '2px', scrollbarWidth: 'none' }}>
+              <Box role="group" aria-label={t('Placement')} sx={{ display: 'flex', gap: 1, overflowX: 'auto', mx: { xs: -1.5, sm: 0 }, px: { xs: 1.5, sm: 0 }, py: '2px', scrollbarWidth: 'none' }}>
                 {places.map((p) => <ToggleChip key={p.id} on={p.id === place} onClick={() => pick(p.id)} sx={{ minHeight: 40 }}>{t(p.name)}</ToggleChip>)}
               </Box>
             )}
             {roomy && (
               <Segments
                 small
-                label={t('How wide')}
+                label={t('Device')}
                 value={settings.size}
                 onChange={(size) => set({ size })}
                 options={[{ value: 'phone', label: t('Phone'), icon: SmartphoneOutlined }, { value: 'computer', label: t('Computer'), icon: ComputerOutlined }]}

@@ -19,7 +19,7 @@ function thingIn(block, where) {
 /** When nothing is known of it: the fields of all things there are, and of a note. */
 const allFields = ({ data }, kinds) => [
   ...Object.entries(data).filter(([, d]) => d.kind === 'records').flatMap(([name, d]) => [{ heading: name }, ...fieldChoices(typeOfData(d).of, kinds)]),
-  { heading: t('A note') },
+  { heading: t('Note') },
   ...fieldChoices(NOTE, kinds),
 ];
 /** The names that there are where a block is: [{ name, type }]. */

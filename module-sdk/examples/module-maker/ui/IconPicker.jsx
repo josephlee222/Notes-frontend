@@ -36,7 +36,7 @@ export function IconPicker({ open, close, value, needed }) {
     <Sheet
       open={open}
       onClose={() => close()}
-      title={t('Choose an icon')}
+      title={t('Choose icon')}
       width={600}
       flush
       head={value && !needed && <Button color="inherit" onClick={() => close({ icon: null })}>{t('No icon')}</Button>}
@@ -69,7 +69,7 @@ export function IconPicker({ open, close, value, needed }) {
         </Box>
         {!wanted && <Jumps groups={groups} grid={grid} />}
         <Box ref={grid} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', px: 2.5, pb: 2, position: 'relative' }}>
-          {count ? <Grid key={wanted} groups={groups} value={value?.name} onPick={pick} /> : <Empty icon={SearchOffOutlined} title={t('No icon for “{words}”', { words: wanted })}>{t('Try another word, such as water.')}</Empty>}
+          {count ? <Grid key={wanted} groups={groups} value={value?.name} onPick={pick} /> : <Empty icon={SearchOffOutlined} title={t('No results for “{words}”', { words: wanted })}>{t('Try another word.')}</Empty>}
         </Box>
         <Box role="status" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)' }}>{wanted ? tn(count, '{n} icon', '{n} icons') : ''}</Box>
       </Box>
@@ -86,7 +86,7 @@ function Jumps({ groups, grid }) {
   return (
     <Box
       role="group"
-      aria-label={t('Groups of icons')}
+      aria-label={t('Icon categories')}
       sx={{
         flex: 'none', display: 'flex', gap: 0.75, px: 3, pb: 1, overflowX: 'auto', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' }, maskImage: 'linear-gradient(90deg, transparent, #000 24px calc(100% - 40px), transparent)',
         '& button': { flex: 'none', minHeight: { xs: 40, sm: 32 }, px: 1.5, border: 0, borderRadius: '10px', bgcolor: 'action.hover', color: 'text.secondary', font: 'inherit', fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer', '&:hover': { color: 'text.primary', bgcolor: 'action.selected' } },
@@ -133,7 +133,7 @@ const Grid = memo(function Grid({ groups, value, onPick }) {
   return (
     <Box ref={node} role="listbox" aria-label={t('Icons')} onKeyDown={onKeyDown} sx={look}>
       {groups.map((g, nth) => (
-        <div key={g.id} role="group" data-group={g.id} aria-label={g.name ? t(g.name) : t('Found')}>
+        <div key={g.id} role="group" data-group={g.id} aria-label={g.name ? t(g.name) : t('Results')}>
           {g.name && <Typography aria-hidden variant="caption" color="textSecondary" component="div" sx={{ fontWeight: 600, fontSize: '0.8125rem', px: 0.5, pt: 1.5, pb: 0.5 }}>{t(g.name)}</Typography>}
           <div className="icons">
             {g.icons.map((icon, i) => {

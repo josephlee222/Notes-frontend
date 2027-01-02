@@ -7,7 +7,7 @@ let weight;
 beforeEach(() => {
   weight = 0.2;
   vi.stubGlobal('createImageBitmap', async (file) => {
-    if (file.type === 'image/none') throw new Error('No picture');
+    if (file.type === 'image/none') throw new Error('Remove image');
     return { width: 4000, height: 3000, close: vi.fn() };
   });
   vi.stubGlobal('document', {

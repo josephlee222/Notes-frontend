@@ -13,9 +13,9 @@ import { problemIcon } from './icons.js';
 import { problemsNow, useProblems } from './useProblems.js';
 
 const LEVELS = [
-  { level: 'error', icon: ErrorRounded, name: () => t('Mistakes'), about: () => t('Fix these to pack the module.'), color: 'error.main' },
-  { level: 'warning', icon: WarningAmberRounded, name: () => t('Worth a look'), about: () => t('Something may not work right.'), color: (theme) => (theme.palette.mode === 'dark' ? '#ffb74d' : '#9a5b00') },
-  { level: 'hint', icon: LightbulbOutlined, name: () => t('Ideas'), about: () => t('The module works without these, too.'), color: 'text.secondary' },
+  { level: 'error', icon: ErrorRounded, name: () => t('Errors'), about: () => t('Must be fixed before export'), color: 'error.main' },
+  { level: 'warning', icon: WarningAmberRounded, name: () => t('Warnings'), about: () => t('May not work as expected'), color: (theme) => (theme.palette.mode === 'dark' ? '#ffb74d' : '#9a5b00') },
+  { level: 'hint', icon: LightbulbOutlined, name: () => t('Suggestions'), about: () => t('Optional improvements'), color: 'text.secondary' },
 ];
 
 export function ProblemsDialog({ open, close }) {
@@ -37,7 +37,7 @@ export function ProblemsDialog({ open, close }) {
     const at = [...list.current.querySelectorAll('[data-fix]')].indexOf(e.currentTarget);
     change((p) => problem.fix.run(p));
     const left = await problemsNow(it);
-    say(left.length ? tn(left.length, 'Done. {n} more.', 'Done. {n} more.') : t('Done. Nothing left.'));
+    say(left.length ? tn(left.length, 'Fixed. {n} left.', 'Fixed. {n} left.') : t('Fixed. No issues left.'));
     // (The button is gone with its line: the next one takes the cursor.)
     requestAnimationFrame(() => {
       const buttons = list.current?.querySelectorAll('[data-fix]') || [];
@@ -45,7 +45,7 @@ export function ProblemsDialog({ open, close }) {
     });
   };
   return (
-    <Sheet open={open} onClose={() => close()} title={t('What to look at')} width={600}>
+    <Sheet open={open} onClose={() => close()} title={t('Issues')} width={600}>
       <Box ref={list} tabIndex={-1} sx={{ outline: 'none' }}>
         {!problems.length && <Nothing />}
         {groups.map((group) => (
@@ -92,7 +92,6 @@ const Nothing = () => (
     <Box sx={(theme) => ({ width: 72, height: 72, mx: 'auto', mb: 2, borderRadius: '50%', display: 'grid', placeItems: 'center', ...(theme.palette.mode === 'dark' ? { bgcolor: '#1f3a2a', color: '#81c995' } : { bgcolor: '#e3f2e8', color: '#1b7340' }) })}>
       <CheckRounded sx={{ fontSize: 36 }} />
     </Box>
-    <Typography variant="body1" sx={{ fontWeight: 600 }}>{t('Nothing to look at')}</Typography>
-    <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>{t('Mistakes and ideas show here.')}</Typography>
+    <Typography variant="body1" sx={{ fontWeight: 600 }}>{t('No issues')}</Typography>
   </Box>
 );

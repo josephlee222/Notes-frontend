@@ -45,7 +45,7 @@ const marker = (open) => {
 export function extensionsFor({ world, kind, readOnly, touch, slots, panel, onUpdate }) {
   return [
     EditorState.phrases.of(phrases()),
-    EditorView.contentAttributes.of({ 'aria-label': world.label(), 'aria-multiline': 'true', spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off', translate: 'no', 'data-gramm': 'false', ...(readOnly ? { tabindex: '0', 'aria-readonly': 'true' } : { 'aria-description': t('Escape and then Tab leaves the code.') }) }),
+    EditorView.contentAttributes.of({ 'aria-label': world.label(), 'aria-multiline': 'true', spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off', translate: 'no', 'data-gramm': 'false', ...(readOnly ? { tabindex: '0', 'aria-readonly': 'true' } : { 'aria-description': t('Press Esc, then Tab to leave.') }) }),
     lineNumbers(),
     !touch && [codeFolding({ placeholderText: '…' }), foldGutter({ markerDOM: marker })],
     highlightActiveLine(),

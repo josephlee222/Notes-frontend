@@ -151,7 +151,7 @@ suite('putting it into another module', () => {
       for (const part of partsOf(from)) {
         const { own, stays, needs } = takePart(from, part.name, { code });
         // (What shows something of what was opened misses its fields where a thing of another list is open, and the maker says which.)
-        const isSaid = (text) => stays.some((one) => text.includes(`“${one}”`)) || (needs === 'given' && /is not one of its fields/.test(text));
+        const isSaid = (text) => stays.some((one) => text.includes(`“${one}”`)) || (needs === 'given' && /^Field “.+” not found/.test(text));
         expect(JSON.stringify(tidy(own))).toBe(JSON.stringify(own)); // (is one that tidy leaves as it is)
         for (const project of into) {
           const where = `${part.name} of ${id} in ${project.name}`;

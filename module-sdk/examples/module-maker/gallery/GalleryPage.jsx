@@ -34,7 +34,7 @@ export default function GalleryPage({ kind: first = 'module' }) {
 
   // (Who can't see the list hears what came of the search.)
   const isFound = !!query && about?.query === query;
-  useEffect(() => void (isFound && say(tn(total, 'One found', '{n} found'))), [isFound, total]);
+  useEffect(() => void (isFound && say(tn(total, '{n} found', '{n} found'))), [isFound, total]);
 
   // (Who stopped sharing something and comes back is where that was, and doesn't begin at the top.)
   const results = useRef(null);
@@ -59,15 +59,15 @@ export default function GalleryPage({ kind: first = 'module' }) {
   const isOther = isLate && (about.kind !== kind || about.mine !== mine); // (what shows is nothing like what comes)
   return (
     <Page width={1168} sx={{ pt: { xs: 1, sm: 1.5 } }}>
-      <TopBar title={t('From others here')} />
+      <TopBar title={t('Gallery')} />
       {isMissing ? (
         <NoGallery />
       ) : (
         <>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, rowGap: 1, mb: 2 }}>
             <Search value={typed} onChange={setTyped} />
-            <Segments label={t('What')} value={kind} onChange={setKind} options={[{ value: 'module', label: t('Modules') }, { value: 'part', label: t('Parts') }]} />
-            <Segments label={t('Order')} value={sort} onChange={setSort} options={[{ value: 'popular', label: t('Popular') }, { value: 'new', label: t('New') }]} />
+            <Segments label={t('Type')} value={kind} onChange={setKind} options={[{ value: 'module', label: t('Modules') }, { value: 'part', label: t('Components') }]} />
+            <Segments label={t('Sort by')} value={sort} onChange={setSort} options={[{ value: 'popular', label: t('Popular') }, { value: 'new', label: t('New') }]} />
             <ToggleChip on={mine} onClick={() => setMine(!mine)} sx={{ minHeight: 40 }}>{t('Shared by you')}</ToggleChip>
           </Box>
           <Box ref={results} onFocus={(e) => (last.current = { button: e.target, at: buttons().indexOf(e.target) })}>
@@ -130,13 +130,13 @@ function Search({ value, onChange }) {
   );
 }
 
-const howText = (kind) => (kind === 'part' ? t('Share yours: Layout › Yours › ⋮') : t('Share yours: ⋮ on its card'));
+const howText = (kind) => (kind === 'part' ? t('Share a component: Layout › My components › ⋮') : t('Share a module: ⋮ on its card'));
 const ShareYours = ({ kind }) => <Note icon={VolunteerActivismOutlined} sx={{ mt: 2, px: 2, borderRadius: '16px' }}>{howText(kind)}</Note>;
 
 function Nothing({ kind, query, mine, all }) {
-  if (query) return <Empty icon={SearchOffOutlined} title={t('Nothing for “{words}”', { words: query })} action={<Button onClick={all}>{t('Show all')}</Button>} />;
+  if (query) return <Empty icon={SearchOffOutlined} title={t('No results for “{words}”', { words: query })} action={<Button onClick={all}>{t('Show all')}</Button>} />;
   return (
-    <Empty icon={GroupsOutlined} title={t('Nothing shared yet')} action={mine && <Button onClick={all}>{t('Show all')}</Button>}>
+    <Empty icon={GroupsOutlined} title={t('No shared items')} action={mine && <Button onClick={all}>{t('Show all')}</Button>}>
       {howText(kind)}
     </Empty>
   );
@@ -144,7 +144,7 @@ function Nothing({ kind, query, mine, all }) {
 
 /** An app that is older than the maker. */
 export const NoGallery = () => (
-  <Empty icon={GroupsOutlined} title={t('Sharing needs a newer app')} action={<Button variant="contained" onClick={goBack}>{t('Back')}</Button>}>
+  <Empty icon={GroupsOutlined} title={t('Newer app version required')} action={<Button variant="contained" onClick={goBack}>{t('Back')}</Button>}>
     {t('Reload the app.')}
   </Empty>
 );

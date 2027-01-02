@@ -17,19 +17,19 @@ export function cardFields(card, { onInput = () => {}, onDone = null, typed = ca
   };
   // (New ones say what they are for.)
   const area = (label, value, more) => grow(el('textarea', { rows: 1, maxLength: 5000, dir: 'auto', 'aria-label': label, oninput: () => (look(), onInput()), onkeydown, ...more }, value));
-  const front = area(t('Front'), typed?.front || '', { 'data-focus': true, placeholder: card ? null : t('A word, or a sentence with a {{gap}}') });
+  const front = area(t('Front'), typed?.front || '', { 'data-focus': true, placeholder: card ? null : t('Word, or sentence with {{gap}}') });
   const back = area(t('Back'), typed?.back || '', { placeholder: card ? null : t('Meaning or answer') });
   const both = el('input', { type: 'checkbox', checked: !!typed?.both, onchange: onInput });
   const name = el('span', { class: named ? 'name' : 'sr' });
   const backName = name.cloneNode();
   const bothBox = el('label', { class: 'check' }, both, el('span', null, t('Ask both ways')));
-  const note = el('p', { class: 'note' }, t('Words in {{double braces}} are asked, the rest is shown.'));
+  const note = el('p', { class: 'note' }, t('Only words in {{double braces}} are asked.'));
   // (A Q:/A: card can have {{braces}} that aren't gaps: it stays one.)
   const ordinary = !!card && !card.gaps && hasGaps(card.front, card.back);
   const gaps = () => !ordinary && hasGaps(front.value, back.value.trim());
   function look() {
     name.textContent = gaps() ? t('Sentence') : t('Front');
-    backName.textContent = gaps() ? t('Shown with the answer') : t('Back');
+    backName.textContent = gaps() ? t('Extra info') : t('Back');
     note.hidden = !gaps();
     bothBox.hidden = gaps();
   }

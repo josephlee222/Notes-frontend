@@ -23,11 +23,11 @@ export const SCREEN = {
     const prop = String(w.field(block, 'PROP'));
     const type = typeOfPart(w, block);
     const known = type && propsOf(type).find((p) => p.key === prop);
-    if (!prop) return void w.problem(block, t('Choose what of it is changed.'));
-    if (type && !known) w.problem(block, t('This part has no “{name}”.', { name: prop }));
+    if (!prop) return void w.problem(block, t('No property selected'));
+    if (type && !known) w.problem(block, t('Property “{name}” not found', { name: prop }));
     return set(w, block, prop, w.value(block, 'VALUE', known?.kind === 'number' ? 'number' : undefined).code);
   },
-  set_look: (w, block) => (w.field(block, 'LOOK') ? set(w, block, 'look', quote(w.field(block, 'LOOK'))) : void w.problem(block, t('Choose a look.'))),
+  set_look: (w, block) => (w.field(block, 'LOOK') ? set(w, block, 'look', quote(w.field(block, 'LOOK'))) : void w.problem(block, t('No style selected'))),
   value_of: (w, block) => w.partCall(block, '.value', valueOf(w.project, w.field(block, 'PART')) || ANY),
   set_value: (w, block) => `${memberOf(w.partCall(block, ''), 'value')} = ${w.value(block, 'VALUE').code};`,
   focus: (w, block) => `${w.partCall(block, '.focus()').code};`,

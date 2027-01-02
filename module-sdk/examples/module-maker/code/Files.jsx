@@ -31,7 +31,7 @@ export function useFiles() {
       title: t('New file'),
       ok: t('Create'),
       placeholder: 'week.js',
-      helperText: t('.js for functions, .css for how things look'),
+      helperText: t('.js for functions, .css for styles'),
       clean: cleanName,
       check: (text) => wrongName(editor.project, text),
       slotProps: { htmlInput: { autoCapitalize: 'off', autoCorrect: 'off', spellCheck: false } },
@@ -53,7 +53,7 @@ export function useFiles() {
     change((p) => setFile(p, file, null));
     const after = editor.project;
     setView({ logic: null });
-    snack(users.length ? t('{name} was deleted, and {users} still imports it', { name: file, users: users[0] }) : t('{name} was deleted', { name: file }), {
+    snack(users.length ? t('“{name}” deleted, still imported by {users}', { name: file, users: users[0] }) : t('“{name}” deleted', { name: file }), {
       // (When nothing came after it, this is the same as Undo.)
       undo: () => (editor.project === after ? undo() : change((p) => setFile(p, file, body))),
     });
@@ -110,12 +110,12 @@ export function FilesColumn({ name, files, onGuide }) {
         }}
         sx={{ width: '100%', justifyContent: 'flex-start', gap: 0.5, minHeight: 36, px: 1.25, mt: 1.5, borderRadius: '12px', color: 'text.secondary', fontSize: '0.8125rem', fontWeight: 600, textAlign: 'left', '&:hover': { bgcolor: 'action.hover' } }}
       >
-        <Box component="span" sx={{ flex: 1 }}>{t('Made for you')}</Box>
+        <Box component="span" sx={{ flex: 1 }}>{t('Generated files')}</Box>
         <ExpandMoreRounded sx={{ fontSize: 20, transition: 'transform 200ms', transform: all ? 'rotate(180deg)' : 'none' }} />
       </ButtonBase>
       <Collapse in={all} unmountOnExit>
-        {row({ name: 'kit.js', file: 'kit.js' }, { icon: LockOutlined, title: t('Everything that modules can do'), onPress: onGuide })}
-        {made.map((f) => row(f, { icon: LockOutlined, title: t('The maker writes this file') }))}
+        {row({ name: 'kit.js', file: 'kit.js' }, { icon: LockOutlined, title: t('Module API'), onPress: onGuide })}
+        {made.map((f) => row(f, { icon: LockOutlined, title: t('Auto-generated, read-only') }))}
       </Collapse>
     </Box>
   );
@@ -141,7 +141,7 @@ function FileRow({ file, icon, on, title, onPress, onMenu, innerRef }) {
     <Box sx={{ position: 'relative', mb: 0.25, '&:hover .more, &:focus-within .more': { opacity: 1 } }}>
       {title ? <Tooltip title={title} placement="right" enterDelay={600} describeChild>{button}</Tooltip> : button}
       {onMenu && (
-        <IconButton className="more" size="small" aria-label={t('More about {name}', { name: file })} aria-haspopup="menu" onClick={onMenu} sx={{ position: 'absolute', right: 4, top: 4, p: 0, width: 32, height: 32, minWidth: 32, minHeight: 32, opacity: on ? 1 : 0, color: on ? 'primaryContainer.contrastText' : 'text.secondary', '@media (hover: none)': { opacity: 1 } }}>
+        <IconButton className="more" size="small" aria-label={t('Options for {name}', { name: file })} aria-haspopup="menu" onClick={onMenu} sx={{ position: 'absolute', right: 4, top: 4, p: 0, width: 32, height: 32, minWidth: 32, minHeight: 32, opacity: on ? 1 : 0, color: on ? 'primaryContainer.contrastText' : 'text.secondary', '@media (hover: none)': { opacity: 1 } }}>
           <MoreVertRounded sx={{ fontSize: 18 }} />
         </IconButton>
       )}
@@ -169,7 +169,7 @@ export function FilesTabs({ name, files, end }) {
                 {f.file}
               </ButtonBase>
               {on && mine && (
-                <IconButton size="small" aria-label={t('More about {name}', { name: f.file })} aria-haspopup="menu" onClick={(e) => files.menu(e, f.name)} sx={{ width: 36, height: 40, color: 'inherit', borderRadius: '12px' }}>
+                <IconButton size="small" aria-label={t('Options for {name}', { name: f.file })} aria-haspopup="menu" onClick={(e) => files.menu(e, f.name)} sx={{ width: 36, height: 40, color: 'inherit', borderRadius: '12px' }}>
                   <MoreVertRounded sx={{ fontSize: 18 }} />
                 </IconButton>
               )}

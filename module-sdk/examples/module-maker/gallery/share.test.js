@@ -100,7 +100,7 @@ describe('sharing', () => {
     server.fails = null;
     made.fails = error('unknown_method');
     await shareModule(key);
-    expect(kit.snack.mock.calls.map(([text]) => text)).toEqual(["Couldn't load this. Try again.", 'This needs a newer version of the app. Reload it first.']);
+    expect(kit.snack.mock.calls.map(([text]) => text)).toEqual(["Couldn't load. Try again.", 'Newer app version required. Reload the app.']);
   });
   it('works the same for a part', async () => {
     await savePart(takePart(water, 'add').own, { name: 'Big button', icon: '', from: 'x', part: 'add' });

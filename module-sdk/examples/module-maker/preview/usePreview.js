@@ -54,17 +54,17 @@ export function usePreview({ of, language, paused = false, away = false, alone =
   const ui = {
     toast: say,
     openNote(id) {
-      store.look(id).then((note) => say(note ? t('Opens the note “{title}”', { title: titleOf(note) }) : t('Opens a note that isn\'t there')));
+      store.look(id).then((note) => say(note ? t('Opens note “{title}”', { title: titleOf(note) }) : t('Note not found')));
       if (place === 'action') setOpen(false);
     },
     navigate(to) {
-      say(t('Goes to {path} in the app', { path: to }));
+      say(t('Opens {path} in the app', { path: to }));
       if (place === 'action') setOpen(false);
     },
-    saveFile: (file, name) => say(t('Saves the picture “{name}”', { name })),
+    saveFile: (file, name) => say(t('Saves image “{name}”', { name })),
     ...((place === 'panel' || place === 'action') && {
       close(quiet) {
-        if (quiet && place === 'action') store.log.add({ level: 'note', text: t('It had nothing to show, so it closed.') });
+        if (quiet && place === 'action') store.log.add({ level: 'note', text: t('Closed: nothing to show') });
         setOpen(false);
       },
     }),
@@ -72,7 +72,7 @@ export function usePreview({ of, language, paused = false, away = false, alone =
     ...(place === 'action' && { fit: (height) => between(48, height, Math.max((stage.current?.clientHeight || 600) - 180, 160)) }),
   };
   const player = usePlayer({ project, store, state: settings, place, language: lang, tokens, paused: paused || hidden, wanted: open && !away, watching: !alone && settings.shown && settings.tab === 'data', tracing: !alone && settings.steps, ui });
-  const see = (yes) => store.see(yes).catch(() => snack(t("Couldn't load this. Try again.")));
+  const see = (yes) => store.see(yes).catch(() => snack(t("Couldn't load. Try again.")));
   const pickNotes = async (kind) => {
     if (kind === settings.notes) return;
     if (kind !== 'mine') set({ notes: kind, note: null });

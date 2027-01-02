@@ -10,10 +10,10 @@ export function Checked({ problems, looked, onShow }) {
   const [errors, warnings, hints] = [count('error'), count('warning'), count('hint')];
   const kind = !looked ? 'wait' : errors ? 'error' : warnings ? 'warning' : 'good';
   const text = {
-    wait: t('Looking it over'),
-    error: tn(errors, 'One mistake has to go first', '{n} mistakes have to go first'),
-    warning: tn(warnings, 'One thing to look at. You can still pack it.', '{n} things to look at. You can still pack it.'),
-    good: hints ? tn(hints, 'All is well. There is one idea.', 'All is well. There are {n} ideas.') : t('Ready to pack.'),
+    wait: t('Checking…'),
+    error: tn(errors, '{n} error found', '{n} errors found'),
+    warning: tn(warnings, '{n} warning', '{n} warnings'),
+    good: hints ? tn(hints, '{n} suggestion', '{n} suggestions') : t('Ready to export'),
   }[kind];
   const more = looked && problems.length > 0;
   return (

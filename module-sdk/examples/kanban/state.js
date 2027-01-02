@@ -89,7 +89,7 @@ function sendOrder(board, lists) {
     const now = orders.get(board.id);
     orders.delete(board.id);
     return saveOrder(now.board, now.lists);
-  }, [`order/${board.id}`]).catch(() => snack(t("Couldn't keep the order of the cards."), { quiet: true }));
+  }, [`order/${board.id}`]).catch(() => snack(t("Couldn't save card order"), { quiet: true }));
 }
 /** Keep the order of the cards. */
 export function keepOrder() {
@@ -160,7 +160,7 @@ export async function load() {
     render();
   } catch (e) {
     if (mine !== loading) return;
-    snack(e.code === 'consent_needed' ? t('Allow Kanban to use your notes to see the board.') : problem(e, t("Couldn't load the board.")), { action: { label: t('Try again'), run: load }, keep: !state.loaded });
+    snack(e.code === 'consent_needed' ? t('Allow Kanban to access your notes.') : problem(e, t("Couldn't load board")), { action: { label: t('Try again'), run: load }, keep: !state.loaded });
   }
 }
 

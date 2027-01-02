@@ -53,12 +53,12 @@ function BlockNote({ of: { player, project, settings, set }, children }) {
   return (
     <>
       <NoteBar>
-        <Tool icon={reading ? VisibilityOutlined : EditOutlined} label={reading ? t('Read only. Press to edit') : t('Can be edited. Press for read only')} onClick={() => set({ reading: !reading })} />
+        <Tool icon={reading ? VisibilityOutlined : EditOutlined} label={reading ? t('Switch to editing') : t('Switch to read-only')} onClick={() => set({ reading: !reading })} />
       </NoteBar>
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 2, pb: 3 }}>
         <Box sx={{ maxWidth: 760, mx: 'auto' }}>
-          <Typography variant="h5" component="p" sx={{ fontWeight: 600, mb: 1 }}>{t('A note')}</Typography>
-          <Box sx={text}>{t('It stands in the text, like a picture.')}</Box>
+          <Typography variant="h5" component="p" sx={{ fontWeight: 600, mb: 1 }}>{t('Sample note')}</Typography>
+          <Box sx={text}>{t('Text before the block')}</Box>
           <Box sx={{ my: '0.9em', border: 1, borderColor: 'divider', borderRadius: '12px', overflow: 'hidden' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: 36, pl: 1.5, pr: 0.5, color: 'text.secondary' }}>
               <Icon of={icon(project)} sx={{ fontSize: 18 }} />
@@ -72,13 +72,13 @@ function BlockNote({ of: { player, project, settings, set }, children }) {
                 readOnly={reading}
                 value={code}
                 onChange={(e) => set({ code: e.target.value })}
-                slotProps={{ input: { 'aria-label': t('The text of the block'), spellCheck: false } }}
+                slotProps={{ input: { 'aria-label': t('Block text'), spellCheck: false } }}
                 sx={{ px: 1.5, py: 1, borderBottom: 1, borderColor: 'divider', fontFamily: 'var(--mono)', fontSize: { xs: 16, sm: 13 }, lineHeight: 1.5, bgcolor: 'action.hover' }}
               />
             )}
             <Box sx={{ position: 'relative', height: shows ? height : quiet ? 168 : 120, opacity: shows || quiet || phase === 'starting' || phase === 'idle' ? 1 : 0, transition: 'height 200ms cubic-bezier(0.2, 0, 0, 1)', '@media (prefers-reduced-motion: reduce)': { transition: 'none' } }}>{children}</Box>
           </Box>
-          <Box sx={text}>{t('And here the note goes on.')}</Box>
+          <Box sx={text}>{t('Text after the block')}</Box>
         </Box>
       </Box>
     </>
@@ -93,7 +93,7 @@ function PanelNote({ of: preview, wide, children }) {
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, pl: 2.5, pr: 1, pt: wide ? 1 : 0, pb: 1, flex: 'none' }}>
       <Icon of={icon(project)} sx={{ fontSize: 22 }} />
       <Typography variant="h6" component="p" noWrap sx={{ flex: 1, minWidth: 0 }}>{player.label}</Typography>
-      <IconButton aria-label={t('Close the panel')} onClick={() => setOpen(false)}><CloseRounded /></IconButton>
+      <IconButton aria-label={t('Close panel')} onClick={() => setOpen(false)}><CloseRounded /></IconButton>
     </Box>
   );
   if (!open) return <NotePage of={preview} menu />;
@@ -147,7 +147,7 @@ function NotePage({ of: { player, project, settings, store, setOpen }, menu }) {
   const isMine = settings.notes === 'mine';
   const fromMenu = (e) => {
     const notes = store.server.data.notes.filter((n) => !n.archived);
-    openMenu(e, [{ heading: t('Another note') }, ...notes.map((n) => ({ label: n.locked ? t('Locked note') : n.title || n.content.slice(0, 40) || t('Untitled'), checked: n.id === note.id, disabled: n.locked, onPick: () => store.openNote(n.id) }))]);
+    openMenu(e, [{ heading: t('Choose note') }, ...notes.map((n) => ({ label: n.locked ? t('Locked note') : n.title || n.content.slice(0, 40) || t('Untitled'), checked: n.id === note.id, disabled: n.locked, onPick: () => store.openNote(n.id) }))]);
   };
   // (Of the person's own there may be thousands: those are looked for.)
   const look = async () => {
@@ -156,14 +156,14 @@ function NotePage({ of: { player, project, settings, store, setOpen }, menu }) {
       const id = await show(WhichNote, { server: store.server });
       if (id) await store.openNote(id);
     } catch (error) {
-      snack(trouble(error, t("Couldn't load this. Try again.")));
+      snack(trouble(error, t("Couldn't load. Try again.")));
     }
   };
   return (
     <>
       <NoteBar>
-        <Tool icon={StickyNote2Outlined} label={t('Another note')} aria-haspopup={isMine ? 'dialog' : 'menu'} disabled={!note} onClick={isMine ? look : fromMenu} />
-        <Tool icon={MoreVert} label={t('Menu of the note')} disabled={menu} onClick={() => setOpen(false)} />
+        <Tool icon={StickyNote2Outlined} label={t('Choose note')} aria-haspopup={isMine ? 'dialog' : 'menu'} disabled={!note} onClick={isMine ? look : fromMenu} />
+        <Tool icon={MoreVert} label={t('Note menu')} disabled={menu} onClick={() => setOpen(false)} />
       </NoteBar>
       {note && <Writing key={note.id} note={note} store={store} />}
       <Fade in={menu} unmountOnExit>
@@ -207,7 +207,7 @@ function Writing({ note, store }) {
     <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 2, pb: 3 }}>
       <Box sx={{ maxWidth: 760, mx: 'auto' }}>
         <InputBase fullWidth multiline readOnly={locked} value={now.title} placeholder={t('Title')} onChange={(e) => edit({ title: e.target.value.replace(/\n/g, ' ') })} slotProps={{ input: { 'aria-label': t('Title') } }} sx={{ typography: 'h5', fontWeight: 600, p: 0, mb: 1 }} />
-        <InputBase fullWidth multiline readOnly={locked} value={plain(now.content)} placeholder={t('Text')} onChange={(e) => edit({ content: written(e.target.value, now.content) })} slotProps={{ input: { 'aria-label': t('Text of the note') } }} sx={{ typography: 'body1', lineHeight: 1.6, p: 0 }} />
+        <InputBase fullWidth multiline readOnly={locked} value={plain(now.content)} placeholder={t('Text')} onChange={(e) => edit({ content: written(e.target.value, now.content) })} slotProps={{ input: { 'aria-label': t('Note text') } }} sx={{ typography: 'body1', lineHeight: 1.6, p: 0 }} />
         {note.tags.length > 0 && (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 2 }}>
             {note.tags.map((tag) => <Box key={tag} sx={{ px: 1.25, py: 0.5, borderRadius: '8px', bgcolor: 'action.hover', color: 'text.secondary', typography: 'caption' }}>{tag}</Box>)}

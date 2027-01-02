@@ -8,7 +8,7 @@ export const TILE = '[data-tile]';
 export const tilesIn = (tall) => ({ display: 'grid', gap: 1, gridTemplateColumns: tall ? 'repeat(auto-fill, minmax(76px, 1fr))' : 'repeat(auto-fill, minmax(max(calc(50% - 5px), 6.75rem), 1fr))' });
 
 /** A long name in Japanese goes over where a word of it ends: アイコン|ボタン. */
-const overAtWords = (name) => name.replace(/([ァ-ヶー]{4})(ボタン|ボックス)/g, '$1\u200b$2');
+const overAtWords = (name) => name.replace(/([ァ-ヶー]{4}|折れ線)(ボタン|ボックス|グラフ)/g, '$1\u200b$2');
 
 /** best: Enter in the search would take this one; own: one of the person's own; busy: it is being fetched. The rest goes to the button. */
 export function TileButton({ id, icon, name, tall, best, own, busy, sx, ...rest }) {

@@ -120,7 +120,7 @@ export function MinusButton({ value, onChange }) {
   if (!touch) return null;
   // (The cursor stays in the field, and the keyboard with it.)
   return (
-    <ButtonBase aria-label={t('Plus or minus')} onMouseDown={(e) => e.preventDefault()} onClick={() => onChange(/^[-−]/.test(text) ? text.slice(1) : `-${text}`)} sx={{ width: 44, height: 40, mr: -1.5, borderRadius: R, fontSize: '1.25rem', color: 'text.secondary', flex: 'none' }}>
+    <ButtonBase aria-label={t('Toggle sign')} onMouseDown={(e) => e.preventDefault()} onClick={() => onChange(/^[-−]/.test(text) ? text.slice(1) : `-${text}`)} sx={{ width: 44, height: 40, mr: -1.5, borderRadius: R, fontSize: '1.25rem', color: 'text.secondary', flex: 'none' }}>
       ±
     </ButtonBase>
   );

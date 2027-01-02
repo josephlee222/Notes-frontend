@@ -19,30 +19,30 @@ const originOf = (address) => {
   }
 };
 
-const KEEPS = () => t('This keeps nothing in a module. Put it in the data.');
+const KEEPS = () => t('Not available in modules. Use a variable.');
 /** name -> [what to say, the command of the kit that does it]. Said when it is used at all. */
 const NAMES = {
   localStorage: () => [KEEPS()],
   sessionStorage: () => [KEEPS()],
   indexedDB: () => [KEEPS()],
   'document.cookie': () => [KEEPS()],
-  'navigator.serviceWorker': () => [t("This doesn't work in a module")],
-  'navigator.geolocation': () => [t("A module can't ask where the person is")],
-  'navigator.mediaDevices': () => [t("A module can't use the camera or the microphone")],
+  'navigator.serviceWorker': () => [t('Not available in modules')],
+  'navigator.geolocation': () => [t("Modules can't access user location")],
+  'navigator.mediaDevices': () => [t("Modules can't use the camera or microphone")],
 };
 /** The same for what is called. */
 const CALLS = {
-  alert: () => [t("alert() shows nothing in a module. Use toast('…') or tell('…')."), 'toast'],
-  prompt: () => [t("prompt() shows nothing in a module. Use await ask('…')."), 'ask'],
-  confirm: () => [t("Import confirm from kit.js and write await confirm('…').")],
-  print: () => [t("Printing doesn't work in a module")],
-  open: () => [t("A module can't open websites. Let people copy the address with copyText().")],
-  eval: () => [t("eval() doesn't work in a module")],
-  Function: () => [t("Code can't be made from text in a module")],
-  Notification: () => [t("A module can't send notifications. Set reminder_at of a note.")],
-  'document.write': () => [t("This doesn't work in a module")],
-  'navigator.clipboard.writeText': () => [t("Not in every browser. Use copyText('…') of kit.js."), 'copyText'],
-  'navigator.clipboard.readText': () => [t("A module can't read what was copied")],
+  alert: () => [t('alert() not available in modules. Use toast() or tell().'), 'toast'],
+  prompt: () => [t('prompt() not available in modules. Use await ask().'), 'ask'],
+  confirm: () => [t('Import confirm from kit.js and use await confirm().')],
+  print: () => [t("Modules can't print")],
+  open: () => [t("Modules can't open websites. Copy the URL with copyText().")],
+  eval: () => [t('eval() not available in modules')],
+  Function: () => [t('Function() not available in modules')],
+  Notification: () => [t("Modules can't send notifications. Set a note's reminder_at.")],
+  'document.write': () => [t('Not available in modules')],
+  'navigator.clipboard.writeText': () => [t('Not supported in all browsers. Use copyText().'), 'copyText'],
+  'navigator.clipboard.readText': () => [t("Modules can't read the clipboard")],
 };
 const REACHES = new Set(['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'Image']);
 
@@ -62,8 +62,8 @@ export function wrongHere(tree, { project, made, say, code, bring, hasKit }) {
         const address = name === 'XMLHttpRequest' ? null : textOf(node.arguments[0]) ?? (node.arguments[0]?.type === 'TemplateLiteral' ? node.arguments[0].quasis[0].value.cooked : null);
         const origin = address && /^(?:https?|wss?):\/\/[^/]+(?:\/|$)/.test(address) ? originOf(address.replace(/^ws/, 'http')) : null;
         if (!origin || sites.has(origin)) return;
-        const text = t("{site} isn't allowed yet. Add it in Details, Websites.", { site: origin.replace(/^https?:\/\//, '') });
-        if (!origin.startsWith('https:')) say('warning', node.arguments[0], t('Only addresses that begin with https work'));
+        const text = t('Website {site} not allowed', { site: origin.replace(/^https?:\/\//, '') });
+        if (!origin.startsWith('https:')) say('warning', node.arguments[0], t('URL must start with https://'));
         else say('warning', node.arguments[0], text, { label: t('Allow {site}', { site: origin.replace('https://', '') }), run: (p) => (p.network.includes(origin) ? p : { ...p, network: [...p.network, origin] }) });
       }
     } else if (node.type === 'MemberExpression' || node.type === 'Identifier') {
@@ -74,10 +74,10 @@ export function wrongHere(tree, { project, made, say, code, bring, hasKit }) {
       say('warning', node, NAMES[name]()[0]);
     } else if (node.type === 'AssignmentExpression') {
       const name = node.left.type === 'MemberExpression' ? dotted(node.left) : null;
-      if (name && /^(?:document\.)?location(?:\.href)?$/.test(name) && !isOwn(name)) say('warning', node.left, t("This leaves the module. Open a screen with go('…')."));
+      if (name && /^(?:document\.)?location(?:\.href)?$/.test(name) && !isOwn(name)) say('warning', node.left, t('Leaves the module. Use go() to open a screen.'));
     } else if (['IfStatement', 'WhileStatement', 'ConditionalExpression'].includes(node.type) && node.test.type === 'AssignmentExpression' && node.test.operator === '=' && code[node.test.start - 1] === '(' && code[node.test.start - 2] !== '(') {
       const sign = code.indexOf('=', node.test.left.end);
-      say('warning', node.test, t('This puts a value in. To compare two things, write ==='), { label: t('Write {name}', { name: '===' }), changes: [{ from: sign, to: sign + 1, insert: '===' }] });
+      say('warning', node.test, t('Assignment in condition. Use === to compare.'), { label: t('Use {name}', { name: '===' }), changes: [{ from: sign, to: sign + 1, insert: '===' }] });
     }
   });
 }

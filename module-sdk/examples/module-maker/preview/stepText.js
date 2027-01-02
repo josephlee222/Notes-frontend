@@ -7,16 +7,16 @@ import { screenTitle } from '../ui/screenTitle.js';
 /** what: { when, of } of a function that was given to `when`, or { name } of another one. */
 export function eventText(project, { when, of, name }) {
   const is = {
-    pressed: () => (isEnter(project, of) ? partTitle(project, of, 'pressed') : t('“{name}” was pressed', { name: partTitle(project, of) })),
-    edited: () => t('“{name}” was changed', { name: partTitle(project, of) }),
-    done: () => t('The time of “{name}” was up', { name: partTitle(project, of) }),
-    moved: () => t('A card in “{name}” was moved', { name: partTitle(project, of) }),
-    opens: () => (of && project.screens[of] ? t('The screen “{name}” opened', { name: screenTitle(project, of) }) : t('The module opened')),
-    changes: () => t('“{name}” changed', { name: of }),
-    every: () => (of ? tn(of, 'Every {n} second', 'Every {n} seconds') : t('Time went by')),
-    newDay: () => t('A new day began'),
+    pressed: () => (isEnter(project, of) ? partTitle(project, of, 'pressed') : t('“{name}” pressed', { name: partTitle(project, of) })),
+    edited: () => t('“{name}” edited', { name: partTitle(project, of) }),
+    done: () => t('“{name}” finished', { name: partTitle(project, of) }),
+    moved: () => t('Card moved in “{name}”', { name: partTitle(project, of) }),
+    opens: () => (of && project.screens[of] ? t('Screen “{name}” opened', { name: screenTitle(project, of) }) : t('Module opened')),
+    changes: () => t('Variable “{name}” changed', { name: of }),
+    every: () => (of ? tn(of, 'Every {n} second', 'Every {n} seconds') : t('Interval elapsed')),
+    newDay: () => t('New day started'),
     notesChange: () => t('Notes changed'),
-    noteChange: () => t('The note changed'),
+    noteChange: () => t('Current note changed'),
   };
   if (Object.hasOwn(is, when)) return is[when]();
   return name ? t('{name}() ran', { name }) : t('Other code ran');
@@ -42,7 +42,7 @@ function valueText({ kind, v }) {
     nothing: () => t('nothing'),
     yesno: () => MARKS[v](),
     number: () => num(v, { maximumFractionDigits: 6 }),
-    list: () => tn(v, '{n} thing', '{n} things'),
+    list: () => tn(v, '{n} item', '{n} items'),
     thing: () => v && t('“{words}”', { words: v }),
     text: () => (v === '' ? t('empty') : dateOf(v) ? dateText(v) : t('“{words}”', { words: v.replace(/\s+/g, ' ').trim() })), // (on one line)
   }[kind]();

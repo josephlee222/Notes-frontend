@@ -17,7 +17,7 @@ export function callLine({ method, params = {}, error }, was) {
     if (!changed.length) return null;
     return { level: 'call', ...printed([t('Saved:'), ...changed.flatMap(([name, v], i) => [i ? `· ${name} =` : `${name} =`, v])]) };
   }
-  if (method === 'block.update') return { level: 'call', text: t('The text of the block was changed'), more: params.code };
+  if (method === 'block.update') return { level: 'call', text: t('Block text changed'), more: params.code };
   if (method === 'notes.update') {
     const { id, updated_at: _at, ...fields } = params;
     return { level: 'call', ...printed([method, id, fields]) };
@@ -30,7 +30,7 @@ function trouble(method, params, { message, data }) {
   // (Two devices, or the preview and itself: it is put together and sent again.)
   if (code === 'conflict' || method === 'bar.search') return null;
   if (code === 'consent_needed') return { level: 'warn', text: t('{call} needs “{permission}”. Add it in Details.', { call: method, permission: data.permission }) };
-  if (code === 'no_click') return { level: 'warn', text: t('{call} works only right after a press', { call: method }) };
+  if (code === 'no_click') return { level: 'warn', text: t('{call} only works right after a press.', { call: method }) };
   if (code === 'not_here') return { level: 'warn', text: t('{call} only works once the module is installed.', { call: method }) };
   return { level: 'warn', text: `${method}: ${message}` };
 }

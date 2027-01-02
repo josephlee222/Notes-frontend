@@ -122,7 +122,7 @@ export function Outline({ onPicked }) {
     e.stopPropagation();
   };
   return (
-    <Box ref={tree} role="tree" aria-label={t('Parts of this screen')} onKeyDown={onKeyDown} sx={{ mx: -0.75, pb: 2 }}>
+    <Box ref={tree} role="tree" aria-label={t('Screen components')} onKeyDown={onKeyDown} sx={{ mx: -0.75, pb: 2 }}>
       {all.map((row) => {
         const on = row.name ? row.name === selected : !selected && row.key === BAR;
         const words = row.part ? wordsOf(row.part) : row.button?.label;
@@ -130,7 +130,7 @@ export function Outline({ onPicked }) {
           <Row
             key={row.key}
             {...{ row, on, words }}
-            kind={row.part ? kindName(row.part) : row.button ? '' : t('At the top')}
+            kind={row.part ? kindName(row.part) : row.button ? '' : t('App bar')}
             focusable={row.key === at}
             mark={drop && !drop.same && drop.row === row.name && row.part ? drop : null}
             lit={drop?.where === 'in' && drop.row === row.name && !!row.part}
@@ -146,7 +146,7 @@ export function Outline({ onPicked }) {
           />
         );
       })}
-      {!rows.length && <Typography variant="body2" color="textSecondary" sx={{ px: 1.5, py: 2 }}>{t('No parts yet.')}</Typography>}
+      {!rows.length && <Typography variant="body2" color="textSecondary" sx={{ px: 1.5, py: 2 }}>{t('No components')}</Typography>}
     </Box>
   );
 }
@@ -193,7 +193,7 @@ function Row({ row, on, words, kind, focusable, mark, lit, away, onFold, onPick,
       </Box>
       <Icon of={icon} sx={{ fontSize: 19, flex: 'none', color: on ? 'inherit' : 'text.secondary' }} />
       <Box component="span" sx={{ flex: '1 1 auto', minWidth: 40, fontSize: '0.875rem', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{words || kind}</Box>
-      {part?.props.showWhen && <VisibilityOutlined titleAccess={t('Only shows when {sum}', { sum: part.props.showWhen })} sx={{ fontSize: 16, flex: 'none', opacity: 0.7 }} />}
+      {part?.props.showWhen && <VisibilityOutlined titleAccess={t('Visible if {sum}', { sum: part.props.showWhen })} sx={{ fontSize: 16, flex: 'none', opacity: 0.7 }} />}
       {part && <Box component="span" sx={{ flex: 'none', maxWidth: '42%', fontFamily: 'var(--mono)', fontSize: '0.75rem', opacity: 0.65, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{part.name}</Box>}
       {mark && mark.where !== 'in' && (
         <Box aria-hidden data-testid="outline-line" sx={{ position: 'absolute', right: 4, height: 3, borderRadius: 1, bgcolor: BLUE, pointerEvents: 'none', zIndex: 1, '&::before': { content: '""', position: 'absolute', left: -4, top: -3, width: 9, height: 9, borderRadius: '50%', border: `2px solid ${BLUE}`, bgcolor: 'background.paper', boxSizing: 'border-box' } }} style={{ left: LEFT + 22 + mark.depth * STEP, [mark.where === 'before' ? 'top' : 'bottom']: -1.5 }} />

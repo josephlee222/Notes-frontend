@@ -8,7 +8,7 @@ export function PlaceSegments({ of: { places, place, pick } }) {
   if (places.length < 2) return null;
   return (
     <Box sx={{ flex: 'none', maxWidth: 1, overflowX: 'auto', scrollbarWidth: 'none' }}>
-      <Segments small label={t('Where it shows')} value={place} onChange={pick} options={places.map((p) => ({ value: p.id, label: t(p.name) }))} sx={{ maxWidth: 'none' }} />
+      <Segments small label={t('Placement')} value={place} onChange={pick} options={places.map((p) => ({ value: p.id, label: t(p.name) }))} sx={{ maxWidth: 'none' }} />
     </Box>
   );
 }

@@ -24,14 +24,14 @@ export function Books() {
   return (
     <Page
       fab={
-        <Fab color="primary" aria-label={t('Add a book')} onClick={add}>
+        <Fab color="primary" aria-label={t('Add book')} onClick={add}>
           <Add />
         </Fab>
       }
     >
       <TopBar
         title={t('Reading list')}
-        search={list.length ? { placeholder: t('Search your books'), value: query, onInput: setQuery } : null}
+        search={list.length ? { placeholder: t('Search books'), value: query, onInput: setQuery } : null}
         actions={[
           {
             id: 'sort',
@@ -43,11 +43,11 @@ export function Books() {
       />
       <Load from={[all, settings]}>
         {!list.length && (
-          <Empty icon={MenuBook} title={t('What would you like to read?')}>
-            {t('Add a book with the button below.')}
+          <Empty icon={MenuBook} title={t('No books')}>
+            {t('Press + to add a book.')}
           </Empty>
         )}
-        {!!list.length && !found.length && <Empty title={t('No book is called that')} />}
+        {!!list.length && !found.length && <Empty title={t('No results')} />}
         {Object.keys(STATES).map((state) => (
           <Shelf key={state} title={t(STATES[state])} books={found.filter((b) => b.state === state)} />
         ))}

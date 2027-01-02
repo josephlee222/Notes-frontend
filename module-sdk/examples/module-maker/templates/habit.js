@@ -7,14 +7,14 @@ import { icon, inWords, note } from './written.js';
 const ROW = '{if(done, streak + 1, streak)}';
 const WORDS = inWords(
   ['Habit tracker', '習慣トラッカー', '习惯打卡', '習慣追蹤'],
-  ['A tick a day for what you want to keep up', '続けたいことに、毎日チェックを付けられます', '想坚持的事，每天打个勾', '想養成的習慣，每天打個勾'],
+  ['Daily check-ins and streaks', '毎日のチェックと連続日数', '每日打卡和连续天数', '每日打卡與連續天數'],
   ['{count(habits, "done", true)} of {count(habits)} done today', '今日は{count(habits)}個中{count(habits, "done", true)}個できました', '今天完成了 {count(habits, "done", true)}/{count(habits)}', '今天完成了 {count(habits, "done", true)}/{count(habits)}'],
   [`${ROW} days in a row`, `${ROW}日連続`, `连续 ${ROW} 天`, `連續 ${ROW} 天`],
   ['Rename or delete', '名前の変更・削除', '重命名或删除', '重新命名或刪除'],
-  ['What do you want to do every day? Write it below.', '毎日続けたいことを、下に書いて追加しましょう。', '想每天做什么？写在下面吧。', '想每天做什麼？請寫在下方。'],
-  ['A new habit', '新しい習慣', '新的习惯', '新習慣'],
-  ['All done for today. Well done!', '今日の分は全部できました。お見事!', '今天的都完成了，真棒！', '今天的習慣都完成了，做得好！'],
-  ['What is this habit called?', 'この習慣の名前は?', '这个习惯叫什么？', '這個習慣要叫什麼？'],
+  ['No habits. Add one below.', '習慣はありません。下の欄から追加できます。', '没有习惯，可在下方添加。', '沒有習慣，可在下方新增。'],
+  ['New habit', '新しい習慣', '新习惯', '新習慣'],
+  ['All habits completed', 'すべての習慣が完了しました', '已完成所有习惯', '已完成所有習慣'],
+  ['Rename habit', '習慣の名前を変更', '重命名习惯', '重新命名習慣'],
   ['Deleted', '削除しました', '已删除', '已刪除'],
 );
 const COMMENTS = inWords(
@@ -31,7 +31,7 @@ const count = (LIST) => on('count', { LIST });
 export default function habit() {
   let project = newProject({
     name: 'Habit tracker',
-    summary: 'A tick a day for what you want to keep up',
+    summary: 'Daily check-ins and streaks',
     color: '#1b7f4b',
     icon: icon('TaskAlt'),
     words: WORDS,
@@ -40,7 +40,7 @@ export default function habit() {
         title: '', bar: [],
         parts: [
           part('progress', 'today', { value: 'count(habits, "done", true)', most: 'count(habits)', label: '{count(habits, "done", true)} of {count(habits)} done today', showWhen: 'count(habits) > 0' }),
-          part('list', 'list', { items: 'habits', look: 'cards', empty: 'What do you want to do every day? Write it below.' }, [
+          part('list', 'list', { items: 'habits', look: 'cards', empty: 'No habits. Add one below.' }, [
             part('row', 'line', { gap: 'small', wrap: false }, [
               part('checkbox', 'tick', { label: '{title}', data: 'item.done', grow: true }),
               part('iconButton', 'change', { icon: icon('MoreVert'), label: 'Rename or delete' }),
@@ -51,7 +51,7 @@ export default function habit() {
             ]),
           ]),
           part('row', 'below', { wrap: false }, [
-            part('textField', 'newHabit', { data: 'draft', hint: 'A new habit', grow: true }),
+            part('textField', 'newHabit', { data: 'draft', hint: 'New habit', grow: true }),
             part('iconButton', 'addButton', { icon: icon('Add'), label: 'Add', look: 'filled' }),
           ]),
         ],
@@ -67,14 +67,14 @@ export default function habit() {
         ],
         [
           on('when_edited', { PART: 'tick' }),
-          when(on('and_or', { A: named('value'), OP: 'and', B: is(count(DONE), '=', count(data('habits'))) }), [on('say', { TEXT: words('All done for today. Well done!') })]),
+          when(on('and_or', { A: named('value'), OP: 'and', B: is(count(DONE), '=', count(data('habits'))) }), [on('say', { TEXT: words('All habits completed') })]),
         ],
         [
           on('when_pressed', { PART: 'change' }),
           on('choose', { TITLE: field('title'), LIST: list(words('Rename'), words('Delete')), VAR: 'choice', DO: [
             when(
               is(named('choice'), '=', words('Rename')),
-              [on('ask_text', { TITLE: words('What is this habit called?'), START: field('title'), VAR: 'answer', DO: [on('set_field', { FIELD: 'title', THING: item, VALUE: named('answer') })] })],
+              [on('ask_text', { TITLE: words('Rename habit'), START: field('title'), VAR: 'answer', DO: [on('set_field', { FIELD: 'title', THING: item, VALUE: named('answer') })] })],
               [on('remove_undo', { THING: item, DATA: 'habits', TEXT: words('Deleted') })],
             ),
           ] }),

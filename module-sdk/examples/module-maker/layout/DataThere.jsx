@@ -1,7 +1,7 @@
 // The question when a part of one's own brings data that is here by the same name: whether both are one, or each has its own. Closes with 'join', 'apart' or nothing.
 import { useId, useState } from 'react';
 import { Box, Button, Radio, Typography } from '@mui/material';
-import { commas, t, tn } from 'notes-kit/react';
+import { commas, t } from 'notes-kit/react';
 import { Sheet } from '../ui/controls.jsx';
 
 /** clashes: as clashOf() gives them; apart: the names it gets when it is kept apart; first: what is chosen at first. */
@@ -12,18 +12,18 @@ export function DataThere({ open, close, clashes, apart, first }) {
   const others = clashes.filter((one) => !one.same).map((one) => one.name);
   const same = clashes.filter((one) => one.same).map((one) => one.name);
   const options = [
-    { value: 'apart', title: t('Keep apart'), text: t('Its own data: {names}', { names: commas(apart) }) },
+    { value: 'apart', title: t('Create new variables'), text: t('New: {names}', { names: commas(apart) }) },
     {
       value: 'join',
-      title: t('Use the same'),
-      text: [t('Shares {names} with the rest.', { names: commas(same) }), others.length && tn(others.length, '{names} gets a new name.', '{names} get new names.', { names: commas(others) })].filter(Boolean).join(' '),
+      title: t('Use existing variables'),
+      text: [t('Shared: {names}', { names: commas(same) }), others.length && t('Renamed: {names}', { names: commas(others) })].filter(Boolean).join(' · '),
     },
   ];
   return (
     <Sheet
       open={open}
       onClose={() => close()}
-      title={t('Use the same data?')}
+      title={t('Use existing variables?')}
       width={480}
       actions={
         <>
@@ -40,7 +40,7 @@ export function DataThere({ open, close, clashes, apart, first }) {
         }}
       >
         <Typography variant="body2" color="textSecondary" id={`${form}-about`} sx={{ mb: 1.5 }}>
-          {t('This module already has {data}.', { data: all })}
+          {t('Names already in use: {data}', { data: all })}
         </Typography>
         <Box role="radiogroup" aria-labelledby={`${form}-about`} sx={{ display: 'grid', gap: 1 }}>
           {options.map(({ value, title, text }) => (

@@ -59,7 +59,7 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
   };
   const fieldsFine = kind !== 'records' || named.every((f) => f.name && !f.wrong);
   const hidden = before && name && !wrongName && fieldsFine ? hiddenNames(project, given) : [];
-  const wrong = wrongName || (name !== was && hidden.includes(name) && t('A field in its list has this name'));
+  const wrong = wrongName || (name !== was && hidden.includes(name) && t('Conflicts with a field in its list'));
   const fine = !!name && !wrongName && start !== undefined && fieldsFine && !hidden.length;
   const uses = useMemo(() => (was ? usesOf(project, was) : []), [project, was]);
   const hasBlock = !!project.places.block || before?.keep === 'block';
@@ -84,7 +84,7 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
     close(name);
   };
   const leave = async () => {
-    if (draft !== first && !(await confirm({ title: t('Close without saving?'), text: t('Your changes are lost.'), ok: t('Close') }))) return;
+    if (draft !== first && !(await confirm({ title: t('Close without saving?'), text: t('Your changes will be lost.'), ok: t('Close') }))) return;
     close(null);
   };
   const remove = async () => (await deleteData(it, was)) && close(null);
@@ -97,7 +97,7 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
     <Sheet
       open={open}
       onClose={leave}
-      title={was ? t('Data') : t('New data')}
+      title={was ? t('Edit variable') : t('New variable')}
       width={kind === 'records' ? 640 : 520}
       actions={
         <>
@@ -121,13 +121,13 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
       >
         <TextInput
           label={t('Name')}
-          help={t('For sums and code, such as {glasses}.')}
+          help={t('Used in formulas and code, e.g. {glasses}')}
           mono
           value={text}
           autoFocus={!was}
-          placeholder={t('such as glasses')}
-          error={wrong || (strict && !name && t('Give it a name'))}
-          note={name && name !== text.trim() ? t('In sums and code: {name}', { name }) : was && name !== was && uses.length ? tn(uses.length, 'Also renamed in the {n} place that uses it.', 'Also renamed in the {n} places that use it.') : undefined}
+          placeholder={t('e.g. glasses')}
+          error={wrong || (strict && !name && t('Enter a name'))}
+          note={name && name !== text.trim() ? t('Saved as {name}', { name }) : was && name !== was && uses.length ? tn(uses.length, 'Also renamed in {n} place', 'Also renamed in {n} places') : undefined}
           onChange={(now) => put({ text: now })}
           onBlur={() => name && !wrong && name !== text && put({ text: name })}
           onKeyDown={(e) => {
@@ -141,7 +141,7 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
         {kinds.length > 1 && <KindPick kinds={kinds} value={kind} onChange={turn} />}
         <Collapse in={!!before && kind !== before.kind && uses.length > 0} unmountOnExit sx={{ mt: -1 }}>
           <Alert severity="warning" sx={{ borderRadius: '12px' }}>
-            {tn(uses.length, '{n} place uses it and may need a change.', '{n} places use it and may need a change.')}
+            {tn(uses.length, '{n} place may need changes', '{n} places may need changes')}
           </Alert>
         </Collapse>
 
@@ -149,7 +149,7 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
           <>
             <ThingFields fields={fields} onChange={(now) => put({ fields: now })} strict={strict} hidden={hidden} />
             <Collapse in={!!inCode.length} unmountOnExit sx={{ mt: -1 }}>
-              <Alert severity="info" sx={{ borderRadius: '12px' }}>{t('Change it yourself in the code of {places}.', { places: commas(inCode) })}</Alert>
+              <Alert severity="info" sx={{ borderRadius: '12px' }}>{t('Update code manually: {places}', { places: commas(inCode) })}</Alert>
             </Collapse>
             <ThingRows fields={named} rows={rows} onChange={(now) => put({ rows: now })} />
           </>
@@ -158,7 +158,7 @@ export function DataDialog({ open, close, name: was, kind: wanted, of, called = 
         )}
 
         <KeepPick value={keep} onChange={(now) => put({ keep: now })} hasBlock={hasBlock} />
-        {keep === 'person' && <SwitchRow label={t('Starts again every day')} checked={daily} onChange={(on) => put({ daily: on })} sx={{ mt: -1 }} />}
+        {keep === 'person' && <SwitchRow label={t('Reset daily')} checked={daily} onChange={(on) => put({ daily: on })} sx={{ mt: -1 }} />}
 
         {uses.length > 0 && <UsedIn project={project} uses={uses} onGo={goTo} />}
       </Box>
@@ -181,7 +181,7 @@ function KindPick({ kinds, value, onChange }) {
   const id = useId();
   const about = KINDS.find((k) => k.kind === value)?.about;
   return (
-    <Labelled label={<span id={id}>{t('Kind')}</span>}>
+    <Labelled label={<span id={id}>{t('Data type')}</span>}>
       <Box role="radiogroup" aria-labelledby={id} onKeyDown={arrows} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(3, 1fr)' }, gap: 1 }}>
         {kinds.map((k) => {
           const on = k.kind === value;
@@ -212,7 +212,7 @@ function KindPick({ kinds, value, onChange }) {
 function KeepPick({ value, onChange, hasBlock }) {
   const id = useId();
   return (
-    <Labelled label={<span id={id}>{t('Kept')}</span>}>
+    <Labelled label={<span id={id}>{t('Storage')}</span>}>
       <Box role="radiogroup" aria-labelledby={id} sx={{ border: 1, borderColor: 'divider', borderRadius: '12px', bgcolor: 'background.paper', overflow: 'hidden' }}>
         {KEEPS.filter((k) => k.keep !== 'block' || hasBlock).map((k) => (
           <Box

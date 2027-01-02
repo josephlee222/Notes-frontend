@@ -92,7 +92,7 @@ export function Frame({ place, first, wide, bare, vars, height, onScreen, childr
     );
   return (
     <Box style={vars} sx={{ ...ground, bgcolor: 'var(--notes-paper)', ...edges, ...fill, minHeight: bare ? height : undefined, px: 2.5, pt: 3, pb: 4, gap: 2 }}>
-      <Box sx={{ fontSize: '1.25rem', fontWeight: 600 }}>{t('A note')}</Box>
+      <Box sx={{ fontSize: '1.25rem', fontWeight: 600 }}>{t('Sample note')}</Box>
       <Lines widths={['92%', '64%']} />
       <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: 72, mx: -0.5 }}>{children}</Box>
       <Lines widths={['88%', '95%', '40%']} />

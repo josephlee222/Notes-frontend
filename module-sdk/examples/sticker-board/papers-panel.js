@@ -5,8 +5,8 @@ import { createPanel } from './panel.js';
 import { paperOf, PAPERS } from './papers.js';
 
 export function createPaperPanel({ current, onPick, onMove, dark }) {
-  const list = el('div', { class: 'papers-list', role: 'radiogroup', 'aria-label': t('Paper') });
-  const panel = createPanel({ title: t('Paper'), name: 'papers', body: list, onMove });
+  const list = el('div', { class: 'papers-list', role: 'radiogroup', 'aria-label': t('Background') });
+  const panel = createPanel({ title: t('Background'), name: 'papers', body: list, onMove });
   function draw() {
     const now = paperOf(current(), dark()).id;
     list.replaceChildren(

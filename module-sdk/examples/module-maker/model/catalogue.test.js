@@ -40,7 +40,7 @@ describe('the catalogue', () => {
     expect(tileOf({ type: 'nope' })).toEqual({ name: 'nope' });
   });
   it('tells what can happen to a part, and how that is said', () => {
-    expect(eventsOf('textField')).toEqual([{ event: 'edited', name: 'When it is changed' }, { event: 'pressed', name: 'When Enter is pressed' }]);
+    expect(eventsOf('textField')).toEqual([{ event: 'edited', name: 'When changed' }, { event: 'pressed', name: 'When Enter is pressed' }]);
     expect(eventsOf('button')).toEqual([{ event: 'pressed', name: 'When pressed' }]);
     expect([eventsOf('heading'), eventsOf('nope')]).toEqual([[], []]);
     expect(eventsOf(undefined)).toEqual([{ event: 'pressed', name: 'When pressed' }]); // (a button in the app bar)

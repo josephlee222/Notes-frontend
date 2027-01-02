@@ -18,10 +18,10 @@ export function Places({ wrong }) {
     if (on) return change((p) => addPlace(p, place.id));
     const screens = project.places[place.id].screens;
     const filled = screens.filter((name) => project.screens[name].parts.length || hasLogic(project, name));
-    if (filled.length && !(await confirm({ title: t('Take “{place}” away?', { place: t(place.name) }), text: tn(screens.length, 'Its screen goes with it. You can undo this.', 'Its {n} screens go with it. You can undo this.'), ok: t('Take it away'), danger: true }))) return undefined;
+    if (filled.length && !(await confirm({ title: t('Remove “{place}”?', { place: t(place.name) }), text: tn(screens.length, 'Its screen is also removed. You can undo this.', 'Its {n} screens are also removed. You can undo this.'), ok: t('Remove'), danger: true }))) return undefined;
     change((p) => removePlace(p, place.id));
     const after = editor.project;
-    return snack(t('“{place}” was taken away', { place: t(place.name) }), { undo: () => editor.project === after && undo() });
+    return snack(t('“{place}” removed', { place: t(place.name) }), { undo: () => editor.project === after && undo() });
   };
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
@@ -46,7 +46,7 @@ function PlaceCard({ place, last, onTurn, wrong }) {
           <Typography id={id} variant="body2" sx={{ fontWeight: 600 }}>{t(place.name)}</Typography>
           <Typography variant="caption" color="textSecondary" component="div">{t(place.about)}</Typography>
         </Box>
-        <Tooltip title={last ? t('Turn on another place first.') : ''}>
+        <Tooltip title={last ? t('At least one placement required') : ''}>
           <span>
             <Switch checked={!!now} disabled={last} onChange={(e) => onTurn(e.target.checked)} slotProps={{ input: { 'aria-labelledby': id } }} />
           </span>
@@ -57,7 +57,7 @@ function PlaceCard({ place, last, onTurn, wrong }) {
           <Box sx={{ pl: { xs: 2, sm: 9.5 }, pr: 2, pb: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
             <PlaceFields id={place.id} now={now} wrong={wrong} />
             <Button size="small" endIcon={<ArrowForwardRounded />} onClick={() => setView({ tab: 'layout', screen: now.screens[0], part: null })} sx={{ alignSelf: 'flex-start', ml: -2.5 }}>
-              {tn(now.screens.length, 'Open its screen', 'Open its {n} screens')}
+              {tn(now.screens.length, 'Open screen', 'Open {n} screens')}
             </Button>
           </Box>
         )}
@@ -70,10 +70,10 @@ function PlaceFields({ id, now, wrong }) {
   const { project, change } = useProject();
   const put = (fields, key) => change((p) => setPlace(p, id, fields), { merge: `details ${id} ${key}` });
   const title = {
-    page: { label: t('Title in the menu') },
-    block: { label: t('Title in the Insert menu') },
-    panel: { label: t("Title in the note's menu") },
-    action: { label: t("Title in the note's menu"), help: t('Such as Count the words.') },
+    page: { label: t('Menu title') },
+    block: { label: t('Insert menu title') },
+    panel: { label: t('Note menu title') },
+    action: { label: t('Note menu title'), help: t('e.g. Count words') },
   }[id];
   return (
     <>
@@ -81,7 +81,7 @@ function PlaceFields({ id, now, wrong }) {
       {id === 'block' && (
         <>
           <TextInput
-            label={t('Name of the block in the text')}
+            label={t('Block name')}
             help={t('Changing it breaks blocks already in notes.')}
             mono
             value={now.language ?? ''}
@@ -92,7 +92,7 @@ function PlaceFields({ id, now, wrong }) {
             sx={{ maxWidth: 320 }}
           />
           <TextInput
-            label={t('A new block starts with')}
+            label={t('Default content')}
             mono
             multiline
             minRows={2}

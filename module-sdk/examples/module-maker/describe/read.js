@@ -40,7 +40,7 @@ function withWords(project, answer, { base, stay, say }) {
     const word = base && stay(language) && wordOf(base, language, text);
     return !!word && sameHoles(text, word);
   };
-  for (const one of problems) if (one.why === 'holes' && !stays(one)) say(one.text, t('{…} differs in a translation ({language})', { language: languageName(one.language) }));
+  for (const one of problems) if (one.why === 'holes' && !stays(one)) say(one.text, t('{…} differs in translation ({language})', { language: languageName(one.language) }));
   return changes.filter(stays).reduce((all, { language, text, before }) => setWord(all, language, text, before), now);
 }
 /** Without a file that is to go. The last screen of a place takes the place with it, and the last one of all stays. */
@@ -76,7 +76,7 @@ export function projectFrom(given, { base = null, gone = [], icons = [], languag
   const sayIn = (file) => (...what) => say(file, ...what);
   const json = (file, text) => {
     const { value, whole } = jsonOf(text);
-    if (!whole) say(file, '', t('This file is cut off'));
+    if (!whole) say(file, '', t('File incomplete'));
     return value;
   };
   // (Those that came back as they were sent say nothing.)
@@ -105,9 +105,9 @@ export function projectFrom(given, { base = null, gone = [], icons = [], languag
     const name = nameOf(file);
     if (/\.json$/i.test(file)) continue;
     if (file === SHARED || now.screens[name]) now = setLogic(now, name, { use: 'code', text: codeFrom(text) });
-    else if (isOurs(file)) say(file, '', t('Left out: the module makes this file itself'));
+    else if (isOurs(file)) say(file, '', t('Skipped: generated automatically'));
     else {
-      if (/\bwhen\.\w+\(/.test(text)) say(file, '', t('There is no screen called “{name}”', { name }));
+      if (/\bwhen\.\w+\(/.test(text)) say(file, '', t('Screen “{name}” not found', { name }));
       now = setFile(now, file, isCode(file) ? codeFrom(text) : `${text.trim()}\n`);
     }
   }

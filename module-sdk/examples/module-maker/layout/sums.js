@@ -110,17 +110,17 @@ export function insertName(text, caret, name, mode) {
 
 // ---- What is wrong, in plain words: [text for t(), its values], or null ----
 
-const NO_DATA = 'There is no data called {a}';
+export const NO_DATA = 'Variable {a} not found';
 const ERRORS = [
-  [/^There is nothing here$/, 'There is nothing in the {…} yet', []],
-  [/^A sign here is not known$/, 'There is a sign in it that has no meaning here', []],
-  [/^"(.+)" is missing before "(.+)"$/, 'Before {b} something is missing: {a}', ['a', 'b']],
-  [/^","( )is missing at the end$/, 'At the end something is missing: {a}', ['a']], // (see plainly)
-  [/^"(.+)" is missing at the end$/, 'At the end something is missing: {a}', ['a']],
-  [/^A name is missing after "\."$/, 'A name is missing after the point', []],
-  [/^It ends too early$/, "It isn't finished yet", []],
-  [/^"(.+)" can't stand here$/, "{a} can't stand here", ['a']],
-  [/^There is no (.+)\(\)$/, 'There is no function called {a}', ['a']],
+  [/^There is nothing here$/, '{…} is empty', []],
+  [/^A sign here is not known$/, 'Invalid character', []],
+  [/^"(.+)" is missing before "(.+)"$/, 'Missing {a} before {b}', ['a', 'b']],
+  [/^","( )is missing at the end$/, 'Missing {a} at the end', ['a']], // (see plainly)
+  [/^"(.+)" is missing at the end$/, 'Missing {a} at the end', ['a']],
+  [/^A name is missing after "\."$/, 'Missing name after “.”', []],
+  [/^It ends too early$/, 'Incomplete formula', []],
+  [/^"(.+)" can't stand here$/, 'Unexpected {a}', ['a']],
+  [/^There is no (.+)\(\)$/, 'Function {a} not found', ['a']],
 ];
 function plainly(error) {
   for (const [pattern, text, keys] of ERRORS) {
@@ -188,8 +188,8 @@ export function valueNow(text, mode, get) {
 
 // ---- A sum in words ----
 
-const [YES, NO] = ['{a} is yes or has something in it', '{a} is no or empty'];
-const COMPARE = { '<': '{a} is less than {b}', '<=': '{a} is at most {b}', '>': '{a} is more than {b}', '>=': '{a} is at least {b}', '=': '{a} is {b}', '!=': "{a} isn't {b}", contains: '{a} has {b} in it' };
+const [YES, NO] = ['{a} is yes or not empty', '{a} is no or empty'];
+const COMPARE = { '<': '{a} is less than {b}', '<=': '{a} is at most {b}', '>': '{a} is more than {b}', '>=': '{a} is at least {b}', '=': '{a} is {b}', '!=': "{a} isn't {b}", contains: '{a} contains {b}' };
 /** "glasses < goal" as [text for t(), its values]; null when it is too much for that. */
 export function inWords(source) {
   const all = tokens(String(source ?? '')) || [];

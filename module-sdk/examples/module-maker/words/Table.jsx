@@ -47,7 +47,7 @@ export function Table({ project, rows, suggestions, filled, act, open }) {
     row: (one, index) => <TextRow key={one.text} last={index === rows.length - 1} {...{ one, index, languages, words, project, suggestions, filled, act, open }} />,
   });
   return (
-    <Box role="table" aria-label={t('Words')} aria-rowcount={rows.length + 1} onKeyDown={(e) => onKeys(e, reach)} sx={tableStyle(languages.length)}>
+    <Box role="table" aria-label={t('Translations')} aria-rowcount={rows.length + 1} onKeyDown={(e) => onKeys(e, reach)} sx={tableStyle(languages.length)}>
       <div className="head" role="presentation">
         <div role="row" aria-rowindex={1}>
           {[language, ...languages].map((l) => (

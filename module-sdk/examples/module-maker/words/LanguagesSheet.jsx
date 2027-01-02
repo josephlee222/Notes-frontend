@@ -21,26 +21,26 @@ export function LanguagesSheet({ open, close }) {
   const progress = useProgress(project, texts);
   const note = (language) => {
     const own = progress[language];
-    if (own) return own.missing.length ? t('{done} of {total} texts', own) : t('All texts are translated');
-    return Object.keys(project.words[language] || {}).length ? t('What was translated before is still there') : undefined;
+    if (own) return own.missing.length ? t('{done} of {total} translated', own) : t('All translated');
+    return Object.keys(project.words[language] || {}).length ? t('Previous translations kept') : undefined;
   };
   return (
     <Sheet open={open} onClose={() => close()} title={t('Languages')} width={440} actions={<Button variant="contained" onClick={() => close()}>{t('Done')}</Button>}>
       <PickInput
-        label={t('Written in')}
-        help={t('The language you write in. No text changes.')}
+        label={t('Source language')}
+        help={t("Existing text isn't translated.")}
         value={project.language}
         onChange={(language) => change((p) => writtenIn(p, language))}
         options={LANGUAGES.map((l) => ({ value: l, label: languageName(l) }))}
       />
-      <GroupName sx={{ mt: 3, mb: 0.5 }}>{t('Translated into')}</GroupName>
+      <GroupName sx={{ mt: 3, mb: 0.5 }}>{t('Target languages')}</GroupName>
       <Box>
         {LANGUAGES.filter((l) => l !== project.language).map((l) => (
           <SwitchRow key={l} label={<span lang={l}>{languageName(l)}</span>} note={note(l)} checked={project.languages.includes(l)} onChange={(on) => change((p) => into(p, l, on))} sx={{ minHeight: 56 }} />
         ))}
       </Box>
       <Typography variant="body2" color="textSecondary" sx={{ mt: 1.5 }}>
-        {t('What is missing shows in {language}.', { language: languageName(project.language) })}
+        {t('Untranslated text shows in {language}.', { language: languageName(project.language) })}
       </Typography>
     </Sheet>
   );

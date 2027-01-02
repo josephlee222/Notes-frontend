@@ -78,14 +78,14 @@ export function createYearPage({ store, go, today, openMonth }) {
     return el(
       'section',
       { class: 'card' },
-      el('h2', null, t('Your week')),
-      el('p', { class: 'when' }, best == null ? t('What each day of the week is like for you, on average') : t('{day} is usually your brightest day', { day: weekdayName(best, 'long') })),
+      el('h2', null, t('Mood by weekday')),
+      el('p', { class: 'when' }, best == null ? t('Yearly average') : t('Best day: {day}', { day: weekdayName(best, 'long') })),
       el(
         'ul',
         { class: 'bouquet week-days' },
         week.map((w, i) => {
           const mood = w.days ? MOODS[Math.round(w.mean) - 1] : null;
-          return el('li', { class: i === best ? 'best' : '' }, el('span', { class: 'pot' }, mood && plantPicture(mood.id, `week ${i}`)), el('span', { 'aria-hidden': 'true' }, weekdayName(i, 'short')), el('span', { class: 'sr' }, commas(weekdayName(i, 'long'), mood ? t(mood.name) : t('nothing planted'))));
+          return el('li', { class: i === best ? 'best' : '' }, el('span', { class: 'pot' }, mood && plantPicture(mood.id, `week ${i}`)), el('span', { 'aria-hidden': 'true' }, weekdayName(i, 'short')), el('span', { class: 'sr' }, commas(weekdayName(i, 'long'), mood ? t(mood.name) : t('no plant'))));
         }),
       ),
     );
@@ -95,14 +95,14 @@ export function createYearPage({ store, go, today, openMonth }) {
     const ready = store.ready(m);
     return el(
       'button',
-      { class: `small${m === monthOf(day) ? ' now' : ''}`, type: 'button', disabled: m > monthOf(day), 'data-key': m, 'aria-label': commas(monthName(m), ready && tn(days.length, '{n} day planted', '{n} days planted')), onclick: () => openMonth(m) },
+      { class: `small${m === monthOf(day) ? ' now' : ''}`, type: 'button', disabled: m > monthOf(day), 'data-key': m, 'aria-label': commas(monthName(m), ready && tn(days.length, '{n} plant', '{n} plants')), onclick: () => openMonth(m) },
       el('span', { class: 'small-head' }, el('strong', null, monthShort(m)), days.length > 0 && el('span', null, num(days.length))),
       smallGarden(m, days, ready, day),
     );
   };
   function about(all) {
-    if (!all.length) return el('section', { class: 'card quiet' }, el('h2', null, t('Nothing grows here yet')), el('p', null, t('Every day you plant shows here, a small garden for each month.')));
-    return [el('section', { class: 'card' }, el('h2', null, yearName(year)), el('p', { class: 'when' }, tn(all.length, '{n} day planted', '{n} days planted')), bouquet(all)), all.length >= 7 && weekCard(all)];
+    if (!all.length) return el('section', { class: 'card quiet' }, el('h2', null, t('No plants')), el('p', null, t('Plants are shown here by month.')));
+    return [el('section', { class: 'card' }, el('h2', null, yearName(year)), el('p', { class: 'when' }, tn(all.length, '{n} plant', '{n} plants')), bouquet(all)), all.length >= 7 && weekCard(all)];
   }
 
   function draw() {

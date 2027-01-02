@@ -9,13 +9,13 @@ import { stateGround, stateInk } from '../ui/stateLook.js';
 const KINDS = { '+': 'good', '-': 'error' };
 const clipped = { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' };
 /** "New: Card, Bar chart" and so on, of a screen. */
-const partLines = ({ new: fresh, changed, gone }) => [fresh.length && t('New: {parts}', { parts: commas(fresh) }), changed.length && t('Changed: {parts}', { parts: commas(changed) }), gone.length && t('Deleted: {parts}', { parts: commas(gone) })].filter(Boolean);
+const partLines = ({ new: fresh, changed, gone }) => [fresh.length && t('Added: {parts}', { parts: commas(fresh) }), changed.length && t('Changed: {parts}', { parts: commas(changed) }), gone.length && t('Deleted: {parts}', { parts: commas(gone) })].filter(Boolean);
 
 /** changes: of changesOf() in changes.js. */
 export const Changes = ({ changes }) =>
   changes.length > 0 && (
-    <Box component="section" aria-label={t('What changes')} sx={{ mt: 2 }}>
-      <GroupName sx={{ mb: 1 }}>{t('What changes')}</GroupName>
+    <Box component="section" aria-label={t('Changes')} sx={{ mt: 2 }}>
+      <GroupName sx={{ mb: 1 }}>{t('Changes')}</GroupName>
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, border: 1, borderColor: 'divider', borderRadius: '14px', overflow: 'hidden' }}>
         {changes.map((change) => <File key={change.file} {...change} />)}
       </Box>
@@ -35,10 +35,10 @@ function File({ title, what, parts, plus, minus, lines, more, byHand }) {
             {what !== 'changed' && <Tag>{what === 'new' ? t('Added') : t('Deleted')}</Tag>}
           </Box>
           {told.map((line) => <Typography key={line} variant="caption" color="textSecondary" component="div" sx={{ overflowWrap: 'anywhere', ...(!open && clipped) }}>{line}</Typography>)}
-          {byHand && <Typography variant="caption" component="div" sx={{ color: stateInk('warning') }}>{t('Your changes since copying are lost.')}</Typography>}
+          {byHand && <Typography variant="caption" component="div" sx={{ color: stateInk('warning') }}>{t('Changes made since copying will be lost.')}</Typography>}
         </Box>
-        <Count kind="good" sign="+" n={plus} label={tn(plus, '{n} line new', '{n} lines new')} />
-        <Count kind="error" sign="−" n={minus} label={tn(minus, '{n} line gone', '{n} lines gone')} />
+        <Count kind="good" sign="+" n={plus} label={tn(plus, '{n} line added', '{n} lines added')} />
+        <Count kind="error" sign="−" n={minus} label={tn(minus, '{n} line deleted', '{n} lines deleted')} />
         <ExpandMoreRounded sx={{ fontSize: 20, flex: 'none', color: 'text.secondary', transform: open ? 'rotate(180deg)' : 'none', transition: reduced() ? 'none' : 'transform 200ms' }} />
       </ButtonBase>
       <Collapse id={id} in={open} unmountOnExit timeout={reduced() ? 0 : 200}>

@@ -23,7 +23,7 @@ export const shown = () => now;
 /** One with a mistake in it goes, and the page stays. */
 const broken = (close) => () => {
   close();
-  snack(t('Something went wrong'));
+  snack(t('Unexpected error'));
 };
 
 /**

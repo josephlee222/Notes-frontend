@@ -26,7 +26,7 @@ export function createHome(ctx) {
   function draw() {
     const decks = store.list();
     if (ctx.failed && !ctx.loaded) {
-      place(parts.today, [message(t("Couldn't load your cards."), trouble(ctx.failed, t('Check the connection and try again.')), button(t('Try again'), { class: 'primary', onclick: ctx.load }))]);
+      place(parts.today, [message(t("Couldn't load cards"), trouble(ctx.failed, t('Check your connection.')), button(t('Try again'), { class: 'primary', onclick: ctx.load }))]);
       for (const p of [parts.toolbar, parts.decks]) place(p, []);
       return;
     }
@@ -51,8 +51,8 @@ export function createHome(ctx) {
       : due + fresh
         ? tn(due + fresh, '{n} card to study', '{n} cards to study')
         : decks.length
-          ? t('All done for today')
-          : t('Learn with flashcards');
+          ? t('No cards to study')
+          : t('No decks');
     const text = wait
       ? el('span', { class: 'skeleton line short' })
       : due + fresh
@@ -87,7 +87,7 @@ export function createHome(ctx) {
       'button',
       { class: 'week', type: 'button', 'data-key': 'week', title: t('Statistics'), onclick: () => ctx.go({ name: 'stats' }) },
       el('span', { class: 'week-days', 'aria-hidden': 'true' }, days.map((d, i) => el('span', { class: `${store.days[dayOf(d)] ? 'on' : ''}${i === 6 ? ' now' : ''}` }, dateText(d * 1000, { weekday: 'narrow' })))),
-      el('span', { class: 'week-text' }, row ? tn(row, '{n} day in a row', '{n} days in a row') : t('Study today to start a new row')),
+      el('span', { class: 'week-text' }, row ? tn(row, '{n}-day streak', '{n}-day streak') : t('Study today to start a streak')),
     );
   }
 
@@ -116,8 +116,8 @@ export function createHome(ctx) {
         ...rest,
       );
     if (deck.state === 'loading') return box(el('span', { class: 'skeleton line short' }));
-    if (deck.state === 'failed') return box(el('p', { class: 'deck-text' }, trouble(deck.error, t("Couldn't read this note. Trying again…"))));
-    if (!c.total && !c.aside) return box(el('p', { class: 'deck-text' }, t('No cards yet')));
+    if (deck.state === 'failed') return box(el('p', { class: 'deck-text' }, trouble(deck.error, t("Couldn't read note. Retrying…"))));
+    if (!c.total && !c.aside) return box(el('p', { class: 'deck-text' }, t('No cards')));
     const something = c.due + fresh > 0;
     const key = `study ${deck.id}`;
     return box(
@@ -126,7 +126,7 @@ export function createHome(ctx) {
       el(
         'div',
         { class: 'deck-foot' },
-        el('div', { class: 'chips' }, todo(c, fresh, c.total ? noneLeft(store.newPerDay) : t('All set aside'))),
+        el('div', { class: 'chips' }, todo(c, fresh, c.total ? noneLeft(store.newPerDay) : t('All paused'))),
         c.total > 0 &&
           el(
             'button',
@@ -144,7 +144,7 @@ export function createHome(ctx) {
       'section',
       { class: messageClass() },
       el('pre', { class: 'example', 'aria-hidden': 'true' }, example()),
-      el('p', null, t('Every line is a card. With three colons it is asked both ways. You can also add a Flashcards block to a note you have: in the editor, choose Insert.')),
+      el('p', null, t('One card per line; “:::” asks both ways. In existing notes, add a Flashcards block from the Insert menu.')),
       newDeck('primary'),
     );
   }
@@ -168,7 +168,7 @@ export function createHome(ctx) {
           if (!made.cards.length) ui.openNote(note.id);
           return true;
         } catch (err) {
-          ui.toast(trouble(err, t("Couldn't create the deck. Try again.")));
+          ui.toast(trouble(err, t("Couldn't create deck. Try again.")));
           return false;
         }
       },

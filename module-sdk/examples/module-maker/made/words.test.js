@@ -24,3 +24,7 @@ it('all that the parts say has a translation, and what is not in the small build
     expect([id, more.filter((text) => !WORDS[id][text] && !OWN[id][text] && !MORE[id][text])]).toEqual([id, []]);
   }
 });
+
+it('the texts that lists of 2.0.0 started with still have a translation: projects from then have them', () => {
+  for (const id of Object.keys(MORE)) expect([id, WORDS[id]['Nothing here yet']]).toEqual([id, expect.any(String)]);
+});

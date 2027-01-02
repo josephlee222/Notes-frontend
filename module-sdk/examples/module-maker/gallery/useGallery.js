@@ -32,7 +32,7 @@ export function useGallery({ kind, query, sort, mine }) {
       // (None came, whatever the number says: those are all.)
       setRest((now) => ({ about, items: [...(now?.about === about ? now.items : []), ...next.items], total: next.items.length ? next.total : 0 }));
     } catch (e) {
-      snack(trouble(e, t("Couldn't load this. Try again.")));
+      snack(trouble(e, t("Couldn't load. Try again.")));
     }
     setComing(false);
   }

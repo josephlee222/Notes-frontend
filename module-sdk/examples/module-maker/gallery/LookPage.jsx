@@ -55,7 +55,7 @@ export default function LookPage({ id, title }) {
   if (from.data) return <Unseen {...from.data} again={again} />;
   return (
     <Page>
-      <TopBar title={title || t('From others here')} />
+      <TopBar title={title || t('Gallery')} />
       {isMissing ? <NoGallery /> : from.error?.code === 'gone' ? <Cant icon={LinkOffRounded} title={t('No longer shared')} /> : <Load from={from} />}
     </Page>
   );
@@ -80,7 +80,7 @@ function Unseen({ item, why, again }) {
   return (
     <Page>
       <TopBar title={titleOf(item)} actions={[more]} />
-      {why === 'newer' ? <Cant icon={UpdateRounded} title={t('This needs a newer module maker')}>{t('Reload the app.')}</Cant> : <Cant title={t("This can't be shown")} />}
+      {why === 'newer' ? <Cant icon={UpdateRounded} title={t('Newer module maker required')}>{t('Reload the app.')}</Cant> : <Cant title={t("Can't be displayed")} />}
     </Page>
   );
 }
@@ -118,12 +118,12 @@ function Look({ item, project, isLess, runs: may, again }) {
         <Stage of={preview} sx={STAGE} />
       ) : (
         <Box sx={{ ...STAGE, position: 'relative', bgcolor: 'background.default' }}>
-          <Says icon={BlockOutlined} title={t('Stopped')} text={t('It may have got stuck last time.')}>
-            <Button size="small" variant="contained" onClick={() => setRuns(true)}>{t('Run it again')}</Button>
+          <Says icon={BlockOutlined} title={t('Stopped')} text={t('It may have stopped responding last time.')}>
+            <Button size="small" variant="contained" onClick={() => setRuns(true)}>{t('Run again')}</Button>
           </Says>
         </Box>
       )}
-      <Typography variant="caption" color="textSecondary" sx={{ flex: 'none', textAlign: 'center' }}>{t('Made-up notes. Nothing is saved.')}</Typography>
+      <Typography variant="caption" color="textSecondary" sx={{ flex: 'none', textAlign: 'center' }}>{t("Sample notes. Changes aren't saved.")}</Typography>
     </>
   );
   return (
@@ -132,7 +132,7 @@ function Look({ item, project, isLess, runs: may, again }) {
         title={title}
         actions={[
           { id: 'dark', icon: DarkModeOutlined, label: t('Dark'), on: dark, stay: true, onPress: () => preview.set({ dark: !dark }) },
-          { id: 'again', icon: RefreshRounded, label: t('Start again'), stay: true, onPress: () => (runs ? preview.player.again({ fresh: true }) : setRuns(true)) },
+          { id: 'again', icon: RefreshRounded, label: t('Restart'), stay: true, onPress: () => (runs ? preview.player.again({ fresh: true }) : setRuns(true)) },
           more,
         ]}
       />
@@ -177,7 +177,7 @@ function Take({ item, project }) {
       onClick={() => isThere || take()}
       sx={{ minHeight: 48, borderRadius: '24px', ...(isThere && { '&, &:hover': { bgcolor: 'action.disabledBackground', color: 'text.disabled' }, pointerEvents: 'none' }) }}
     >
-      {isThere ? t('Added') : isPart ? t('Add to yours') : t('Start with this')}
+      {isThere ? t('Added') : isPart ? t('Add to My components') : t('Use as template')}
     </BusyButton>
   );
 }

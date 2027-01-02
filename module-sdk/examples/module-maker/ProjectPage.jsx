@@ -30,7 +30,7 @@ const PreviewFull = lazy(() => import('./preview/PreviewFull.jsx'));
 const TABS = [
   { value: 'layout', name: () => t('Layout'), icon: DashboardCustomizeOutlined, Tab: LayoutTab },
   { value: 'logic', name: () => t('Logic'), icon: ExtensionOutlined, Tab: LogicTab },
-  { value: 'words', name: () => t('Words'), icon: TranslateOutlined, Tab: WordsTab },
+  { value: 'words', name: () => t('Translations'), icon: TranslateOutlined, Tab: WordsTab },
   { value: 'details', name: () => t('Details'), icon: TuneOutlined, Tab: DetailsTab },
 ];
 
@@ -56,7 +56,7 @@ function Inside() {
   const { project, view, setView, canUndo, canRedo } = open;
   // (What changes then may be anywhere on the page: who can't see it hears that something did.)
   const undo = () => canUndo && (open.undo(), say(t('Undone')));
-  const redo = () => canRedo && (open.redo(), say(t('Done again')));
+  const redo = () => canRedo && (open.redo(), say(t('Redone')));
   const wide = useWide();
   const sideways = useMediaQuery('(max-height: 480px) and (min-width: 640px)', { noSsr: true }) && !wide; // a phone: no height to give away to a bar at the bottom
   const beside = useVeryWide() && (view.tab === 'logic' || view.tab === 'words'); // the preview is there already
@@ -100,25 +100,25 @@ function Inside() {
   const actions = {
     undo: { id: 'undo', icon: UndoOutlined, label: t('Undo'), disabled: !canUndo, stay: true, onPress: undo },
     redo: { id: 'redo', icon: RedoOutlined, label: t('Redo'), disabled: !canRedo, stay: true, onPress: redo },
-    preview: { id: 'preview', icon: PlayArrowOutlined, label: t('Try it'), onPress: () => setView({ preview: true }) },
-    problems: { id: 'problems', icon: ErrorOutlineOutlined, label: t('What to look at'), badge: count || undefined, onPress: listProblems },
+    preview: { id: 'preview', icon: PlayArrowOutlined, label: t('Preview'), onPress: () => setView({ preview: true }) },
+    problems: { id: 'problems', icon: ErrorOutlineOutlined, label: t('Issues'), badge: count || undefined, onPress: listProblems },
     guide: { id: 'guide', icon: MenuBookOutlined, label: t('Guide'), onPress: () => setView({ guide: '' }) },
-    pack: { id: 'pack', icon: Inventory2Outlined, label: t('Pack'), onPress: pack },
+    pack: { id: 'pack', icon: Inventory2Outlined, label: t('Export'), onPress: pack },
   };
   const { problems: p, guide, ...a } = actions;
   return (
     <ToolsPlace value={tools}>
       {/* (What is over it has a bar of its own.) */}
       {!over && (
-        <TopBar title={project.name} menu={projectMenu(open)} menuLabel={closeFirst ? t('Menu of this module') : t('This module')} back={closeFirst || undefined} actions={wide ? [a.undo, a.redo, p, guide, a.pack] : [a.undo, a.preview, a.pack, p, guide, a.redo]} />
+        <TopBar title={project.name} menu={projectMenu(open)} menuLabel={closeFirst ? t('Module menu') : t('Module options')} back={closeFirst || undefined} actions={wide ? [a.undo, a.redo, p, guide, a.pack] : [a.undo, a.preview, a.pack, p, guide, a.redo]} />
       )}
       <Box inert={!!over} onFocus={(e) => (had.current = e.target)} sx={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <Box data-over sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: { xs: 2, sm: 2.5 }, minHeight: wide ? 64 : sideways ? 56 : 0, borderBottom: wide ? 1 : 0, borderColor: 'divider', flex: 'none' }}>
-          {(wide || sideways) && <Segments label={t('Parts of the module')} value={view.tab} onChange={(tab) => setView({ tab })} options={TABS.map((tab) => ({ value: tab.value, [wide ? 'label' : 'name']: tab.name(), icon: tab.icon }))} sx={{ flex: 'none' }} />}
+          {(wide || sideways) && <Segments label={t('Module sections')} value={view.tab} onChange={(tab) => setView({ tab })} options={TABS.map((tab) => ({ value: tab.value, [wide ? 'label' : 'name']: tab.name(), icon: tab.icon }))} sx={{ flex: 'none' }} />}
           <Box ref={setTools} sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 1, minWidth: 0, justifyContent: wide ? 'flex-end' : 'space-between', py: wide ? 0 : 1, '&:empty': { display: 'none' } }} />
           {wide && !beside && (
             <Button variant="contained" disableElevation startIcon={<PlayArrowOutlined />} onClick={actions.preview.onPress} sx={{ flex: 'none', ml: 'auto', px: 2, borderRadius: '12px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '&:hover': { bgcolor: 'primaryContainer.main', filter: 'brightness(0.97)' } }}>
-              {t('Try it')}
+              {t('Preview')}
             </Button>
           )}
         </Box>
@@ -159,7 +159,7 @@ function BottomTabs({ value, onChange, under }) {
     return () => void root.removeProperty('--fab');
   }, [gone, flat, under]);
   return (
-    <Box ref={nav} component="nav" aria-label={t('Parts of the module')} sx={{ display: gone ? 'none' : 'flex', flex: 'none', borderTop: 1, borderColor: 'divider', bgcolor: 'background.default' }}>
+    <Box ref={nav} component="nav" aria-label={t('Module sections')} sx={{ display: gone ? 'none' : 'flex', flex: 'none', borderTop: 1, borderColor: 'divider', bgcolor: 'background.default' }}>
       {TABS.map((tab) => {
         const on = tab.value === value;
         return (

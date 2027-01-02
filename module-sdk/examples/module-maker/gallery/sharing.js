@@ -16,7 +16,7 @@ export async function startSharing(what, reading) {
     const [{ share }, project] = await Promise.all([import('./ShareSheet.jsx'), reading]);
     return await share(what, project);
   } catch (e) {
-    return void snack(trouble(e, t("Couldn't load this. Try again.")));
+    return void snack(trouble(e, t("Couldn't load. Try again.")));
   }
 }
 /** open: what useProject() gives, when it is open. */

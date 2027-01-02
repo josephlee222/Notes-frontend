@@ -8,12 +8,12 @@ import { useProject } from '../../state/useProject.jsx';
 import { MinusButton, Sheet, TextInput } from '../../ui/controls.jsx';
 import { SumInput } from '../../ui/SumInput.jsx';
 
-const TITLES = { number: () => t('Number'), text: () => t('Text'), words: () => t('Words'), sum: () => t('Sum'), name: () => t('Name'), code: () => t('Code'), day: () => t('Day'), time: () => t('Time'), comment: () => t('Comment') };
+const TITLES = { number: () => t('Number'), text: () => t('Text'), words: () => t('Text'), sum: () => t('Formula'), name: () => t('Name'), code: () => t('Code'), day: () => t('Date'), time: () => t('Time'), comment: () => t('Comment') };
 /** What is wrong with it, or nothing. */
 function wrongWith(kind, text) {
-  if (kind === 'number') return text.trim() && Number.isFinite(Number(plainNumber(text))) ? '' : t('That is no number.');
-  if (kind === 'name') return isName(text.trim()) ? '' : t('Letters and numbers, a letter first.');
-  if (kind === 'day' || kind === 'time') return text ? '' : t('Something is missing here.');
+  if (kind === 'number') return text.trim() && Number.isFinite(Number(plainNumber(text))) ? '' : t('Enter a number.');
+  if (kind === 'name') return isName(text.trim()) ? '' : t('Letters and numbers, starting with a letter.');
+  if (kind === 'day' || kind === 'time') return text ? '' : t('Required');
   return '';
 }
 
@@ -33,11 +33,11 @@ export function FieldSheet({ open, close, kind, value, around, screen }) {
   const all = { value: text, onChange: setText, autoFocus: true, error: tried && wrong, onFocus: (e) => kind !== 'code' && e.target.select?.() };
   const input =
     kind === 'words' || kind === 'sum' ? (
-      <SumInput {...all} error={undefined} label={kind === 'sum' ? t('With the names of your data') : t('What people read')} mode={kind === 'sum' ? 'sum' : 'text'} long={kind === 'words'} project={project} around={around} screen={screen} />
+      <SumInput {...all} error={undefined} label={kind === 'sum' ? t('Formula with variables') : t('Translatable text')} mode={kind === 'sum' ? 'sum' : 'text'} long={kind === 'words'} project={project} around={around} screen={screen} />
     ) : kind === 'code' ? (
       <TextInput {...all} label={t('JavaScript')} mono multiline minRows={6} maxRows={16} note={t('No imports needed.')} inputProps={{ spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off' }} />
     ) : kind === 'text' || kind === 'comment' ? (
-      <TextInput {...all} label={kind === 'text' ? t('Stays the same in every language') : t('What these blocks are for')} multiline minRows={2} maxRows={10} placeholder={kind === 'comment' ? t('Only you see it') : undefined} />
+      <TextInput {...all} label={kind === 'text' ? t('Non-translatable text') : t('Purpose')} multiline minRows={2} maxRows={10} placeholder={kind === 'comment' ? t('Visible only to you') : undefined} />
     ) : (
       <TextInput {...all} label={TITLES[kind]()} type={{ day: 'date', time: 'time' }[kind]} mono={kind === 'name'} endAdornment={kind === 'number' && <MinusButton value={text} onChange={setText} />} inputProps={{ inputMode: kind === 'number' ? 'decimal' : undefined, ...(kind === 'name' && { spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off' }) }} />
     );
@@ -49,7 +49,7 @@ export function FieldSheet({ open, close, kind, value, around, screen }) {
       width={kind === 'code' ? 640 : 440}
       actions={
         <>
-          {kind === 'comment' && value && <Button color="error" onClick={() => close('')} sx={{ mr: 'auto' }}>{t('Take it off')}</Button>}
+          {kind === 'comment' && value && <Button color="error" onClick={() => close('')} sx={{ mr: 'auto' }}>{t('Remove')}</Button>}
           <Button onClick={() => close()}>{t('Cancel')}</Button>
           <Button variant="contained" onClick={done}>{t('Done')}</Button>
         </>

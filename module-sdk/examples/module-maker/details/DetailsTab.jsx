@@ -22,13 +22,13 @@ export default function DetailsTab() {
   const page = useRef(null);
   const wrong = useMemo(() => Object.fromEntries(ruleProblems(project).filter((p) => p.field).map((p) => [p.field, p.text])), [project]);
   const sections = [
-    { id: 'about', title: t('About it') },
-    { id: 'places', title: t('Where it shows') },
-    { id: 'data', title: t('Data') },
+    { id: 'about', title: t('General') },
+    { id: 'places', title: t('Placement') },
+    { id: 'data', title: t('Variables') },
     { id: 'languages', title: t('Languages') },
-    { id: 'files', title: t('Files and pictures') },
-    { id: 'permissions', title: t('What it asks for') },
-    { id: 'versions', title: t('Earlier versions') },
+    { id: 'files', title: t('Files and images') },
+    { id: 'permissions', title: t('Permissions') },
+    { id: 'versions', title: t('Version history') },
   ];
   const title = (id) => sections.find((s) => s.id === id).title;
 
@@ -54,24 +54,24 @@ export default function DetailsTab() {
           <Section id="about" title={title('about')}>
             <About wrong={wrong} advanced={reveal?.field === 'id'} />
           </Section>
-          <Section id="places" title={title('places')} about={t('It can show in several places, with the same data.')}>
+          <Section id="places" title={title('places')} about={t('All placements share the same data.')}>
             <Places wrong={wrong} />
           </Section>
-          <Section id="data" title={title('data')} about={t('What the module remembers.')}>
+          <Section id="data" title={title('data')} about={t('Values used in components and logic.')}>
             <DataList />
           </Section>
-          <Section id="languages" title={title('languages')} about={t("What isn't translated shows as you wrote it.")}>
+          <Section id="languages" title={title('languages')} about={t('Untranslated text shows in the original language.')}>
             <Languages />
           </Section>
           <Section id="files" title={title('files')}>
             <Files />
           </Section>
-          <Section id="permissions" title={title('permissions')} about={t('Found for you. People are asked before the first use.')}>
+          <Section id="permissions" title={title('permissions')} about={t('Detected automatically. Users are asked before first use.')}>
             <Permissions wrong={wrong} />
           </Section>
-          <Section id="versions" title={title('versions')} about={t('Each packed version, to open again.')}>
+          <Section id="versions" title={title('versions')} about={t('Each export saves a version to restore.')}>
             <Button variant="outlined" startIcon={<HistoryOutlined />} onClick={versions}>
-              {t('Show earlier versions')}
+              {t('Open version history')}
             </Button>
           </Section>
         </Box>

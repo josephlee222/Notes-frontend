@@ -85,9 +85,8 @@ async function save(mine) {
     if (!error) continue;
     change.lost();
     toast(
-      trouble(error, t('Couldn’t change the note. Try again.'), {
-        gone: t('The table was changed or deleted meanwhile, so it stays as it is.'),
-        rate_limited: t('That was a lot of changes at once. Wait a minute and try again.'),
+      trouble(error, t("Couldn't change note. Try again."), {
+        gone: t('Not applied: table was changed or deleted'),
       }),
     );
   }
@@ -101,17 +100,17 @@ async function save(mine) {
 
 const words = () => ({ yes: t('Yes'), no: t('No'), compareText });
 const WAYS = {
-  sums: { make: (table) => toBlock(table), icon: CALCULATE, label: () => t('Let it calculate') },
-  chart: { make: (table) => toBlock(table, { chart: true }), icon: CHART, label: () => t('Add a chart') },
-  plain: { make: (table) => toPlain(table, words()), icon: TABLE, label: () => t('Make it a plain table') },
+  sums: { make: (table) => toBlock(table), icon: CALCULATE, label: () => t('Enable formulas') },
+  chart: { make: (table) => toBlock(table, { chart: true }), icon: CHART, label: () => t('Add chart') },
+  plain: { make: (table) => toPlain(table, words()), icon: TABLE, label: () => t('Convert to plain table') },
 };
 /** What was done, in words. */
 function doneText({ way, text, was }) {
-  if (way === 'chart') return t('This table has a chart now. You can change how it looks right there in the note.');
-  if (way === 'sums' && text.includes('=sum')) return t('This table calculates now, and its last row adds up by itself.');
-  if (way === 'sums') return t('This table calculates now. Start a cell with = for a formula, or press a column’s name for a total.');
+  if (way === 'chart') return t('Chart added. Edit it in the note.');
+  if (way === 'sums' && text.includes('=sum')) return t('Formulas enabled. The last row calculates totals.');
+  if (way === 'sums') return t('Formulas enabled. Start a cell with =, or press a column name to add a total.');
   const { lost } = look(was);
-  return [t('A plain table again, with the results filled in.'), lost && tn(lost, 'One cell had no result and says “?”.', '{n} cells had no result and say “?”.')].filter(Boolean).join(' ');
+  return [t('Converted to plain table. Results are kept.'), lost && tn(lost, '{n} cell without a result shows “?”.', '{n} cells without a result show “?”.')].filter(Boolean).join(' ');
 }
 
 function turn(table, way) {
@@ -202,7 +201,7 @@ function draw() {
   steady(() => {
     if (!note) {
       cards = [];
-      problem.textContent = error.code === 'locked' ? t('This note is locked.') : t('Couldn’t read this note. Trying again…');
+      problem.textContent = error.code === 'locked' ? t('This note is locked.') : t("Couldn't read note. Retrying…");
       place(root, [problem, cheats]);
       return;
     }
@@ -215,7 +214,7 @@ function draw() {
     write(heading, tn(some.length, '{n} table in this note', '{n} tables in this note'));
     write(jump.lastChild, t('Formulas'));
     jump.hidden = some.length < 2;
-    write(about, can ? t('Let a table do the sums or draw a chart.') : t('You can only view this note, so its tables can’t be changed here.'));
+    write(about, can ? t('Enable formulas or add a chart.') : t("View only: tables can't be changed"));
     about.hidden = can && !open.done.length && !some.some((table) => table.cells);
     drawCards(some.slice(0, most), can);
     more.hidden = some.length <= most;
@@ -244,13 +243,13 @@ function drawNone(can) {
   if (none.dataset.can === key) return;
   none.dataset.can = key;
   place(none, [
-    el('h2', null, t('No tables in this note yet')),
+    el('h2', null, t('No tables in this note')),
     can &&
       el(
         'p',
         { class: 'muted' },
         // (Names in the Insert menu: they come from module.json, so each is the same there.)
-        t('To start one, open the Insert menu of the note and pick “{sums}”, “{chart}” or “{calc}”, or “Table” for a plain one.', { sums: t('Table with sums'), chart: t('Chart'), calc: t('Calculation') }),
+        t('Use the Insert menu to add “{sums}”, “{chart}”, “{calc}” or “Table”.', { sums: t('Table with formulas'), chart: t('Chart'), calc: t('Calculation') }),
       ),
   ]);
 }
@@ -308,7 +307,7 @@ function makeCard() {
       drawn = key;
       const names = seen.names.filter(Boolean).slice(0, 3).join(', ');
       title.replaceChildren(...rich((table.title || names || t('Table')).slice(0, 200)));
-      const kind = !table.cells && (seen.chart || table.kind === 'chart' ? t('With a chart') : t('Calculates'));
+      const kind = !table.cells && (seen.chart || table.kind === 'chart' ? t('Chart') : t('Formulas'));
       facts.textContent = [kind, tn(seen.count, '{n} row', '{n} rows'), tn(seen.columns, '{n} column', '{n} columns')].filter(Boolean).join(' · ');
       picture.replaceChildren(pictureOf(seen, { wide }));
       acts.hidden = !can;
@@ -318,7 +317,7 @@ function makeCard() {
       plain.hidden = !!table.cells || seen.big;
       last.hidden = !step && !(can && seen.big);
       back.hidden = !step || !can;
-      if (!last.hidden) said.textContent = step ? doneText(step) : t('This table is too big to calculate.');
+      if (!last.hidden) said.textContent = step ? doneText(step) : t('Table too large to calculate.');
     },
     /** Something was done to this table with a button that may be gone now: say so, and keep the focus here. */
     after() {
@@ -389,13 +388,13 @@ function showMore() {
 
 // ---- The cheat sheet -------------------------------------------------------------------------------------------------
 
-const copy = (text) => toast(copyText(text) ? t('Copied') : t('Couldn’t copy it'));
+const copy = (text) => toast(copyText(text) ? t('Copied') : t("Couldn't copy"));
 
 function makeCheats() {
   return el(
     'section',
     { class: 'cheats' },
-    el('h2', { tabIndex: -1 }, t('How to calculate')),
+    el('h2', { tabIndex: -1 }, t('Formula reference')),
     el('p', { class: 'muted' }, t('Press an example to copy it.')),
     guide().map((part, i) => fold(part, !i)),
   );

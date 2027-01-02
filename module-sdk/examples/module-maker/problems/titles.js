@@ -11,7 +11,7 @@ const shorten = (text, most) => {
 /** Button “Add a glass”, or only its kind when there are no words on it. Also of a button in the app bar. */
 export function partTitle(part, most = 32) {
   const words = [part.label, part.props?.text, part.props?.label, part.props?.words].find((w) => typeof w === 'string' && w.trim());
-  const kind = part.type ? t(tileOf(part).name) : t('Button in the app bar');
+  const kind = part.type ? t(tileOf(part).name) : t('App bar button');
   return words ? t('{kind} “{words}”', { kind, words: shorten(words, most) }) : kind;
 }
 /** A screen: its title, else what it is. */

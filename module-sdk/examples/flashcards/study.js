@@ -98,7 +98,7 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
   const undoButton = button(t('Undo'), { icon: UNDO, round: true, onclick: undo });
   const from = el('span', { class: 'from' });
   const sayButton = button(t('Read aloud'), { icon: SAY, round: true, hidden: true, onclick: (e) => (speak(), e.detail && toEntry()) });
-  const moreButton = button(t('More'), { icon: MORE, round: true, 'aria-haspopup': 'menu', onclick: (e) => settled(e) && openMenu(moreButton, cardItems(), { label: t('This card') }) });
+  const moreButton = button(t('Card actions'), { icon: MORE, round: true, 'aria-haspopup': 'menu', onclick: (e) => settled(e) && openMenu(moreButton, cardItems(), { label: t('Card actions') }) });
   const question = el('div', { class: 'question rich', id: 'question' });
   const entry = el('input', { type: 'text', maxLength: 200, autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'done', dir: 'auto', 'aria-label': t('Your answer'), 'aria-describedby': 'question', placeholder: t('Your answer'), oninput: () => drawCheck() });
   const said = el('p', { class: 'said', role: 'status' });
@@ -132,7 +132,7 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
       progress: session.total ? 1 - session.left / session.total : 1,
       actions: [
         { id: 'undo', icon: UNDO, label: t('Undo'), disabled: !canUndo, stay: true, onPress: undo },
-        !done && session.current && { id: 'more', icon: MORE, label: t('This card'), menu: cardItems() },
+        !done && session.current && { id: 'more', icon: MORE, label: t('Card actions'), menu: cardItems() },
       ],
     });
     progress.setAttribute('aria-valuemax', String(session.total));
@@ -178,7 +178,7 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
     if (said.hidden) return said.replaceChildren();
     const { result, text } = shown ? given : { result: RIGHT };
     said.className = `said ${result}`;
-    said.replaceChildren(...(result === RIGHT ? [icon(CHECK), shown ? t('Right') : t('That’s how it’s read. What does it mean?')] : [result !== WRONG ? t('Almost. You wrote') : way === 'type' ? t('You wrote') : t('You chose'), ' ', el('q', null, rich(text))]));
+    said.replaceChildren(...(result === RIGHT ? [icon(CHECK), shown ? t('Correct') : t('Correct reading. Enter the meaning.')] : [result !== WRONG ? t('Almost. You wrote') : way === 'type' ? t('You wrote') : t('You chose'), ' ', el('q', null, rich(text))]));
     return undefined;
   }
 
@@ -205,7 +205,7 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
       actions.className = 'actions answers';
       actions.replaceChildren(
         ...options.map((o, i) => el('button', { class: `button choice rich${o.text.length > 22 ? ' long' : ''}`, type: 'button', lang: deckOf(session.current)?.script || null, onclick: (e) => settled(e) && pick(i) }, hint(String(i + 1)), el('span', null, rich(o.text)))),
-        button(t('I don’t know'), { class: 'text dunno', onclick: (e) => settled(e) && reveal({ result: WRONG }) }),
+        button(t("Don't know"), { class: 'text dunno', onclick: (e) => settled(e) && reveal({ result: WRONG }) }),
       );
     } else {
       actions.className = 'actions';
@@ -425,9 +425,9 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
   const canWrite = () => deckOf(session.current)?.note.permission !== 'view';
 
   const cardItems = () => [
-    { label: canWrite() ? t('Edit card') : t('About this card'), icon: EDIT, onPick: edit },
-    { label: t('Set aside'), icon: ASIDE, onPick: () => leaveOut('aside', t('Set aside, not asked any more')) },
-    { label: t('I know this already'), icon: KNOWN, onPick: () => leaveOut('known', t('Asked again in a month or more')) },
+    { label: canWrite() ? t('Edit card') : t('Card details'), icon: EDIT, onPick: edit },
+    { label: t('Pause card'), icon: ASIDE, onPick: () => leaveOut('aside', t('Card paused')) },
+    { label: t('Mark as learnt'), icon: KNOWN, onPick: () => leaveOut('known', t('Next review in 1–3 months')) },
     onOpen && { divider: true },
     onOpen && { label: t('Open note'), icon: OPEN, onPick: () => onOpen(session.current.deck) },
   ];
@@ -513,8 +513,8 @@ export function startStudy(root, { session, store, mixed = false, title = '', de
         'div',
         { class: 'finish', role: 'status' },
         el('div', { class: 'badge' }, icon(CHECK)),
-        el('h2', null, practice ? t('Practice done') : t('Done for now')),
-        el('p', null, cards ? tn(cards, '{n} card, {right} known the first time', '{n} cards, {right} known the first time', { right: num(right) }) : t('There is nothing to ask right now.')),
+        el('h2', null, practice ? t('Practice done') : t('Session done')),
+        el('p', null, cards ? tn(cards, '{n} card, {right} correct first time', '{n} cards, {right} correct first time', { right: num(right) }) : t('No cards to study')),
         !practice && next && el('p', null, t('Next cards {when}', { when: relative(next, clock()) })),
       ),
     );

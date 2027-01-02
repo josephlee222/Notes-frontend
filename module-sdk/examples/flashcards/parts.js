@@ -28,4 +28,4 @@ export const ownButtons = (actions) => !bar.here && actions.map((a) => a && butt
 export const heading = (title, { over, back, actions = [] }) =>
   bar.here
     ? el('h1', { class: 'sr', tabIndex: -1, 'data-key': 'title' }, title)
-    : el('header', { class: 'head' }, ownButtons([{ id: 'back', icon: BACK, label: t('Back'), onPress: back }]), el('div', { class: 'head-text' }, over && el('p', null, over), el('h1', { tabIndex: -1, 'data-key': 'title' }, title)), ownButtons(actions));
+    : el('header', { class: 'head' }, ownButtons([{ id: 'back', icon: BACK, label: t('Go back'), onPress: back }]), el('div', { class: 'head-text' }, over && el('p', null, over), el('h1', { tabIndex: -1, 'data-key': 'title' }, title)), ownButtons(actions));

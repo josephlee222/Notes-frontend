@@ -7,9 +7,9 @@ const parse = (version) => /^(\d+)\.(\d+)\.(\d+)/.exec(version)?.slice(1).map(Nu
 export function stepsFrom(version) {
   const [a, b, c] = parse(version) || [1, 0, 0];
   return [
-    { id: 'patch', version: `${a}.${b}.${c + 1}`, name: t('Small fix'), about: t('Something works now that did not') },
-    { id: 'minor', version: `${a}.${b + 1}.0`, name: t('Something new'), about: t('It can do more, and what was there stays') },
-    { id: 'major', version: `${a + 1}.0.0`, name: t('Big change'), about: t('People have to get used to it') },
+    { id: 'patch', version: `${a}.${b}.${c + 1}`, name: t('Bug fix'), about: t('Fixes existing features') },
+    { id: 'minor', version: `${a}.${b + 1}.0`, name: t('New feature'), about: t('Adds features, keeps existing ones') },
+    { id: 'major', version: `${a + 1}.0.0`, name: t('Major change'), about: t('Changes existing features') },
   ];
 }
 /** Less than 0 when a comes before b, 0 when they are the same, more when it comes after. One that can't be read comes first. */

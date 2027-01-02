@@ -45,7 +45,7 @@ export function ScreenFields({ end }) {
         {isPage && (
           <>
             <Box>
-              <GroupName sx={{ mb: 0.75 }}>{t('Buttons at the top')}</GroupName>
+              <GroupName sx={{ mb: 0.75 }}>{t('App bar buttons')}</GroupName>
               <Box sx={{ display: 'grid', gap: 0.75 }}>
                 {bar.map((b) => (
                   <ButtonBase key={b.name} onClick={() => select(b.name)} sx={{ border: 1, borderColor: 'divider', bgcolor: 'background.paper', borderRadius: '12px', minHeight: 44, px: 1.5, gap: 1.25, justifyContent: 'flex-start', textAlign: 'start', transition: 'border-color 150ms', '&:hover': { borderColor: 'text.primary' } }}>
@@ -55,16 +55,16 @@ export function ScreenFields({ end }) {
                   </ButtonBase>
                 ))}
               </Box>
-              {bar.length < MOST ? <Button size="small" startIcon={<AddRounded />} onClick={addButton} sx={{ mt: 0.5, ml: -0.5, px: 1.5, minHeight: 36 }}>{t('Add a button')}</Button> : <Small sx={{ mt: 1 }}>{t('There is room for 6.')}</Small>}
+              {bar.length < MOST ? <Button size="small" startIcon={<AddRounded />} onClick={addButton} sx={{ mt: 0.5, ml: -0.5, px: 1.5, minHeight: 36 }}>{t('Add button')}</Button> : <Small sx={{ mt: 1 }}>{t('Maximum 6 buttons')}</Small>}
             </Box>
             <Search typing={typing} />
-            <SwitchRow label={t('Wide page')} note={t('Only on a computer')} checked={!!wide} onChange={(on) => change((p) => setScreen(p, screen, { wide: on || undefined }))} />
+            <SwitchRow label={t('Wide page')} note={t('Computer only')} checked={!!wide} onChange={(on) => change((p) => setScreen(p, screen, { wide: on || undefined }))} />
           </>
         )}
         {((!isPage && first) || parts.length > 0) && (
           <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>
             {!isPage && first && <Box component="span" sx={{ display: 'block', mb: 0.5 }}>{t(placeOf(place).about)}</Box>}
-            {parts.length > 0 && t('Press a part to change it.')}
+            {parts.length > 0 && t('Select a component to edit it.')}
           </Typography>
         )}
       </Box>
@@ -82,7 +82,7 @@ function Title({ place, first, typing }) {
   return (
     <Box data-words>
       <TextInput
-        label={!ofPlace ? t('Title') : place === 'block' ? t('Title in the Insert menu') : t("Title in the note's menu")}
+        label={!ofPlace ? t('Title') : place === 'block' ? t('Insert menu title') : t('Note menu title')}
         value={title}
         placeholder={first ? project.name : undefined}
         onFocus={typing.start}
@@ -108,11 +108,11 @@ function Search({ typing }) {
     });
   return (
     <Box>
-      <SwitchRow label={t('Search field')} note={search ? undefined : t('At the top, for a list or for notes')} checked={!!search} onChange={turn} />
+      <SwitchRow label={t('Search field')} note={search ? undefined : t('In the app bar, for lists or notes')} checked={!!search} onChange={turn} />
       {search && (
         <Box sx={{ display: 'grid', gap: 2, pt: 1 }}>
-          <PickInput label={t('Keeps its text in')} help={t('For “Only those that” of a list: {example}', { example: 'contains(title, search)' })} value={search} onChange={(name) => change((p) => setScreen(p, screen, { search: name }))} options={[...texts, ...(texts.includes(search) ? [] : [search])].map((name) => ({ value: name, label: name, icon: iconOfData('text') }))} />
-          <TextInput label={t('Hint')} value={searchHint} placeholder={t('Search')} onFocus={typing.start} onChange={(text) => change((p) => typing.keep(p, setScreen(p, screen, { searchHint: text || undefined }), searchHint ?? '', text), { merge: `hint ${screen}` })} />
+          <PickInput label={t('Variable')} help={t('For a list filter, e.g. {example}', { example: 'contains(title, search)' })} value={search} onChange={(name) => change((p) => setScreen(p, screen, { search: name }))} options={[...texts, ...(texts.includes(search) ? [] : [search])].map((name) => ({ value: name, label: name, icon: iconOfData('text') }))} />
+          <TextInput label={t('Placeholder')} value={searchHint} placeholder={t('Search')} onFocus={typing.start} onChange={(text) => change((p) => typing.keep(p, setScreen(p, screen, { searchHint: text || undefined }), searchHint ?? '', text), { merge: `hint ${screen}` })} />
         </Box>
       )}
     </Box>
@@ -132,17 +132,17 @@ export function BarButtonFields({ button, end }) {
   };
   return (
     <>
-      <Head icon={button.icon?.d || HighlightAltOutlined} title={t('Button at the top')} name={button.name} end={end} />
+      <Head icon={button.icon?.d || HighlightAltOutlined} title={t('App bar button')} name={button.name} end={end} />
       <Box data-fields sx={{ display: 'contents' }}>
         <Box data-words>
-          <TextInput label={t('What it does')} help={t('Shown on hover, and read out.')} value={button.label} onFocus={typing.start} onChange={(text) => change((p) => typing.keep(p, setBar(p, screen, p.screens[screen].bar.map((b) => (b.name === button.name ? { ...b, label: text } : b))), button.label ?? '', text), { merge: `label ${button.name}` })} />
+          <TextInput label={t('Label')} help={t('Tooltip and screen reader text')} value={button.label} onFocus={typing.start} onChange={(text) => change((p) => typing.keep(p, setBar(p, screen, p.screens[screen].bar.map((b) => (b.name === button.name ? { ...b, label: text } : b))), button.label ?? '', text), { merge: `label ${button.name}` })} />
         </Box>
         <IconInput label={t('Icon')} value={button.icon} needed onChange={(icon) => set({ icon, ...labelWith(icon, { project, label: button.label, was: button.icon, first: 'Button' }) })} />
         <WhenPressed part={button} />
-        <ScreenInput label={t('Opens screen')} value={button.opens} onChange={(name, next) => set({ opens: name || undefined }, undefined, next && (() => next))} />
+        <ScreenInput label={t('Open screen')} value={button.opens} onChange={(name, next) => set({ opens: name || undefined }, undefined, next && (() => next))} />
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mx: -1 }}>
-          <ToolButton icon={ArrowBackRounded} label={t('Further to the left')} disabled={at === 0} onClick={() => move(-1)} />
-          <ToolButton icon={ArrowForwardRounded} label={t('Further to the right')} disabled={at === bar.length - 1} onClick={() => move(1)} />
+          <ToolButton icon={ArrowBackRounded} label={t('Move left')} disabled={at === 0} onClick={() => move(-1)} />
+          <ToolButton icon={ArrowForwardRounded} label={t('Move right')} disabled={at === bar.length - 1} onClick={() => move(1)} />
           <Box sx={{ flex: 1 }} />
           <Button color="error" startIcon={<DeleteOutlineRounded />} onClick={remove}>{t('Delete')}</Button>
         </Box>

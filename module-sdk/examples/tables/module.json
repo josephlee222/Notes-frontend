@@ -6,13 +6,13 @@
     "zh-Hans": "表格和图表",
     "zh-Hant": "表格與圖表"
   },
-  "version": "1.1.0",
+  "version": "1.1.1",
   "hostApi": 2,
-  "summary": "Tables that calculate, charts of their numbers, and lines of sums, right in your notes",
+  "summary": "Tables with formulas, charts and calculations in notes",
   "summary_localized": {
-    "ja": "計算できる表、その数値のグラフ、計算メモを、ノートの中でそのまま使えます",
-    "zh-Hans": "在笔记里直接使用能自动计算的表格、数据图表和算式",
-    "zh-Hant": "在筆記裡直接使用能自動計算的表格、數據圖表和算式"
+    "ja": "ノートで使える数式付きの表、グラフ、計算",
+    "zh-Hans": "在笔记中使用公式表格、图表和计算",
+    "zh-Hant": "在筆記中使用公式表格、圖表和計算"
   },
   "icon": "icon.svg",
   "entry": "block.html",
@@ -24,11 +24,11 @@
     {
       "type": "codeblock",
       "language": "table",
-      "title": "Table with sums",
+      "title": "Table with formulas",
       "title_localized": {
-        "ja": "計算できる表",
-        "zh-Hans": "计算表格",
-        "zh-Hant": "計算表格"
+        "ja": "数式付きの表",
+        "zh-Hans": "公式表格",
+        "zh-Hant": "公式表格"
       },
       "entry": "block.html",
       "template": "Item | Price | Qty | Total = Price * Qty\nRice | 4.50 | 2\nEggs | 3.20 | 3\n---\nTotal | | | =sum",

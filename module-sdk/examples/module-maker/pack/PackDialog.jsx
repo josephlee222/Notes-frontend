@@ -77,9 +77,9 @@ export function PackDialog({ open, close }) {
       const { saved, installed, asked } = await offered.catch((e) => back().then(() => Promise.reject(e)));
       if (!saved && !installed && !asked) return void (await back()); // (They looked at it and went back.)
       const words = { name: project.name, version };
-      snack(installed ? t('“{name}” {version} is installed', words) : asked ? t('You asked for “{name}” {version}', words) : t('“{name}” {version} is packed', words));
+      snack(installed ? t('“{name}” {version} installed', words) : asked ? t('“{name}” {version} requested', words) : t('“{name}” {version} exported', words));
       close(true);
-      await kept.done.catch((e) => snack(trouble(e, t('This version could not be put under “Earlier versions”.'))));
+      await kept.done.catch((e) => snack(trouble(e, t("Couldn't save this version to “Version history”"))));
     } catch (e) {
       setSaid(whyNot(e));
     } finally {
@@ -91,23 +91,23 @@ export function PackDialog({ open, close }) {
 
   const note = packed
     ? compareVersions(version, packed) < 0
-      ? t('Older than {version}, the last one packed.', { version: packed })
+      ? t('Older than last export ({version})', { version: packed })
       : compareVersions(version, packed) === 0
-        ? t('Packed before. A new number shows that it is newer.')
-        : t('Packed last: {version}', { version: packed })
-    : t('Not packed yet.');
+        ? t('Already exported. Use a higher number for updates.')
+        : t('Last exported: {version}', { version: packed })
+    : t('Not exported');
   const places = PLACES.filter(({ id }) => project.places[id]).map(({ name }) => t(name));
   const size = ready?.size ? sizeText(ready.size) : !failed && !wrong && (!ready || ready.old) && !errors && <Skeleton component="span" width={44} sx={{ display: 'inline-block' }} />;
   return (
     <Sheet
       open={open}
       onClose={() => close()}
-      title={t('Pack the module')}
+      title={t('Export module')}
       width={520}
       actions={
         <>
           <Button color="inherit" onClick={() => close()}>{t('Cancel')}</Button>
-          <BusyButton ref={button} variant="contained" disabled={!can && !busy} busy={busy} onClick={pack} startIcon={<Inventory2Outlined />} sx={{ flex: wide ? 'none' : 1 }}>{t('Pack')}</BusyButton>
+          <BusyButton ref={button} variant="contained" disabled={!can && !busy} busy={busy} onClick={pack} startIcon={<Inventory2Outlined />} sx={{ flex: wide ? 'none' : 1 }}>{t('Export')}</BusyButton>
         </>
       }
     >
@@ -144,14 +144,14 @@ export function PackDialog({ open, close }) {
         <VersionField value={version} onChange={setTyped} base={packed} error={wrong} note={note} />
 
         <Box>
-          <GroupName sx={{ mt: 0, mb: 1 }}>{t('It will ask people for')}</GroupName>
+          <GroupName sx={{ mt: 0, mb: 1 }}>{t('Permissions')}</GroupName>
           <Asks project={project} />
         </Box>
 
         <Divider />
         <SwitchRow
-          label={t('Include the project')}
-          note={source ? t('Anyone with the zip can open it here.') : t('Only this copy can be changed then.')}
+          label={t('Include project')}
+          note={source ? t('Anyone with the package can open and edit it.') : t("The package can't be edited, only this copy.")}
           checked={source}
           onChange={setSource}
         />
@@ -162,11 +162,11 @@ export function PackDialog({ open, close }) {
 
 /** What the app said when it didn't take the zip, and what can be done about it. */
 const whyNot = (e) =>
-  trouble(e, t("The app didn't take it. Try again."), {
-    unknown_method: t('This app is too old to take modules. Reload it, or ask an admin to update it.'),
-    consent_needed: t('“Hand over modules” is off. Allow it in Settings › Features.'),
-    not_here: t("To pack, open the module maker from the app's menu."),
-    busy: t('Close the other window with a module first.'),
+  trouble(e, t("Couldn't export module. Try again."), {
+    unknown_method: t('Newer app version required. Reload the app or ask an admin to update it.'),
+    consent_needed: t('“Export modules” is off. Allow it in Settings › Features.'),
+    not_here: t('To export, open the module maker from the app menu.'),
+    busy: t('Close the other module window first.'),
     no_click: t('Try again in a moment.'), // (the last press was long ago, or it is the one that closed the app's window)
   });
 
@@ -184,7 +184,7 @@ function Trouble({ said, failed, onRetry }) {
       ) : (
         failed && (
           <Alert severity="error" sx={{ borderRadius: '12px' }} action={<Button color="inherit" size="small" onClick={onRetry} sx={{ whiteSpace: 'nowrap' }}>{t('Try again')}</Button>}>
-            {t("Couldn't load what packing needs. Are you online?")}
+            {t("Couldn't load export files. Check your connection.")}
           </Alert>
         )
       )}
@@ -195,7 +195,7 @@ function Trouble({ said, failed, onRetry }) {
 /** What the app would refuse, though nothing is said about it in the list of problems: as it says it. */
 const Refused = ({ lines }) => (
   <Alert severity="error" sx={{ borderRadius: '12px' }}>
-    {t('The app would not take it like this:')}
+    {t('Rejected by the app:')}
     <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5, overflowWrap: 'anywhere' }}>{lines.map((line) => <li key={line}>{line}</li>)}</Box>
   </Alert>
 );
@@ -203,9 +203,9 @@ const Refused = ({ lines }) => (
 function Asks({ project }) {
   const all = useMemo(() => [
     ...Object.keys(needsOf(project)).map((id) => ({ id, ...permissionOf(id) })),
-    ...project.network.map((site) => ({ id: site, icon: PublicOutlined, name: site.replace(/^https:\/\//, ''), about: t('Get data or pictures from this website') })),
+    ...project.network.map((site) => ({ id: site, icon: PublicOutlined, name: site.replace(/^https:\/\//, ''), about: t('Load and send data') })),
   ], [project]);
-  if (!all.length) return <Ask icon={VerifiedUserOutlined} name={t('Nothing')} about={t('It starts without a question.')} />;
+  if (!all.length) return <Ask icon={VerifiedUserOutlined} name={t('No permissions needed')} about={t('Starts without asking')} />;
   return (
     <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       {all.map(({ id, ...ask }) => <Ask key={id} component="li" {...ask} />)}
