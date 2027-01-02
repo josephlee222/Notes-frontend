@@ -4,12 +4,15 @@ import ArrowBack from '@mui/icons-material/ArrowBack';
 import Close from '@mui/icons-material/Close';
 import { usePhone } from './usePhone';
 import { t } from '../i18n';
+import { TAILS } from '../noteText';
 
 const FIELD = 'input, textarea, [contenteditable=true]';
-// The text is set larger in the browser (in em, a phone is this narrow only then): where the longest word of the title
-// has no room beside the bar's buttons, they go on in a second row. (keep-all: a Japanese word counts as one too. The way
-// back, 72px at most, stays beside the title.)
-const LARGE_TEXT = '@media (max-width: 18em)';
+// With large text (in rem, a phone is this narrow only then): where the longest word of the title has no room beside the
+// bar's buttons, they go on in a second row. (keep-all: a Japanese word counts as one too. The way back, 72px at most, stays
+// beside the title. Not a media query: there a rem is the browser's own text size, whatever the page's is.)
+const LARGE_TEXT = '@container (max-width: 18rem)';
+// CLAMPED_TAILS of noteText.js twice: the title's lines are lower than others that are cut off after two.
+const LOW_TAILS = { pb: 'calc(2 * var(--tails, 0px))', mb: 'calc(-2 * var(--tails, 0px))' };
 
 // Its place is the screen less what an on-screen keyboard covers, where the browser doesn't make room for that itself
 // (iPhone and iPad: keyboardInset.js). In the home screen app the height is that of viewport.css.
@@ -88,13 +91,13 @@ export default function FullScreenDialog({ open, onClose, title, subtitle, back,
       {...dialog}
     >
       {phone || bar ? (
-        <AppBar position="static" component="div" className={scrolled ? 'scrolled' : undefined} sx={{ flexShrink: 0, zIndex: 1, ...(phone && { pt: 'env(safe-area-inset-top)' }), ...(scrolled && { bgcolor: 'surface.scrolled' }) }}>
-          <Toolbar sx={{ columnGap: 0.5, '@media (max-width: 359px)': { columnGap: 0, pr: 1.5 }, [LARGE_TEXT]: { flexWrap: 'wrap', justifyContent: 'flex-end' } }}>
+        <AppBar position="static" component="div" className={scrolled ? 'scrolled' : undefined} sx={{ flexShrink: 0, zIndex: 1, containerType: 'inline-size', ...(phone && { pt: 'env(safe-area-inset-top)' }), ...(scrolled && { bgcolor: 'surface.scrolled' }) }}>
+          <Toolbar sx={{ columnGap: 0.5, ...(subtitle && { py: 0.5 }), '@media (max-width: 359px)': { columnGap: 0, pr: 1.5 }, [LARGE_TEXT]: { flexWrap: 'wrap', justifyContent: 'flex-end', py: 0.5 } }}>
             <IconButton edge="start" color="inherit" aria-label={back ? t('Back') : t('Close')} onClick={back || onClose}>
               {back ? <ArrowBack /> : <Close />}
             </IconButton>
             {/* A long title goes on in a second, tighter line. */}
-            <Typography id={id} variant="h6" component="h2" noWrap={!!subtitle} sx={{ flex: 1, minWidth: 0, ml: 0.5, lineHeight: 1.2, '@media (max-width: 359px)': { ml: 0, fontSize: '1.125rem' }, ...(!subtitle && { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', [LARGE_TEXT]: { flexBasis: 'min-content', maxWidth: 'calc(100% - 72px)', overflowWrap: 'break-word', wordBreak: 'keep-all' } }) }}>
+            <Typography id={id} variant="h6" component="h2" noWrap={!!subtitle} sx={{ ...(subtitle ? TAILS : LOW_TAILS), flex: 1, minWidth: 0, ml: 0.5, lineHeight: 1.2, '@media (max-width: 359px)': { ml: 0, fontSize: '1.125rem' }, ...(!subtitle && { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', [LARGE_TEXT]: { flexBasis: 'min-content', maxWidth: 'calc(100% - 72px)', mr: 'auto', overflowWrap: 'break-word', wordBreak: 'keep-all' } }) }}>
               {name}
             </Typography>
             {tools}
@@ -106,8 +109,9 @@ export default function FullScreenDialog({ open, onClose, title, subtitle, back,
           </Toolbar>
         </AppBar>
       ) : (
-        <DialogTitle id={id} component="div" sx={{ display: 'flex', alignItems: 'center', gap: 1, ...((tools || !closeText) && { pr: 1.5, py: 1.25 }) }}>
-          <Typography variant="h6" component="h2" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+        // (Only its heading is the name of the window, not the tools. Without an id of its own it would get the window's.)
+        <DialogTitle id={`${id}row`} component="div" sx={{ display: 'flex', alignItems: 'center', gap: 1, ...((tools || !closeText) && { pr: 1.5, py: 1.25 }) }}>
+          <Typography id={id} variant="h6" component="h2" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
             {name}
           </Typography>
           {tools}

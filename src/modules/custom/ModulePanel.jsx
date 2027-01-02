@@ -32,7 +32,7 @@ export default function ModulePanel({ open, onClose, inline = false, item: key, 
   }, [gone, close]);
   if (!item) return null;
   return (
-    <NotePanel open={open} onClose={onClose} inline={inline} label={item.label} icon={<CustomIcon info={item.info} fallback={ExtensionOutlined} sx={{ fontSize: 22 }} />} data-testid="module-panel">
+    <NotePanel open={open} onClose={onClose} inline={inline} label={item.label} icon={<CustomIcon info={item.info} fallback={ExtensionOutlined} sx={{ fontSize: '1.375rem' }} />} data-testid="module-panel">
       <Box sx={{ flex: 1, minHeight: 0, position: 'relative', mb: 'env(safe-area-inset-bottom)' }}>
         <ModuleView key={key} module={item} ui={ui} onCancel={onClose} {...host} />
       </Box>

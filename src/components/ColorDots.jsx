@@ -1,9 +1,7 @@
-import { useRef } from 'react';
 import { Box, ButtonBase, Tooltip, Typography } from '@mui/material';
 import Check from '@mui/icons-material/Check';
 import { t } from '../i18n';
-
-const NEXT = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+import { arrowKeys } from './arrowKeys';
 
 /**
  * Round colours to pick one from: radio buttons, one stop for Tab, with the arrow keys from one to the next. (They only go
@@ -13,17 +11,9 @@ const NEXT = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
  *   size     of the dot, in a place of at least 40 px. names: written under them
  */
 export default function ColorDots({ label, colors, value, onPick, size = 28, names, sx }) {
-  const group = useRef(null);
   const tabStop = Math.max(0, colors.findIndex((c) => c.id === value));
-  const onKeyDown = (e) => {
-    const by = NEXT[e.key];
-    if (!by) return;
-    e.preventDefault();
-    const all = [...group.current.querySelectorAll('[role=radio]')];
-    all[(all.indexOf(document.activeElement) + by + all.length) % all.length].focus();
-  };
   return (
-    <Box ref={group} role="radiogroup" aria-label={label} onKeyDown={onKeyDown} sx={{ display: 'flex', gap: 0.5, ...sx }}>
+    <Box role="radiogroup" aria-label={label} onKeyDown={arrowKeys()} sx={{ display: 'flex', gap: 0.5, ...sx }}>
       {colors.map(({ id, name, css }, i) => {
         const on = id === value;
         const dot = (
@@ -44,7 +34,7 @@ export default function ColorDots({ label, colors, value, onPick, size = 28, nam
               {names && on && <Check sx={{ fontSize: 20 }} />}
             </Box>
             {names && (
-              <Typography component="span" aria-hidden variant="caption" sx={{ fontWeight: on ? 600 : 400 }}>
+              <Typography component="span" aria-hidden variant="caption" sx={{ fontSize: 'min(0.75rem, 14px)', fontWeight: on ? 600 : 400 }}>
                 {t(name)}
               </Typography>
             )}

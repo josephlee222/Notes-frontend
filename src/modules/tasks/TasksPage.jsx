@@ -134,7 +134,7 @@ const TaskRow = memo(function TaskRow({ task, today, onToggle, onOpen, onDue, on
           {task.due && (
             <Box
               component="span"
-              sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, typography: 'caption', fontWeight: 500, color: overdue ? 'error.main' : task.due === today ? (theme.palette.mode === 'dark' ? 'accent.main' : 'primary.dark') : 'text.secondary' }}
+              sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, typography: 'caption', fontWeight: 500, color: overdue ? 'error.main' : task.due === today ? (theme.palette.mode === 'dark' ? 'primary.main' : 'primary.dark') : 'text.secondary' }}
             >
               <EventOutlined sx={{ fontSize: 15 }} />
               {dueLabel(task.due)}
@@ -357,7 +357,7 @@ export default function Tasks() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={t('Add task')}
-            sx={{ flex: 1, fontSize: 'max(16px, 1rem)', py: 0.75 }}
+            sx={{ flex: 1, py: 0.75 }}
             inputProps={{ 'aria-label': t('New task'), enterKeyHint: 'done' }}
           />
           {due && (
@@ -368,7 +368,7 @@ export default function Tasks() {
               onClick={() => pickDate(due, setDueNew)}
               onDelete={() => setDueNew(null)}
               deleteIcon={<CloseRounded />}
-              sx={{ bgcolor: alpha(theme.palette.accent?.main || '#ffb300', 0.2) }}
+              sx={{ bgcolor: alpha(theme.palette.accent.main, 0.2) }}
             />
           )}
           {!due && (

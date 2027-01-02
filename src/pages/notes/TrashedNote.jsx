@@ -7,6 +7,7 @@ import { dateTime } from '../../format';
 import { useNotes } from '../../hooks';
 import { editedAt } from '../../noteFields';
 import { t } from '../../i18n';
+import { NOTE_FONT } from '../../noteText';
 import { isBlank } from '../note/blank';
 import { daysText } from './daysLeft';
 
@@ -31,7 +32,7 @@ export default function TrashedNote({ id, onRestore }) {
           </Button>
         </Box>
       )}
-      <Typography variant="h5" component="h2" sx={{ fontWeight: 600, lineHeight: 1.3 }}>
+      <Typography variant="h5" component="h2" sx={{ fontFamily: NOTE_FONT, fontWeight: 600, lineHeight: 1.3 }}>
         {note.locked ? t('Locked note') : note.title || t('Untitled')}
       </Typography>
       <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, mb: 2 }}>

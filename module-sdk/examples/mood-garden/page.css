@@ -250,6 +250,9 @@ main ul {
 .visitors span {
   margin: 0 -8px; /* (a long name may use the room beside a short one) */
 }
+.visitors .none span {
+  margin: 0 -2px; /* (the numbers are all as long: in a wide font they wrap before they touch) */
+}
 .animal {
   display: block;
   width: 34px;

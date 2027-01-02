@@ -26,9 +26,13 @@ let shown = {};
 let fitting = null;
 let bye = ''; // the app's word for this frame (see request)
 let leaving = false;
+let fontId; // the font that is here, or on its way
+let fontStyle = null;
+let fontHere = null; // resolves once it can be drawn, or can't be had
 let given = []; // texts this code block was given that the app hasn't shown back yet, oldest first: { code, at }
 // (The app can make one change of several, so some never come back: don't wait for those longer than this.)
 const COMES_BACK = 10_000;
+const FONT_WAIT = 300; // ms (less than the app waits for a height)
 
 const post = (msg) => host.postMessage({ jsonrpc: '2.0', ...msg }, '*');
 
@@ -108,10 +112,16 @@ own?.addEventListener('message', (e) => {
 });
 
 /**
- * The app's theme as CSS variables on <html>: --notes-primary, --notes-on-primary, --notes-accent,
- * --notes-background, --notes-surface, --notes-paper, --notes-text, --notes-text-muted, --notes-divider,
- * --notes-hover, --notes-error, --notes-font, --notes-radius, --notes-ease, --notes-short, --notes-medium;
- * plus color-scheme and data-theme="light|dark". Called for you by connect() and on every change.
+ * The app's theme as CSS variables on <html>. theme.colors has more or fewer of them with the version of the app, and each becomes one:
+ *   --notes-primary, --notes-primary-container, --notes-accent   what is chosen or can be pressed, a quiet and a bright fill; --notes-on-… is what lies on them.
+ *                                     -dark (-hover for the accent) under the pointer, --notes-primary-light the pale one
+ *   --notes-background, --notes-surface (-scrolled, -search), --notes-paper, --notes-sheet, --notes-menu   page, bars, cards, dialogs, menus
+ *   --notes-text, --notes-text-muted, --notes-divider, --notes-border (of a card), --notes-hover, --notes-error
+ *   --notes-snack, --notes-on-snack, --notes-snack-action   the message at the bottom, and its button
+ *   --notes-font, --notes-radius, --notes-ease, --notes-short, --notes-medium
+ * plus color-scheme, data-theme="light|dark", data-black where the dark theme has a black background (nothing is darker than that), and the text size
+ * that the person chose, as the font size of <html>: what is in rem follows. theme.look is what they chose, { accent, tinted, black }. Called for you by
+ * connect() and on every change.
  */
 export function applyTheme(theme) {
   current = theme;
@@ -119,6 +129,9 @@ export function applyTheme(theme) {
   const kebab = (s) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
   for (const [k, v] of Object.entries(theme.colors || {})) root.style.setProperty(`--notes-${kebab(k)}`, v);
   if (theme.font) root.style.setProperty('--notes-font', theme.font);
+  if (theme.fontId !== fontId) fontHere = takeFont(theme.fontId);
+  // (In percent of the browser's own, which some people have set larger.)
+  root.style.fontSize = (theme.textSize || 1) === 1 ? '' : `${Math.round(theme.textSize * 100)}%`;
   if (theme.radius != null) root.style.setProperty('--notes-radius', `${theme.radius}px`);
   const motion = theme.motion || {};
   root.style.setProperty('--notes-ease', motion.ease || 'ease');
@@ -126,7 +139,22 @@ export function applyTheme(theme) {
   root.style.setProperty('--notes-medium', `${motion.reduced ? 0 : motion.medium || 300}ms`);
   root.style.colorScheme = theme.mode;
   root.dataset.theme = theme.mode;
+  if (theme.mode === 'dark' && theme.look?.black) root.dataset.black = '';
+  else delete root.dataset.black;
   themeListeners.forEach((fn) => fn(theme));
+}
+
+/** The files of a font that devices don't have (theme.fontId). A frame can't fetch them from the app, so the app hands them over as CSS. No text waits for
+ *  that: until then, and where it fails, it is in the next font of the list. */
+async function takeFont(id) {
+  fontId = id;
+  const css = id ? await request('host.font').then((r) => r?.css, () => '') : '';
+  if (fontId !== id) return; // (another one was chosen since)
+  if (id && !css) fontId = undefined; // (it is asked for again with the next theme)
+  if (css || fontStyle) (fontStyle ||= document.head.appendChild(document.createElement('style'))).textContent = css || '';
+  if (!css) return;
+  document.documentElement.getBoundingClientRect(); // (a browser only looks for it when it draws)
+  await document.fonts?.ready;
 }
 
 /** Run fn on every theme change (dark mode, for example). Returns a function that stops it. */
@@ -217,8 +245,14 @@ export async function connect() {
     if (barGiven) sendBar();
   }
   const type = hello.slot?.type;
-  // After the caller's own first drawing, which runs when this promise resolves.
-  if (type === 'codeblock') setTimeout(fitHeight);
+  // After the caller's own first drawing, which runs when this promise resolves. (A font on its way is waited for, for a moment: in another one the block is
+  // not as tall, and what is under it in the note would move twice.)
+  if (type === 'codeblock') {
+    setTimeout(async () => {
+      if (fontId) await Promise.race([fontHere, new Promise((r) => setTimeout(r, FONT_WAIT))]);
+      fitHeight();
+    });
+  }
   // Escape closes panels and dialogs like the app's own, unless the page used the key, or it dropped a word being typed
   // with an input method (Japanese, Chinese; Safari marks that only by the key code).
   if (type === 'panel' || type === 'note_action') {

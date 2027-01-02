@@ -5,6 +5,7 @@ import GrowTextarea from './GrowTextarea';
 import { GROW_SX } from './growSx';
 import { flashSx } from './flashSx';
 import { struck } from '../markdown/listLook';
+import { leading, NOTE_FONT, WRITING_SIZE } from '../noteText';
 
 // A plain textarea with a styled copy of its text drawn underneath, so Markdown reads less raw while
 // editing. Only colour, stroke and underlines change (never font size or weight), so the two layers stay aligned.
@@ -121,6 +122,9 @@ const Mirror = memo(function Mirror({ value }) {
 
 const MAX_STYLED = 30000;
 
+// The same for the field and what lies over and under it.
+const TEXT = { fontSize: WRITING_SIZE, lineHeight: leading(1.6), fontFamily: NOTE_FONT, letterSpacing: 'normal' };
+
 // Other people's cursors and selections in a live note, drawn in a see-through copy of the text so
 // they line up with the textarea. One layer per person keeps it simple.
 export function CursorLayer({ value, cursor, textSx, pt = '4px' }) {
@@ -184,8 +188,6 @@ export function CursorLayer({ value, cursor, textSx, pt = '4px' }) {
 
 const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, cursors, flash, sx, minRows, ...props }, ref) {
   const on = styled && value.length < MAX_STYLED;
-  // (The same for the field and what lies over and under it. Never under 16 px: an iPhone would zoom in on the field.)
-  const text = { fontSize: 'max(16px, 1rem)', lineHeight: 1.6, fontFamily: 'inherit', letterSpacing: 'normal' };
   return (
     <Box sx={{ position: 'relative' }}>
       {/* On phones the page itself scrolls, under the bar and the tools: the browser keeps the line being typed clear of them. */}
@@ -194,7 +196,7 @@ const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, 
         <Box
           aria-hidden
           sx={(t) => ({
-            ...text,
+            ...TEXT,
             position: 'absolute',
             inset: 0,
             pt: '4px',
@@ -223,7 +225,7 @@ const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, 
         </Box>
       )}
       {flash && (
-        <Box aria-hidden key={`flash${flash.key}`} sx={{ ...text, position: 'absolute', inset: 0, pt: '4px', whiteSpace: 'pre-wrap', overflowWrap: 'break-word', wordBreak: 'break-word', pointerEvents: 'none', color: 'transparent' }}>
+        <Box aria-hidden key={`flash${flash.key}`} sx={{ ...TEXT, position: 'absolute', inset: 0, pt: '4px', whiteSpace: 'pre-wrap', overflowWrap: 'break-word', wordBreak: 'break-word', pointerEvents: 'none', color: 'transparent' }}>
           {value.slice(0, flash.start)}
           <Box component="span" className="line-flash" sx={flashSx}>
             {value.slice(flash.start, flash.end) || ' '}
@@ -231,7 +233,7 @@ const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, 
         </Box>
       )}
       {(cursors || []).map((c) => (
-        <CursorLayer key={`${c.client}:${c.head}:${c.anchor}`} value={value} cursor={c} textSx={text} />
+        <CursorLayer key={`${c.client}:${c.head}:${c.anchor}`} value={value} cursor={c} textSx={TEXT} />
       ))}
       <InputBase
         {...props}
@@ -240,11 +242,11 @@ const MarkdownField = forwardRef(function MarkdownField({ value, styled = true, 
         inputComponent={GrowTextarea}
         inputProps={{ ...props.inputProps, minRows }}
         sx={[
-          { ...text, alignItems: 'flex-start', width: '100%', p: 0, pt: '4px', pb: '5px', '& textarea': GROW_SX },
+          { ...TEXT, alignItems: 'flex-start', width: '100%', p: 0, pt: '4px', pb: '5px', '& textarea': GROW_SX },
           on && {
             '& textarea': { color: 'transparent', caretColor: (t) => t.palette.text.primary, WebkitTextFillColor: 'transparent' },
             '& textarea::placeholder': { WebkitTextFillColor: 'currentColor', color: 'text.secondary', opacity: 0.7 },
-            '& textarea::selection': { bgcolor: 'rgba(255,179,0,.35)' },
+            '& textarea::selection': { bgcolor: (t) => alpha(t.palette.accent.main, 0.35) },
           },
           ...(Array.isArray(sx) ? sx : [sx]),
         ]}

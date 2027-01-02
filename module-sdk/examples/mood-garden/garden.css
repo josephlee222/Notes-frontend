@@ -227,7 +227,7 @@
   padding: 0 4px;
   border-radius: 8px;
   color: var(--ink);
-  font-size: 11px;
+  font-size: min(0.6875rem, 14px); /* (between two hills there is no room for more) */
   font-weight: 500;
   line-height: 16px;
   text-align: center;
@@ -283,7 +283,7 @@
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   color: var(--ink);
-  font-size: 11px;
+  font-size: min(0.6875rem, 14px);
   font-weight: 500;
   line-height: 14px;
   text-align: center;

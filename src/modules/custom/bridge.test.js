@@ -7,6 +7,8 @@ import { permissionLong, permissionShort, slotText } from './words';
 
 const signOut = vi.hoisted(() => ({}));
 vi.mock('../../session', () => ({ onSignOut: (name, forget) => (signOut[name] = forget) }));
+const fontCss = vi.hoisted(() => vi.fn());
+vi.mock('../../fonts/load', () => ({ fontCss }));
 
 function setup(over = {}) {
   const sent = [];
@@ -40,6 +42,23 @@ describe('module bridge', () => {
     expect(t.onHello).toHaveBeenCalled();
     expect(t.sent[0].msg).toMatchObject({ jsonrpc: '2.0', id: 1, result: { hostApi: 2, theme: { mode: 'light' }, granted: ['notes.read'] } });
     expect(t.sent[0].origin).toBe('*');
+  });
+
+  it('hands over the files of the app’s font, when it has some', async () => {
+    const t = setup();
+    const ask = async (id, font) => {
+      fontCss.mockImplementation(async () => font());
+      await t.send(req(id, 'host.font'));
+      await vi.waitFor(() => expect(t.sent.at(-1).msg.id).toBe(id));
+      return t.sent.at(-1).msg;
+    };
+    expect(await ask(1, () => '')).toMatchObject({ result: { css: '' } });
+    expect(fontCss).toHaveBeenLastCalledWith(undefined);
+    t.b.theme({ mode: 'light', fontId: 'inter' });
+    expect(await ask(2, () => '@font-face{}')).toMatchObject({ result: { css: '@font-face{}' } });
+    expect(fontCss).toHaveBeenLastCalledWith('inter');
+    // (Offline, and it was never here.)
+    expect((await ask(3, () => Promise.reject(new Error('no font')))).error).toBeTruthy();
   });
 
   it('ignores messages from anything but its frame, and malformed ones', async () => {

@@ -13,6 +13,7 @@ import DashboardCustomizeOutlined from '@mui/icons-material/DashboardCustomizeOu
 import TopBar from '../../components/TopBar';
 import { useNotes } from '../../hooks';
 import { createNote, noteColor } from '../../notes';
+import { NOTE_FONT } from '../../noteText';
 import { noteVtProps, useMotionNav } from '../../motion';
 import Page from '../../components/Page';
 import EmptyState from '../../components/EmptyState';
@@ -68,7 +69,7 @@ export default function Templates() {
               >
                 <CardActionArea onClick={() => open(tpl)}>
                   <CardContent>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                    <Typography variant="subtitle1" sx={{ fontFamily: NOTE_FONT, fontWeight: 600, overflowWrap: 'break-word' }}>
                       {tpl.title || t('Untitled template')}
                     </Typography>
                     <Box

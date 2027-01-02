@@ -118,7 +118,7 @@ export default memo(function UploadRow({ job, state, sent, online, onStorage, ch
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <Lead job={job} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography noWrap sx={{ fontSize: 15, fontWeight: 500, lineHeight: 1.35 }}>
+          <Typography noWrap sx={{ fontSize: '0.9375rem', fontWeight: 500, lineHeight: 1.35 }}>
             {name}
           </Typography>
           {children}

@@ -1,6 +1,7 @@
 // What blocks and everything around them look like: the colours of the categories as a theme of Blockly, and the styles of what it draws. The colours of the app come in as
 // CSS variables (lookVars), so that this can be told once for light and dark.
 import * as Blockly from 'blockly/core';
+import { darken, lighten } from '@mui/material/styles';
 import { runs, runsPaper, runsText } from '../../ui/runs.js';
 import { CATEGORIES } from '../catalogue.js';
 
@@ -25,26 +26,31 @@ export function themeFor({ dark, font }) {
 }
 
 /** The variables, on :root: what people write in stands at the end of the page. */
-export const lookVars = ({ palette, typography }) => ({
-  '--b-paper': palette.mode === 'dark' ? palette.background.default : palette.background.paper,
-  '--b-side': palette.mode === 'dark' ? palette.background.paper : palette.background.default,
-  '--b-drawer': palette.mode === 'dark' ? '#2e2e2e' : '#ebebeb',
-  '--b-ink': palette.text.primary,
-  '--b-muted': palette.text.secondary,
-  '--b-line': palette.divider,
-  '--b-dots': palette.mode === 'dark' ? '#484848' : '#c6c6c6',
-  '--b-off': palette.mode === 'dark' ? '#3a3a3c' : '#e3e3e6', // (switched off)
-  '--b-hover': palette.action.hover,
-  '--b-on': palette.mode === 'dark' ? 'rgba(255, 255, 255, .1)' : 'rgba(0, 0, 0, .07)',
-  '--b-accent': palette.accent?.main || palette.primary.main,
-  '--b-soft': palette.primaryContainer.main,
-  '--b-on-soft': palette.primaryContainer.contrastText,
-  '--b-font': typography.fontFamily,
-  '--b-run': runs(palette),
-  '--b-ran': runsPaper(palette),
-  '--b-on-ran': runsText(palette),
-  '--b-focus': palette.mode === 'dark' ? '#ffcf4d' : '#b26a00',
-});
+export function lookVars({ palette, typography, look }) {
+  const dark = palette.mode === 'dark';
+  const [paper, side] = dark ? [palette.background.default, palette.background.paper] : [palette.background.paper, palette.background.default];
+  return {
+    '--b-paper': paper,
+    '--b-side': side,
+    '--b-drawer': dark ? lighten(side, 0.037) : darken(side, 0.04),
+    '--b-ink': palette.text.primary,
+    '--b-muted': palette.text.secondary,
+    '--b-line': palette.divider,
+    '--b-dots': dark ? lighten(paper, 0.194) : darken(paper, 0.2235),
+    '--b-off': dark ? lighten(paper, 0.1325) : darken(paper, 0.1095), // (switched off)
+    '--b-hover': palette.action.hover,
+    '--b-on': dark ? 'rgba(255, 255, 255, .1)' : 'rgba(0, 0, 0, .07)',
+    '--b-accent': palette.accent?.main || palette.primary.main,
+    '--b-soft': palette.primaryContainer.main,
+    '--b-on-soft': palette.primaryContainer.contrastText,
+    '--b-font': typography.fontFamily,
+    '--b-run': runs(palette),
+    '--b-ran': runsPaper(palette),
+    '--b-on-ran': runsText(palette),
+    // (Amber has one of its own: it has to show on blocks that are brown, too.)
+    '--b-focus': look?.accent !== 'amber' ? palette.primary.main : dark ? '#ffcf4d' : '#b26a00',
+  };
+}
 
 const PRESS = 'cursor: pointer;';
 /** Everything of Blockly that shows. (.maker is on the frame that the editor is in, so that this goes before its own styles.) */
@@ -144,7 +150,7 @@ export const STYLES = `
 @media (pointer: coarse) { .maker .blocklyScrollbarHandle, .maker .blocklyScrollbarBackground { pointer-events: none; } }
 
 .maker .blocklyIconGroup, .maker .blocklyIconGroup:not(:hover) { opacity: 1; ${PRESS} }
-.maker .blocklyIconShape { fill: #ffcf4d; stroke: none; }
+.maker .blocklyIconShape { fill: #ffcf4d; stroke: none; } /* (a warning: yellow with any accent) */
 .maker .blocklyIconSymbol { fill: #3a2600; stroke: none; }
 .maker .blocklyCommentIcon .blocklyIconShape { fill: rgba(255, 255, 255, .9); }
 .maker .blocklyBubble .blocklyDraggable { fill: var(--b-side); stroke: var(--b-line); stroke-width: 1; }

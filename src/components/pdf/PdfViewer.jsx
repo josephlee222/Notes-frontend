@@ -53,7 +53,7 @@ export default function PdfViewer({ open, onClose, url, name }) {
         </>
       }
       maxWidth="lg"
-      paperSx={{ overflow: 'hidden', bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#1b1b1b' : '#e4e4e4'), ...(page ? { '--below': 'env(safe-area-inset-bottom)' } : { height: '90vh' }) }}
+      paperSx={{ overflow: 'hidden', bgcolor: 'surface.desk', ...(page ? { '--below': 'env(safe-area-inset-bottom)' } : { height: '90vh', border: ({ palette: { background, surface } }) => (surface.desk === background.default ? `1px solid ${surface.border}` : 0) }) }}
     >
       <Viewer key={url} url={url} name={name} onPage={setAt} />
     </FullScreenDialog>

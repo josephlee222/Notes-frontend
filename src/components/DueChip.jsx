@@ -13,12 +13,12 @@ export const DateText = ({ text, end, long }) => dateParts(text).map((part, i, a
 // A task's due date ("📅 2026-12-24" or "due:2026-12-24" in the text) shown as a small date chip. A finished task
 // (done) is never late. The list of notes shows hundreds: plain elements draw five times as fast as MUI's Box and icon.
 export function DueChip({ date, done = false }) {
-  const { mode, text, accent, primary, error, divider } = useTheme().palette;
+  const { mode, text, primary, error, divider } = useTheme().palette;
   const today = todayKey();
   const dark = mode === 'dark';
   const late = !done && date < today;
-  // (these reds can be read on every note colour)
-  const color = late ? (dark ? '#ffb4ab' : error.dark) : !done && date === today ? (dark ? accent.main : primary.dark) : text.secondary;
+  // (These reds can be read on every note colour. With a red accent "Today" is red too, but its line stays grey.)
+  const color = late ? (dark ? '#ffb4ab' : error.dark) : !done && date === today ? (dark ? primary.main : primary.dark) : text.secondary;
   return (
     <span className="due" title={date} style={{ '--due': color, '--due-line': late ? color : divider }}>
       <svg viewBox="0 0 24 24" aria-hidden="true">

@@ -3,7 +3,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 // Things drawn over the text that aren't part of the note: other people's carets and selections in a
-// live note, and the amber flash on the line a note was opened at. Set with
+// live note, and the flash on the line a note was opened at. Set with
 //   tr.setMeta(overlaysKey, { cursors: [{ from, to, head, color, name, key }], flash: { from, to, key } })
 // (editor positions); either part can be left out to keep it. They move along with edits.
 export const overlaysKey = new PluginKey('overlays');

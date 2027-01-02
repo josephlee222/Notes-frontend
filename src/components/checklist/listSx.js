@@ -2,12 +2,16 @@ import { alpha } from '@mui/material/styles';
 import { DUR, EASE, transition } from '../../motion';
 import { flashSx } from '../flashSx';
 import { struck } from '../../markdown/listLook';
+import { leading, NOTE_FONT, WRITING_SIZE } from '../../noteText';
 
 // With a mouse there is room for less: the handle shows in the margin and the cross at the end, for the row it is on.
 const MOUSE = '@media (hover: hover) and (pointer: fine)';
-// A row of one line: 44 px, or more where the browser's text is set larger. What stands beside the text has this height
-// too, and is with that in the middle of its first line.
-const ROW = 'calc(20px + 1.5em)';
+// A row of one line: 44 px, or more with larger text or wider lines. What stands beside the text has this height too, and is
+// with that in the middle of its first line.
+const LINE = leading('1.5em');
+const ROW = `calc(20px + ${LINE})`;
+/** The height of the text's lines. What shows where others are in it needs the same (Row.jsx). */
+export const TEXT_LINE = leading(1.5);
 const { '@keyframes line-flash': flashFrames, ...flash } = flashSx;
 
 // The ring around what the keyboard is on (see focusVisible in look.js), in the round shape that a press shows too.
@@ -22,8 +26,7 @@ export const listSx = (t) => ({
   '&&': { mx: '-20px' }, // (twice, to win over the Stack it stands in)
   containerType: 'inline-size', // a date stands beside the text where there is room
   '--indent': '24px',
-  // (Never under 16 px: an iPhone would zoom in on the field.)
-  '& .cl-list': { position: 'relative', fontSize: 'max(16px, 1rem)' },
+  '& .cl-list': { position: 'relative', fontSize: WRITING_SIZE, fontFamily: NOTE_FONT },
   '& .cl-row': {
     position: 'relative',
     display: 'flex',
@@ -34,7 +37,7 @@ export const listSx = (t) => ({
     // Rows far off the screen cost nothing until they come near. Not in Safari (the one that knows hanging-punctuation):
     // there a row that goes back to `auto`, as when someone else's caret leaves it, sends the caret of the row being typed
     // in to its start, and once in a while a row stays blank.
-    '@supports not (hanging-punctuation: first)': { contentVisibility: 'auto', containIntrinsicSize: 'auto 44px' },
+    '@supports not (hanging-punctuation: first)': { contentVisibility: 'auto', containIntrinsicSize: `auto ${ROW}` },
     [MOUSE]: { pl: '11px', pr: '10px' },
   },
   // (Someone's name stands above their caret, outside the row.)
@@ -109,7 +112,7 @@ export const listSx = (t) => ({
     background: 'none',
     color: 'inherit',
     font: 'inherit',
-    lineHeight: 1.5,
+    lineHeight: TEXT_LINE,
     letterSpacing: 'inherit',
     whiteSpace: 'pre-wrap',
     overflowWrap: 'anywhere',
@@ -133,13 +136,13 @@ export const listSx = (t) => ({
   },
   '@container (min-width: 520px)': {
     '& .cl-main': { flexDirection: 'row', gap: '8px' },
-    '& .cl-due': { marginTop: 'calc(0.75em - 10px)' },
+    '& .cl-due': { marginTop: `calc(${LINE} / 2 - 10px)` },
   },
 
   '& .cl-reading .cl-row': { pl: '11px', pr: '20px' },
   '& .cl-reading .cl-main': { cursor: 'auto' },
 
-  '& .cl-add': { minHeight: 44, borderRadius: '22px', color: t.palette.text.secondary, fontWeight: 500, ml: '40px', pl: '9px', '& svg': { fontSize: 24 }, '& .MuiButton-startIcon': { ml: 0, mr: '9px' }, [MOUSE]: { ml: '11px' } },
+  '& .cl-add': { minHeight: 44, borderRadius: '22px', color: t.palette.text.secondary, fontWeight: 500, ml: '40px', pl: '9px', '& svg': { fontSize: `calc(1.5 * ${WRITING_SIZE})` }, '& .MuiButton-startIcon': { ml: 0, mr: '9px' }, [MOUSE]: { ml: '11px' } },
   '& .cl-fold': { display: 'flex', alignItems: 'center', gap: '9px', minHeight: 48, ml: '11px', pl: '9px', pr: '16px', borderRadius: '24px', color: t.palette.text.secondary, ...t.typography.body2, fontWeight: 500 },
   '& .cl-said': { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' },
 

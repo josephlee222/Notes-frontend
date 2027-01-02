@@ -154,7 +154,7 @@
 }
 .setup .picks {
   display: flex;
-  flex: 1 1 180px;
+  flex: 1 1 11.25rem;
   flex-wrap: wrap;
   gap: 4px;
   min-width: 0;

@@ -98,7 +98,7 @@ export default function Graph() {
   }, [shown, dark, labelColors]);
   const fillFor = (n) => {
     if (colorBy === 'label') return labelHues.get(n.label?.toLowerCase())?.hue || (dark ? theme.palette.grey[700] : theme.palette.grey[400]);
-    return noteColor(n.color, theme.palette.mode) || (dark ? theme.palette.grey[800] : '#fff');
+    return noteColor(n.color, theme.palette.mode) || (dark ? theme.palette.grey[800] : theme.palette.background.paper);
   };
 
   // The keyboard goes on from the note on the map when the field or the button that it was on goes.

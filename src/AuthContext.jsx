@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { accountAppearance } from './appearance';
 import { Api, getToken, MODULES_STALE, setToken, setUnauthorizedHandler } from './api';
 import UnsentNotesDialog from './components/UnsentNotesDialog';
 import { sentences, t, tn } from './i18n';
@@ -30,6 +31,9 @@ export function AuthProvider({ children }) {
   const uid = user?.id ?? null;
   useEffect(() => void setAccount(uid), [uid]);
   useEffect(() => lockChanged(user), [user]);
+  // (Before the browser draws, so nothing is shown in the look of whoever used this device before.)
+  const answer = useRef(null); // the account as the server just gave it, not as it was kept or changed here
+  useLayoutEffect(() => accountAppearance(user, user !== answer.current), [user]);
 
   const changes = useRef(0); // how often the user was changed here, or asked for
   const saveUser = useCallback((u) => {
@@ -81,7 +85,7 @@ export function AuthProvider({ children }) {
   const refreshUser = useCallback(async () => {
     const asked = ++changes.current;
     const res = await Api.me();
-    if (getToken() && asked === changes.current) saveUser(res.user || res);
+    if (getToken() && asked === changes.current) saveUser((answer.current = res.user || res));
   }, [saveUser]);
 
   // Refresh profile when online; offline keeps the cached user. Coming back to the app refreshes it
@@ -161,7 +165,7 @@ export function AuthProvider({ children }) {
       sessionStorage.removeItem('notes.sessionExpired');
       setAccount(res.user.id);
       setToken(res.token);
-      saveUser(res.user);
+      saveUser((answer.current = res.user));
       sync();
     },
     [saveUser],

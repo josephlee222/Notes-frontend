@@ -4,13 +4,14 @@ import { makeHost, SERVER_METHODS } from './host.js';
 
 // (The app's bridge forgets its uploads when somebody signs out. Nobody does here.)
 vi.mock('../../../../src/session', () => ({ onSignOut: () => {} }));
+vi.mock('../../../../src/fonts/load', () => ({ fontCss: async (id) => (id ? `the files of ${id}` : '') }));
 
 const MODULE = { id: 'kanban', name: 'Kanban', version: '1.0.0' };
 const PNG = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])], { type: 'image/png' });
 const later = () => new Promise((done) => setTimeout(done, 2));
 
 /** A frame that isn't one: what the host says to it is in `sent`, and say(message) is what it says. */
-function fake(connect, { slot = { type: 'page', title: 'Board' }, granted = ['notes.read', 'storage'], ui: more = {}, acted = true, context } = {}) {
+function fake(connect, { slot = { type: 'page', title: 'Board' }, granted = ['notes.read', 'storage'], ui: more = {}, acted = true, context, theme = { mode: 'light' } } = {}) {
   const sent = [];
   const win = { postMessage: (message) => sent.push(structuredClone(message)) };
   const frame = { contentWindow: win };
@@ -23,18 +24,19 @@ function fake(connect, { slot = { type: 'page', title: 'Board' }, granted = ['no
     if (params.id === 'gone') throw Object.assign(new Error('There is no such note'), { code: 'not_found', data: { code: 'not_found', id: 'gone' } });
     return { method, params };
   };
-  const host = connect({ frame, module: MODULE, slot, context, theme: { mode: 'light' }, granted, features: ['tasks'], answer, upload: async (file) => ({ id: 'p', url: '/p.png', name: file.name }), ui, acted: () => acted, target });
+  const host = connect({ frame, module: MODULE, slot, context, theme, granted, features: ['tasks'], answer, upload: async (file) => ({ id: 'p', url: '/p.png', name: file.name }), ui, acted: () => acted, target });
   return { host, sent, done, frame, win, say: async (data, source = win) => (hear?.({ source, data }), later()) };
 }
-const ours = (o) => makeHost({ ...o, language: 'en' });
+const ours = (o) => makeHost({ ...o, language: 'en', font: async () => ({ css: 'the files of inter' }) });
 const real = ({ answer, upload, ...o }) => connectModule({ ...o, speaks: () => 'en', call: async (...args) => ({ result: await answer(...args) }), upload: async (file) => ({ result: await upload(file) }) });
 
 const BLOCK = { slot: { type: 'codeblock', title: 'Water', language: 'water' }, context: { code: 'a: 1', language: 'water', editable: true }, granted: ['notes.write'] };
 const updates = { update: (code, was) => { if (was !== 'a: 1') throw Object.assign(new Error('The block changed'), { code: 'conflict' }); } };
 // Everything that a module may say, and some of what it may not.
 const TALKS = {
-  'a page': [{ ui: { bar: () => {}, barSearch: () => {} } }, [
+  'a page': [{ theme: { mode: 'light', fontId: 'inter' }, ui: { bar: () => {}, barSearch: () => {} } }, [
     ['host.hello'],
+    ['host.font'],
     ['notes.list', { limit: 5 }],
     ['notes.list'],
     ['notes.get', { id: 'gone' }],
@@ -108,6 +110,7 @@ const TALKS = {
   ]],
   'a block': [{ ...BLOCK, ui: { ...updates, draft: () => {}, resize: (h) => Math.min(h, 50) } }, [
     ['host.hello'],
+    ['host.font'],
     ['ui.resize', { height: 400 }],
     ['block.update', { code: 'a: 2\r\nb', was: 'a: 1' }],
     ['block.update', { code: 'a: 2', was: 'other' }],
@@ -127,7 +130,11 @@ describe('the host of the preview says what the app says', () => {
   it.each(Object.keys(TALKS))('to %s', async (name) => {
     const [about, talk] = TALKS[name];
     const [mine, theirs] = [fake(ours, about), fake(real, about)];
-    for (const [id, [method, params]] of talk.entries()) for (const one of [mine, theirs]) await one.say({ jsonrpc: '2.0', id, method, params });
+    for (const [id, [method, params]] of talk.entries())
+      for (const one of [mine, theirs]) {
+        await one.say({ jsonrpc: '2.0', id, method, params });
+        if (method === 'host.font') await vi.waitFor(() => expect(one.sent).toHaveLength(id + 1)); // (the app fetches that part first)
+      }
     expect(mine.sent).toHaveLength(talk.length);
     for (const [i, [method]] of talk.entries()) expect([method, tidy([mine.sent[i]])]).toEqual([method, tidy([theirs.sent[i]])]);
     expect(mine.done).toEqual(theirs.done);

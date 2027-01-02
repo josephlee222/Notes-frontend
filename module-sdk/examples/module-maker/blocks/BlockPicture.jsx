@@ -37,8 +37,8 @@ export default function BlockPicture({ type, fields }) {
           role="img"
           aria-label={picture.label}
           viewBox={`${shownFrom} ${picture.width} ${picture.height}`}
-          width={picture.width}
-          height={picture.height}
+          width={(picture.width * theme.look.size) / 100}
+          height={(picture.height * theme.look.size) / 100}
           sx={{ display: 'block', maxWidth: '100%', height: 'auto', pointerEvents: 'none' }}
           dangerouslySetInnerHTML={{ __html: picture.html }}
         />

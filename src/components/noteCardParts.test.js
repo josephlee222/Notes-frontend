@@ -1,10 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULTS, setAppearance } from '../appearance';
 import { estimateCard } from './noteCardParts';
 
-vi.stubGlobal('localStorage', { getItem: () => null });
+vi.stubGlobal('localStorage', { getItem: () => null, setItem() {}, removeItem() {} });
+vi.stubGlobal('document', { documentElement: { style: {} } });
+vi.stubGlobal('getComputedStyle', () => ({ fontSize: '16px' }));
 
 const note = (fields) => ({ title: 'Plan', content: 'One line.', tags: [], ...fields });
-afterEach(() => vi.stubGlobal('innerWidth', undefined));
+afterEach(() => {
+  vi.stubGlobal('innerWidth', undefined);
+  setAppearance(DEFAULTS);
+});
 
 describe('estimateCard', () => {
   it('stops growing with a title where the card cuts it off', () => {
@@ -25,5 +31,21 @@ describe('estimateCard', () => {
     const wide = estimateCard(n);
     vi.stubGlobal('innerWidth', 400);
     expect(estimateCard(n)).toBeGreaterThan(wide);
+  });
+
+  it('follows the text size and the font', () => {
+    const n = note({ content: 'A sentence that is long enough to need two lines on a wide card.' });
+    vi.stubGlobal('innerWidth', 1200);
+    const usual = estimateCard(n);
+    const look = (chosen) => {
+      setAppearance({ ...DEFAULTS, ...chosen });
+      return estimateCard(n);
+    };
+    expect(look({ textSize: 150 })).toBeGreaterThan(usual);
+    expect(look({ textSize: 90 })).toBeLessThan(usual);
+    expect(look({ noteFont: 'opendyslexic' })).toBeGreaterThan(usual);
+    expect(look({ font: 'opendyslexic' })).toBeGreaterThan(usual);
+    expect(look({ font: 'opendyslexic', noteFont: 'roboto' })).toBe(usual);
+    expect(look({ accent: 'blue' })).toBe(usual);
   });
 });

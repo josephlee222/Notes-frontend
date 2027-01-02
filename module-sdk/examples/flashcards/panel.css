@@ -25,7 +25,7 @@ body.studying,
 }
 .cards-head h2 {
   margin: 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -74,7 +74,7 @@ body.studying,
 }
 .offer .muted span {
   display: block;
-  font-size: 13px;
+  font-size: 0.8125rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -85,7 +85,7 @@ body.studying,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 48px;
+  min-height: 3rem;
   margin-top: 16px;
 }
 .cards-head .round {
@@ -95,7 +95,7 @@ body.studying,
   background: none;
 }
 .card-row {
-  min-height: 48px;
+  min-height: 3rem;
   padding: 8px 12px 8px 14px;
 }
 .card-row .sides {
@@ -105,7 +105,7 @@ body.studying,
   min-width: 0;
 }
 .skeleton.row {
-  height: 44px;
+  height: 2.75rem;
   margin-bottom: 8px;
   border-radius: 12px;
 }

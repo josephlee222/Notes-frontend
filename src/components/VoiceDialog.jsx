@@ -144,7 +144,7 @@ export default function VoiceDialog({ open, onClose, onSave }) {
                     inset: 8,
                     bgcolor: 'accent.main',
                     color: 'accent.contrastText',
-                    '&:hover': { bgcolor: 'primary.dark', color: '#fff' },
+                    '&:hover': { bgcolor: 'primary.dark', color: 'primary.contrastText' },
                     '&.Mui-disabled': { bgcolor: 'accent.main', color: 'accent.contrastText', opacity: 0.6 },
                   }}
                 >

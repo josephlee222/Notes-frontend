@@ -1,12 +1,15 @@
+import { alpha } from '@mui/material/styles';
 import { boxAfterNumber, boxLook, boxPlace, listLook, textAfterNumber, tickedLook } from '../markdown/listLook';
 import { headingLook } from '../markdown/headingLook';
 import { wideMathSx } from '../markdown/wideMath';
+import { leading, NOTE_FONT, WRITING_SIZE } from '../noteText';
 import { focus } from '../theme';
 
 // Looks of the WYSIWYG editor's content, matching the note preview (components/Markdown.jsx).
 export const editorSx = (t) => {
   const dark = t.palette.mode === 'dark';
   const accent = dark ? t.palette.primary.light : t.palette.primary.dark;
+  const wash = (strength) => alpha(t.palette.accent.main, strength);
   const chip = { borderRadius: '8px', px: '6px', mx: '1px', fontSize: '0.88em', whiteSpace: 'nowrap', cursor: 'pointer' };
   return {
     ...wideMathSx,
@@ -16,14 +19,15 @@ export const editorSx = (t) => {
       // A tap below the last line goes to the end of the text, also in a note longer than the screen: the editor reaches
       // into the empty space that the page leaves there.
       '&[contenteditable="true"]': { minHeight: 'calc(40vh + 56px)', pb: '56px', mb: '-56px' },
-      fontSize: '1rem',
-      lineHeight: 1.65,
+      fontSize: WRITING_SIZE,
+      fontFamily: NOTE_FONT,
+      lineHeight: leading(1.65),
       wordBreak: 'break-word',
       lineBreak: 'strict', // as everywhere (look.js); browsers have a rule of their own for what can be edited
       caretColor: t.palette.text.primary,
       WebkitTapHighlightColor: 'transparent',
       '& > :first-child': { mt: 0 },
-      '& p': { my: 0, minHeight: '1.65em' },
+      '& p': { my: 0, minHeight: leading('1.65em') },
       '& p + p, & p + ul, & ul + p, & p + ol, & ol + p': { mt: '0.6em' },
       '& h1, & h2, & h3, & h4, & h5, & h6': { lineHeight: 1.25, mt: '1em', mb: '0.4em', fontWeight: 600 },
       ...headingLook,
@@ -44,7 +48,8 @@ export const editorSx = (t) => {
       '& ol > li[data-checked] > div': textAfterNumber,
       '@media (pointer: coarse)': {
         '& li[data-checked] > label': { mt: '7px' },
-        '& li[data-checked] > label::before': { top: -8, bottom: -8 },
+        // (40 px high, or as much as there is from one line to the next where those are close together)
+        '& li[data-checked] > label::before': { '--over': `max(-8px, 0.75em - ${leading('0.825em')} - 7px)`, top: 'var(--over)', bottom: 'var(--over)' },
         '& li[data-checked] > div > p:first-of-type, & :is(ul, ol):has(> li[data-checked]) > li > p:first-of-type': { py: '7px' },
       },
       '& blockquote': { m: 0, my: '0.6em', pl: 2, borderLeft: `4px solid ${t.palette.primary.main}`, color: 'text.secondary' },
@@ -55,10 +60,10 @@ export const editorSx = (t) => {
       '& hr.ProseMirror-selectednode': { borderTopColor: t.palette.primary.main, boxShadow: `0 0 0 1px ${t.palette.primary.main}` },
       '& table': { borderCollapse: 'collapse', width: '100%', my: '0.6em', tableLayout: 'auto' },
       '& .tableWrapper': { overflowX: 'auto' },
-      '& th, & td': { border: `1px solid ${t.palette.divider}`, px: 1, py: 0.5, verticalAlign: 'top', minWidth: 48 },
+      '& th, & td': { border: `1px solid ${t.palette.divider}`, px: 1, py: 0.5, verticalAlign: 'top', minWidth: '3rem' },
       '& th': { fontWeight: 600, bgcolor: dark ? 'grey.900' : 'grey.100' },
       '& th > p, & td > p': { m: 0 },
-      '& .selectedCell': { bgcolor: dark ? 'rgba(255,179,0,.16)' : 'rgba(255,179,0,.22)' },
+      '& .selectedCell': { bgcolor: wash(dark ? 0.16 : 0.22) },
       '& img': { maxWidth: '100%', height: 'auto', borderRadius: '8px', verticalAlign: 'bottom' },
       '& img.ProseMirror-selectednode': { outline: `3px solid ${t.palette.primary.main}` },
       '& .md-wiki': { ...chip, px: 0, mx: 0, color: accent, fontWeight: 500, borderBottom: '1px solid currentColor', borderRadius: 0 },
@@ -118,11 +123,11 @@ export const editorSx = (t) => {
       '& .live-caret--sel .live-name': { animation: 'live-name-sel 4s ease forwards' },
       '@keyframes live-name-fade': { '0%, 22%': { opacity: 0 }, '28%, 80%': { opacity: 1 }, '100%': { opacity: 0 } },
       '@keyframes live-name-sel': { '0%, 75%': { opacity: 1 }, '100%': { opacity: 0 } },
-      // A note opened at a line (from Tasks or an AI app) washes that line amber for a moment.
+      // A note opened at a line (from Tasks or an AI app) washes that line in the accent colour for a moment.
       '& .line-flash': { borderRadius: '4px', animation: 'line-flash 2.6s ease forwards' },
-      '@keyframes line-flash': { '0%, 55%': { backgroundColor: 'rgba(255,179,0,.38)' }, '100%': { backgroundColor: 'rgba(255,179,0,0)' } },
-      '@media (prefers-reduced-motion: reduce)': { '& .live-name': { animation: 'none' }, '& .line-flash': { animation: 'none', backgroundColor: 'rgba(255,179,0,.3)' } },
-      '& ::selection': { bgcolor: 'rgba(255,179,0,.35)' },
+      '@keyframes line-flash': { '0%, 55%': { backgroundColor: wash(0.38) }, '100%': { backgroundColor: wash(0) } },
+      '@media (prefers-reduced-motion: reduce)': { '& .live-name': { animation: 'none' }, '& .line-flash': { animation: 'none', backgroundColor: wash(0.3) } },
+      '& ::selection': { bgcolor: wash(0.35) },
       '& p.is-editor-empty:first-of-type::before': { content: 'attr(data-placeholder)', color: 'text.disabled', float: 'left', height: 0, pointerEvents: 'none' },
       '& .ProseMirror-gapcursor': { position: 'relative' },
       '& .ProseMirror-gapcursor::after': { content: '""', display: 'block', position: 'absolute', top: -2, width: 20, borderTop: `1px solid ${t.palette.text.primary}`, animation: 'ProseMirror-cursor-blink 1.1s steps(2, start) infinite' },

@@ -6,7 +6,7 @@
     "zh-Hans": "看板",
     "zh-Hant": "看板"
   },
-  "version": "2.2.1",
+  "version": "2.2.2",
   "hostApi": 2,
   "summary": "Boards for your notes, with dates, checklists and labels",
   "summary_localized": {

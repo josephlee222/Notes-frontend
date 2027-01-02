@@ -1,17 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Box, Button, Divider, Menu, MenuItem, Typography } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import AlarmOnOutlined from '@mui/icons-material/AlarmOnOutlined';
 import ArrowDropDown from '@mui/icons-material/ArrowDropDown';
 import Check from '@mui/icons-material/Check';
+import { getAppearance } from '../../appearance';
 import { DateText } from '../../components/DueChip';
 import { atEnd } from '../../components/edges';
 import { useContained } from '../../components/pane';
 import { useShell } from '../../components/shell';
 import { composing } from '../../composition';
-import { t, tn } from '../../i18n';
+import { familiesOf } from '../../fonts/list';
+import { language, t, tn } from '../../i18n';
 import { lazyDialog } from '../../lazyDialog';
 import { useTransitionHold } from '../../motion';
 import { focusPage } from '../../motion/focus';
+import { alike } from '../../palette';
 import { finishReminder, isOccurrence, onFinished, snoozeReminder } from '../../reminderActions';
 import { quickTimes } from '../../reminderTimes';
 import { useToday } from '../../useLatest';
@@ -21,10 +25,12 @@ import { clock, nextText, rangText, ringAt, snoozedText, wentOnFrom } from './ri
 const ReminderDialog = lazyDialog(() => import('../../components/ReminderDialog'));
 ReminderDialog.preload().catch(() => {});
 // Its letters are here before it is: in others it may take a line more at first, and the text of the note would jump.
-document.fonts.load('500 16px Roboto').catch(() => {});
+document.fonts.load(`500 16px ${familiesOf(getAppearance().font, language())}`).catch(() => {});
 
 const MINUTE = 60e3;
 const PAUSE = 1500; // someone is typing until they haven't for this long
+// On a note of the accent's own colour nothing else shows where the box ends.
+const edge = (paper) => ({ palette: { primaryContainer: box } }) => paper.startsWith('#') && alike(box.main, paper) && `inset 0 0 0 1px ${alpha(box.contrastText, 0.3)}`;
 const BUTTON = { px: { xs: 1, sm: 2 }, '& .MuiButton-icon': { display: { xs: 'none', sm: 'inherit' } } }; // (words are enough on a phone)
 
 /**
@@ -145,7 +151,7 @@ export default function ReminderBar({ note, rang, setRang, latest, paper }) {
               role="region"
               aria-label={t('Reminder')}
               onMouseDown={(e) => e.preventDefault()} // the caret stays where it is, and a phone's keyboard open
-              sx={{ pointerEvents: 'auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: { xs: 1, sm: 1.5 }, pl: 2, pr: 1, py: 1, borderRadius: '16px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', '@media (forced-colors: active)': { outline: '1px solid' } }}
+              sx={{ pointerEvents: 'auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: { xs: 1, sm: 1.5 }, pl: 2, pr: 1, py: 1, borderRadius: '16px', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', boxShadow: edge(paper), '@media (forced-colors: active)': { outline: '1px solid' } }}
             >
               <AlarmOnOutlined />
               <Box sx={{ flex: '1 1 150px', minWidth: 0 }}>

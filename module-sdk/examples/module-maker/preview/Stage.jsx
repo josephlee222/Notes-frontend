@@ -7,6 +7,7 @@ import CodeOffOutlined from '@mui/icons-material/CodeOffOutlined';
 import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded';
 import HourglassEmptyRounded from '@mui/icons-material/HourglassEmptyRounded';
 import { Icon, t } from 'notes-kit/react';
+import { colorsIn } from '../../../../src/lookTokens.js';
 import { NoteStage } from './NoteStage.jsx';
 import { StageBar } from './StageBar.jsx';
 import { viewOf } from './viewOf.js';
@@ -150,7 +151,7 @@ function Toast({ of: { toast } }) {
   return (
     <Box role="status" sx={{ position: 'absolute', zIndex: 3, left: 16, right: 16, bottom: 16, pointerEvents: 'none' }}>
       {n > gone && (
-        <Box key={n} sx={{ width: 'fit-content', maxWidth: 1, mx: 'auto', px: 2, py: 1.5, borderRadius: '16px', bgcolor: (th) => (th.palette.mode === 'dark' ? '#efefef' : '#2e2e2e'), color: (th) => (th.palette.mode === 'dark' ? '#1c1c1c' : '#ffffff'), typography: 'body2', overflowWrap: 'anywhere', boxShadow: 3, '@keyframes toast': { from: { opacity: 0, transform: 'translateY(12px)' } }, animation: 'toast 200ms', '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }}>
+        <Box key={n} sx={{ width: 'fit-content', maxWidth: 1, mx: 'auto', px: 2, py: 1.5, borderRadius: '16px', bgcolor: (th) => colorsIn(th.palette).snack, color: (th) => colorsIn(th.palette).onSnack, typography: 'body2', overflowWrap: 'anywhere', boxShadow: 3, '@keyframes toast': { from: { opacity: 0, transform: 'translateY(12px)' } }, animation: 'toast 200ms', '@media (prefers-reduced-motion: reduce)': { animation: 'none' } }}>
           {toast.text}
         </Box>
       )}

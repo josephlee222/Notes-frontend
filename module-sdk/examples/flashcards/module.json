@@ -6,7 +6,7 @@
     "zh-Hans": "抽认卡",
     "zh-Hant": "字卡"
   },
-  "version": "2.2.1",
+  "version": "2.2.2",
   "hostApi": 2,
   "summary": "Study flashcards in your notes with spaced repetition",
   "summary_localized": {

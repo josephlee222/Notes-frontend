@@ -78,6 +78,15 @@ html[data-vt='pane-switch']::view-transition-group(detail) { animation: none; }
 html[data-vt='pane-switch']::view-transition-old(detail) { animation: 90ms var(--ease-emphasized-accelerate) both vt-fade-out; }
 html[data-vt='pane-switch']::view-transition-new(detail) { animation: 210ms var(--ease-emphasized-decelerate) 90ms both vt-fade-in, 210ms var(--ease-emphasized-decelerate) 90ms both vt-rise; }
 
+/* Other colours: the whole screen fades over as one picture. With layers of their own the bars would lie over an open dialog, and
+   the rail would change at once. What has a transition of its own for its colours (buttons, chips) has the new ones from the start. */
+html[data-vt='theme'] *,
+html[data-vt='theme'] *::before,
+html[data-vt='theme'] *::after { view-transition-name: none !important; transition: none !important; }
+html[data-vt='theme']::view-transition-group(root),
+html[data-vt='theme']::view-transition-old(root),
+html[data-vt='theme']::view-transition-new(root) { animation-duration: var(--dur-short4); animation-timing-function: linear; }
+
 /* A side panel opening: the page slides over as one picture, the panel is revealed from the rail. */
 html[data-vt='panel']::view-transition-old(root),
 html[data-vt='panel']::view-transition-new(root) { animation: none; }

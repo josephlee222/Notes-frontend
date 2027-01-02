@@ -214,7 +214,7 @@ export default function LockGate({ onUnlock, title, old = false, waiting = false
               onClick={() => press(k)}
               variant="outlined"
               color="inherit"
-              sx={{ ...KEY, borderRadius: '50%', fontSize: 24, p: 0, minWidth: 0, bgcolor: down === k ? 'action.selected' : undefined }}
+              sx={{ ...KEY, borderRadius: '50%', fontSize: '1.5rem', p: 0, minWidth: 0, bgcolor: down === k ? 'action.selected' : undefined }}
             >
               {k}
             </Button>

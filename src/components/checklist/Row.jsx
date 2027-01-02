@@ -5,6 +5,7 @@ import { DueChip } from '../DueChip';
 import GrowTextarea from '../GrowTextarea';
 import InlineMarkdown from '../InlineMarkdown';
 import { CursorLayer } from '../MarkdownField';
+import { TEXT_LINE } from './listSx';
 import { DEEPEST, dateBeside } from './model';
 
 const icon = (d) => (
@@ -78,4 +79,4 @@ export default memo(function Row({ item, level, field, flash, cursors, start, re
   );
 });
 
-const CURSOR_SX = { lineHeight: 1.5, fontFamily: 'inherit', overflowWrap: 'anywhere' };
+const CURSOR_SX = { lineHeight: TEXT_LINE, fontFamily: 'inherit', overflowWrap: 'anywhere' };

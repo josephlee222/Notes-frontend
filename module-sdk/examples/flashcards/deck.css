@@ -11,7 +11,7 @@
 }
 .summary .big {
   color: var(--notes-text);
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 600;
 }
 .summary .meter {
@@ -26,12 +26,12 @@
   gap: 8px;
 }
 .summary-skeleton {
-  height: 148px;
+  height: 9.25rem;
 }
 
 .topics {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(13.75rem, 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -67,7 +67,7 @@
   align-items: center;
   gap: 8px;
   color: var(--notes-text-muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

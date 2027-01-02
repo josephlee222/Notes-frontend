@@ -16,6 +16,7 @@ import { usePhone } from '../components/usePhone';
 import { t } from '../i18n';
 import { DUR, EASE, transition } from '../motion';
 import { buildTheme } from '../theme';
+import { getAppearance } from '../appearance';
 import { useLoad } from '../useReset';
 import { modulePath, pageSlot, translated } from '../modules/custom/info';
 import ModuleBar from '../modules/custom/ModuleBar';
@@ -126,7 +127,7 @@ function Running({ info, dark, phone, foot, sx }) {
   const outer = useTheme();
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const theme = useMemo(() => {
-    const its = dark === (outer.palette.mode === 'dark') ? outer : buildTheme(dark ? 'dark' : 'light', reduced);
+    const its = dark === (outer.palette.mode === 'dark') ? outer : buildTheme(dark ? 'dark' : 'light', reduced, getAppearance());
     return { ...its, zIndex: { ...its.zIndex, drawer: its.zIndex.modal } }; // (A panel over the note lies over this window, too.)
   }, [outer, dark, reduced]);
 

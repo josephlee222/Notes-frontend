@@ -37,7 +37,7 @@ export function lookFor(theme, { touch = false } = {}) {
   const { palette, zIndex } = theme;
   const c = COLORS[palette.mode];
   const dark = palette.mode === 'dark';
-  const raised = dark ? '#303030' : '#ffffff';
+  const raised = palette.surface.menu;
   const chosen = { backgroundColor: palette.primaryContainer.main, color: palette.primaryContainer.contrastText };
   const shadow = dark ? '0 8px 28px rgba(0, 0, 0, 0.5)' : '0 6px 24px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.05)';
   const mono = { fontFamily: 'var(--mono)' };

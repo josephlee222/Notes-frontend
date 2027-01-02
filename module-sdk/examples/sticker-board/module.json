@@ -6,7 +6,7 @@
     "zh-Hans": "贴纸板",
     "zh-Hant": "貼紙板"
   },
-  "version": "1.1.1",
+  "version": "1.1.2",
   "hostApi": 2,
   "summary": "Infinite board for stickers, photos, text and drawings",
   "summary_localized": {

@@ -9,6 +9,9 @@ import ADD from 'notes-kit/icons/Add';
 import DOUBLE from 'notes-kit/icons/KeyboardDoubleArrowLeft';
 import PALETTE from 'notes-kit/icons/PaletteOutlined';
 import { expect, it } from 'vitest';
+import { familiesOf } from '../../../src/fonts/list.js';
+import { lookOf } from '../../../src/look.js';
+import { tokensOf } from '../../../src/lookTokens.js';
 import { outlineFrom } from '../shapes.js';
 import { outlineOf } from './outline.js';
 import { themeOf } from './theme.js';
@@ -33,6 +36,26 @@ it('has the app’s look, in the colours that the app tells', () => {
   expect(palette.background.paper).toMatch(/^#|rgb/); // (what it doesn't tell is the app's own)
   expect(transitions.create('opacity')).toMatch(/0ms|none|0s/);
   expect(themeOf({ mode: 'light' }).palette.mode).toBe('light');
+});
+it('has what was chosen in the app everywhere, in its font', () => {
+  const look = { accent: 'blue', tinted: true };
+  const app = lookOf({ mode: 'dark', ...look, font: familiesOf('handwriting', 'en'), size: 125 });
+  const theme = themeOf(tokensOf(app, {}));
+  expect(theme.look).toEqual({ ...look, black: false, size: 125 });
+  for (const part of ['primary', 'accent', 'primaryContainer', 'surface', 'snackbar', 'grey', 'text', 'background', 'divider']) expect(theme.palette[part], part).toEqual(app.palette[part]);
+  for (const part of ['h6', 'body2', 'button', 'caption']) expect(theme.typography[part], part).toEqual(app.typography[part]);
+  const styles = ({ components: c }) => {
+    const main = { ownerState: { variant: 'contained', color: 'primary', elevation: 8 }, theme };
+    return [c.MuiButton.styleOverrides.root(main), c.MuiFab.styleOverrides.root(main), c.MuiPaper.styleOverrides.root(main), c.MuiToggleButton.styleOverrides.root(main), c.MuiPopover.styleOverrides.paper, c.MuiCard.styleOverrides.root, c.MuiSnackbarContent.styleOverrides, c.MuiCssBaseline.styleOverrides[':root']['--focus']];
+  };
+  expect(styles(theme)).toEqual(styles(app));
+  expect(JSON.stringify(styles(theme))).not.toMatch(/#ffb300|#ffa000|#8a5a00/i);
+  expect(theme.components.MuiCssBaseline.styleOverrides.body.fontFamily).toBe(app.typography.fontFamily);
+});
+it('looks as ever in an app that tells only the colours of before', () => {
+  const { primary, onPrimary, accent, onAccent, paper } = tokensOf(lookOf({ mode: 'light' }), {}).colors;
+  const theme = themeOf({ mode: 'light', colors: { primary, onPrimary, accent, onAccent, paper }, font: 'Roboto' });
+  expect(theme.palette).toMatchObject({ primary: { main: '#8A5A00', dark: '#6B4500' }, accent: { main: '#ffb300', dark: '#ffa000' }, snackbar: { action: '#ffca28' } });
 });
 it('joins paths that begin with a relative step', () => {
   const Two = createElement('svg', null, createElement('path', { d: 'M1 1h2z' }), createElement('path', { d: 'm5 6 1-2z' }));

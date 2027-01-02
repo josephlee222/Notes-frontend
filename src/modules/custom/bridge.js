@@ -15,7 +15,7 @@
 //                                                   with the events permission, when the person's notes change
 //
 // Requests: host.hello (first call: host API, module, slot, context, theme, language, granted permissions, optional ones, the app's
-// features the person has on), permissions.ask (ask the person for some of the optional ones), ui.toast, ui.openNote, ui.navigate, ui.resize (the page's height, for slots that fit
+// features the person has on), host.font (the files of the app's font, when the theme has a fontId), permissions.ask (ask the person for some of the optional ones), ui.toast, ui.openNote, ui.navigate, ui.resize (the page's height, for slots that fit
 // their content), ui.reveal (scroll a part of such a page into view), ui.close (panels and menu actions), bar.set (what a page has in the app bar, see
 // bar.js) and bar.search (put the cursor in its search), block.update (a code block's new text), block.draft (what is being
 // typed in the block and isn't in that text yet), ui.saveFile (hand the person a picture the module made), uploads.add (a
@@ -46,6 +46,7 @@
 // address names something in the module's gallery that it is to show (/m/<id>?gallery=<id>), and {} otherwise.
 import { shorten } from '../../format';
 import { language } from '../../i18n';
+import { tokensOf } from '../../lookTokens';
 import { onSignOut } from '../../session';
 import { cleanBar } from './bar';
 import { isItemId, itemToShare, TITLE_MAX } from './gallery';
@@ -170,6 +171,8 @@ export function connectModule({ frame, module, slot, context, theme, granted, op
       onHello?.();
       return { hostApi: HOST_API, module, slot: place, context: state.context, theme: state.theme, language: speaks(), granted: state.granted, ...(ui.ask ? { optional } : {}), features, bye, ...(ui.bar ? { bar: true } : {}) };
     },
+    // (A frame can't fetch it itself: it comes as @font-face rules with the files in them.)
+    'host.font': async () => ({ css: await (await import('../../fonts/load')).fontCss(state.theme?.fontId) }),
     'ui.toast': ({ message } = {}) => {
       if (typeof message !== 'string' || !message.trim()) throw rpcError(INVALID, 'ui.toast needs a message');
       ui.toast(message.trim().slice(0, 200));
@@ -399,32 +402,8 @@ export function connectModule({ frame, module, slot, context, theme, granted, op
   };
 }
 
-/** The theme as modules see it: colours, font, corner radius and motion (from the MUI theme). */
-export function themeTokens(theme, reducedMotion) {
-  const p = theme.palette;
-  return {
-    mode: p.mode,
-    colors: {
-      primary: p.primary.main,
-      onPrimary: p.primary.contrastText,
-      accent: p.accent?.main || p.primary.main,
-      onAccent: p.accent?.contrastText || p.primary.contrastText,
-      primaryContainer: p.primaryContainer?.main || p.action.selected,
-      onPrimaryContainer: p.primaryContainer?.contrastText || p.text.primary,
-      background: p.background.default,
-      surface: p.surface?.main || p.background.default,
-      paper: p.background.paper,
-      text: p.text.primary,
-      textMuted: p.text.secondary,
-      divider: p.divider,
-      hover: p.action.hover,
-      error: p.error.main,
-    },
-    font: theme.typography.fontFamily,
-    radius: theme.shape.borderRadius,
-    motion: { reduced: !!reducedMotion, ease: 'cubic-bezier(0.2, 0, 0, 1)', short: 200, medium: 300 },
-  };
-}
+/** The theme as modules see it: colours, font (another one than the app's, if given), text size, corner radius and motion (from the MUI theme). */
+export const themeTokens = (theme, reducedMotion, font) => tokensOf(theme, { reduced: !!reducedMotion, ease: 'cubic-bezier(0.2, 0, 0, 1)', short: 200, medium: 300 }, font);
 
 /** Whether a module's call is about this note: notes.updateMany sends `ids`, and a renamed label may be on any note. */
 export const isAbout = (id, method, params) => (params?.id ? params.id === id : params?.ids ? params.ids.includes(id) : method === 'labels.rename');

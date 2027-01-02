@@ -18,7 +18,7 @@ import {
   Typography,
 } from '@mui/material';
 import ChevronRight from '@mui/icons-material/ChevronRight';
-import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
+import PaletteOutlined from '@mui/icons-material/PaletteOutlined';
 import PublicOutlined from '@mui/icons-material/PublicOutlined';
 import PlaylistAddCheckOutlined from '@mui/icons-material/PlaylistAddCheckOutlined';
 import PhotoSizeSelectLargeOutlined from '@mui/icons-material/PhotoSizeSelectLargeOutlined';
@@ -30,6 +30,7 @@ import PasswordOutlined from '@mui/icons-material/PasswordOutlined';
 import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
 import DevicesOtherOutlined from '@mui/icons-material/DevicesOtherOutlined';
 import DeleteForeverOutlined from '@mui/icons-material/DeleteForeverOutlined';
+import { useAppearance } from '../appearance';
 import { usePref } from '../prefs';
 import { isEnter } from '../keys';
 import { hasPin, lockKind } from '../lock';
@@ -47,6 +48,7 @@ import { disablePush, ensurePush, pushEndpoint, pushState } from '../push';
 import { install, installOffer, onInstallOffer } from '../install';
 import { storageText } from '../format';
 import LockSettings from '../components/LockSettings';
+import { appearanceSummary } from '../components/appearance/summary';
 import { DeleteAccount, PasswordForm } from '../components/AccountForms';
 import TopBar from '../components/TopBar';
 import { languageName, languagePref, t, tn, tx } from '../i18n';
@@ -76,7 +78,8 @@ import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
 import { lazyDialog } from '../lazyDialog';
 import { useResetOn } from '../useReset';
 
-// The Public notebooks module's settings page is its own chunk, fetched when opened.
+// Chunks of their own, fetched when they are opened. (Appearance ahead of that: nobody waits for it.)
+const Appearance = lazyDialog(() => import('../components/appearance/Appearance'));
 const PublicNotebooks = lazyDialog(() => import('../modules/notebooks/NotebooksSettings'));
 const ExportDialog = lazyDialog(() => import('../backup/ExportDialog'));
 const ImportDialog = lazyDialog(() => import('../backup/ImportDialog'));
@@ -172,7 +175,8 @@ function SubPage({ open, title, onClose, children, action, small }) {
 // The visit whose ?page= link was followed, so that the app drawn anew in another language doesn't open it again.
 let followed = null;
 
-export default function Settings({ themePref, setThemePref, onLogout }) {
+export default function Settings({ onLogout }) {
+  const look = useAppearance();
   const { user, setUser, refreshUser } = useAuth();
   const { toast, rail } = useShell();
   const [railItems] = useRailItems(user);
@@ -202,6 +206,8 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     }
   };
 
+  useEffect(() => void Appearance.preload().catch(() => {}), []);
+
   const motionNav = useMotionNav();
 
   const saveProfile = async () => {
@@ -215,8 +221,9 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
     }
   };
 
-  // 'theme' | 'language' | 'account' | 'password' | 'lock' | 'editor' | 'features' | 'notebooks' | 'ai' | 'grant' | 'export' | 'import';
-  // the avatar menu's "Manage account" opens Account directly, and a module's "turned off" page opens Features (?page=features).
+  // 'appearance' | 'language' | 'account' | 'password' | 'lock' | 'editor' | 'rail' | 'features' | 'notebooks' | 'ai' | 'grant' | 'export' |
+  // 'import'; the avatar menu's "Manage account" opens Account directly, a module's "turned off" page opens Features (?page=features),
+  // and ?page=appearance is a link to Appearance.
   // AI pages can also be opened by link (?page=ai|apps|tokens), e.g. from the OAuth server's documentation link.
   // Connected apps and access tokens are sections of the AI apps page; old links scroll to them.
   const { key: visit } = useLocation();
@@ -225,7 +232,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
   useResetOn([visit], () => {
     const to = visit === followed ? null : new URLSearchParams(location.search).get('page');
     setLinked(to);
-    if (to) setPage(['account', 'features', 'export', 'import'].includes(to) ? to : ['ai', 'apps', 'tokens'].includes(to) ? 'ai' : null);
+    if (to) setPage(['account', 'appearance', 'features', 'export', 'import'].includes(to) ? to : ['ai', 'apps', 'tokens'].includes(to) ? 'ai' : null);
   });
   useEffect(() => {
     followed = visit;
@@ -258,7 +265,6 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
       .catch(() => {});
   };
   useEffect(loadAiCount, [aiRefresh]);
-  const themeLabel = { system: t('System default'), light: t('Light', { ctx: 'theme' }), dark: t('Dark', { ctx: 'theme' }) }[themePref];
 
   return (
     <Page header={<TopBar title={t('Settings')} />}>
@@ -278,7 +284,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           <InstallRow />
 
           <Header>{t('General')}</Header>
-          <Row icon={<DarkModeOutlined />} primary={t('Theme')} secondary={themeLabel} onClick={() => setPage('theme')} />
+          <Row icon={<PaletteOutlined />} primary={t('Appearance')} secondary={appearanceSummary(look)} onClick={() => setPage('appearance')} />
           <Row icon={<TranslateRounded />} primary={t('Language')} secondary={languagePref() === 'system' ? t('System default ({language})', { language: languageName() }) : languageName()} onClick={() => setPage('language')} />
           <Row icon={<TextFieldsRounded />} primary={t('Editor')} secondary={editorPref === 'rich' ? t('Rich text') : 'Markdown'} onClick={() => setPage('editor')} />
           {rail && <Row icon={<ViewSidebarOutlined />} primary={t('Sidebar')} secondary={railSummary(railItems)} onClick={() => setPage('rail')} />}
@@ -362,13 +368,7 @@ export default function Settings({ themePref, setThemePref, onLogout }) {
           <JobRow kind="import" icon={<FileUploadOutlined />} primary={t('Import notes')} secondary={t('From an export, Obsidian, Google Keep or Markdown files')} onClick={() => setPage('import')} />
         </List>
 
-        <SubPage open={page === 'theme'} title={t('Theme')} onClose={close} small>
-          <RadioGroup value={themePref} onChange={(e) => { setThemePref(e.target.value); close(); }} sx={{ px: 1 }}>
-            {['system', 'light', 'dark'].map((v) => (
-              <FormControlLabel key={v} value={v} control={<Radio />} label={{ system: t('System default'), light: t('Light', { ctx: 'theme' }), dark: t('Dark', { ctx: 'theme' }) }[v]} sx={{ minHeight: 48 }} />
-            ))}
-          </RadioGroup>
-        </SubPage>
+        <Appearance open={page === 'appearance'} onClose={close} />
 
         <SubPage open={page === 'language'} title={t('Language')} onClose={close} small>
           <LanguageChoice onDone={close} onError={toast} />
