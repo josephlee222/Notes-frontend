@@ -23,7 +23,7 @@ function FirstPage({ url, onPages, onError }) {
   }, []);
   useEffect(() => {
     if (pdf) onPages(tn(pdf.numPages, '{n} page', '{n} pages'));
-    if (ask) onPages(t('Password needed'));
+    if (ask) onPages(t('Password required'));
     if (error) onError();
   }, [pdf, error, ask, onPages, onError]);
   if (!pdf) return <Box component="span" sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>{ask ? <LockOutlined sx={{ fontSize: 40, color: 'text.secondary' }} /> : <CircularProgress size={24} />}</Box>;

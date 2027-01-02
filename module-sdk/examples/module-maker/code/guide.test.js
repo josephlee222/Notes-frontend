@@ -6,7 +6,7 @@ import { completionsAt } from './complete.js';
 import { sample } from './sample.js';
 
 const project = sample();
-const OWN = /^There is no (part|data|screen) called|can't be pressed/; // (each example has parts and data of its own, which this project doesn't have)
+const OWN = /^(?:Component|Variable|Screen) “.*” not found|can't be pressed/; // (each example has parts and data of its own, which this project doesn't have)
 
 describe('with the guide as it is', () => {
   it('the checks say nothing about its examples', () => {
@@ -15,7 +15,7 @@ describe('with the guide as it is', () => {
     const said = all.flatMap(({ id, code, given = [], isPiece }) =>
       checkCode(wholeOf(code), { project, name: 'main', guide })
         .filter(({ message }) => !OWN.test(message) && !given.some((name) => message.includes(`“${name}”`)))
-        .filter(({ message }) => !isPiece || !/isn't there yet/.test(message)) // (one value, for inside something)
+        .filter(({ message }) => !isPiece || !/not loaded yet/.test(message)) // (one value, for inside something)
         .map(({ message }) => `${id}: ${message}`),
     );
     expect(said).toEqual([]);

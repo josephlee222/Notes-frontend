@@ -104,8 +104,8 @@ export function makePreview() {
         if (real !== mine) return;
         // (Under the line with what the module did, which comes when it has its answer.)
         const say = (text) => setTimeout(() => it.log.add({ level: 'note', text }));
-        if (left) say(t('Only the first 200 notes have the new label here.'));
-        if (!told) say(t('Only changed here.'));
+        if (left) say(t('New label applied to the first 200 notes only'));
+        if (!told) say(t('Changed in the preview only'));
         told = true;
         it.set({ wrote: it.state.wrote + 1 });
       });
@@ -118,7 +118,7 @@ export function makePreview() {
     leaveMine(project) {
       if (!real || canReadNotes(project) === 'yes') return false;
       it.set({ notes: 'many', note: null });
-      it.log.add({ level: 'note', text: t("Made-up notes again: it has someone else's code now.") });
+      it.log.add({ level: 'note', text: t("Switched to sample notes: module contains someone else's code") });
       return true;
     },
     /** And then: the person's own notes are there, when it is to have those. one: it needs one beside it. */

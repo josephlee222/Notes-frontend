@@ -23,7 +23,7 @@ const LONG = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', 
 function dateChip(card, done) {
   const late = !done && isLate(card);
   if (card.reminder_at) return { text: momentText(card.reminder_at), title: dateText(card.reminder_at, LONG), late };
-  if (card.due) return { text: dayText(card.due), title: t('The earliest date in its checklist'), late };
+  if (card.due) return { text: dayText(card.due), title: t('Earliest checklist date'), late };
   return null;
 }
 
@@ -85,7 +85,7 @@ export function updateCard(node, card, column) {
         `${tasks.done}/${tasks.total}`,
         icon(DOWN, 'turn'),
       ),
-    card.shared && el('span', { class: 'chip plain', title: card.permission === 'view' ? t('Shared with you to view') : t('Shared with you') }, icon(PEOPLE)),
+    card.shared && el('span', { class: 'chip plain', title: card.permission === 'view' ? t('Shared with you, view only') : t('Shared with you') }, icon(PEOPLE)),
   ]);
   // The ring runs to where it is now. (Not `part`: every element has one of its own.)
   const ticked = tasks?.total ? tasks.done / tasks.total : 0;
@@ -178,7 +178,7 @@ function itemRow(id) {
 }
 
 function itemBox(id) {
-  const input = el('input', { type: 'text', class: 'add-item', placeholder: t('Add an item'), 'aria-label': t('Add an item'), autocomplete: 'off', enterkeyhint: 'done' });
+  const input = el('input', { type: 'text', class: 'add-item', placeholder: t('Add item'), 'aria-label': t('Add item'), autocomplete: 'off', enterkeyhint: 'done' });
   return onKeys(input, {
     enter: () => {
       const text = input.value.trim();

@@ -43,7 +43,7 @@ describe('the translations of the guide', () => {
 describe('the list of texts', () => {
   it('has those that only stand in lists', () => {
     for (const all of Object.values(LISTED)) expect(all.filter((text) => typeof text !== 'string' || !text)).toEqual([]);
-    expect(listed()).toEqual(expect.arrayContaining(['Text field', 'when %1 is pressed', 'How many things are in a list', 'A name for a value that stays', 'Habit tracker', 'icon: Local cafe']));
+    expect(listed()).toEqual(expect.arrayContaining(['Text field', 'when %1 is pressed', 'Number of items', 'Declares a constant', 'Habit tracker', 'icon: Local cafe']));
   });
   const files = readdirSync(import.meta.dirname, { recursive: true }).filter((f) => /\.jsx?$/.test(f) && !/\.test\.jsx?$|^(?:made|standalone|guide[/\\]data)[/\\]|(?:^|[/\\])texts\b/.test(f));
   const codes = files.map((file) => [file, readFileSync(join(import.meta.dirname, file), 'utf8').replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, '')]);

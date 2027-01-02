@@ -41,7 +41,7 @@ export function nowText(field, value, more) {
   if (!n) return t('empty');
   const words = `${commas(value.slice(0, SHOWN).map(oneOf).filter(Boolean))}${n > SHOWN ? '…' : ''}`;
   if (kind === 'list' && n <= SHOWN) return words;
-  const many = kind === 'records' || typeof value[0] === 'object' ? tn(n, '{n} thing', '{n} things') : isNumbers(value) ? tn(n, '{n} number', '{n} numbers') : tn(n, '{n} text', '{n} texts');
+  const many = kind === 'records' || typeof value[0] === 'object' ? tn(n, '{n} record', '{n} records') : isNumbers(value) ? tn(n, '{n} number', '{n} numbers') : tn(n, '{n} text', '{n} texts');
   return words && words !== '…' ? t('{name}: {text}', { name: many, text: words }) : many;
 }
 

@@ -28,21 +28,21 @@ export function goesAlong(project, part, { all, now, options }) {
   const { screens, starts } = all.brings;
   const pictures = brings.pictures.reduce((sum, one) => sum + one.size, 0);
   return [
-    { id: 'part', title: brings.parts ? tn(brings.parts, '{part} with one part', '{part} with {n} parts', { part: kind }) : kind },
+    { id: 'part', title: brings.parts ? tn(brings.parts, '{part} with {n} component', '{part} with {n} components', { part: kind }) : kind },
     (brings.blocks || brings.lines) && {
-      id: 'does', title: t('What happens'),
-      text: brings.blocks ? tn(brings.blocks, 'One set of blocks', '{n} sets of blocks') : tn(brings.lines, 'One line of code', '{n} lines of code'),
+      id: 'does', title: t('Actions'),
+      text: brings.blocks ? tn(brings.blocks, '{n} set of blocks', '{n} sets of blocks') : tn(brings.lines, '{n} line of code', '{n} lines of code'),
     },
-    brings.data.length && { id: 'data', title: t('Data'), text: commas(brings.data) },
+    brings.data.length && { id: 'data', title: t('Variables'), text: commas(brings.data) },
     brings.functions.length && { id: 'functions', title: t('Shared functions'), text: commas(brings.functions) },
     screens.length && {
       id: 'screens', isOn: options.screens,
-      title: screens.length > 1 ? tn(screens.length, 'One screen', '{n} screens') : t('Screen “{name}”', { name: screenTitle(project, screens[0]) }),
-      text: screens.length > 1 ? commas(screens.map((name) => screenTitle(project, name))) : t('It opens this one'),
+      title: screens.length > 1 ? tn(screens.length, '{n} screen', '{n} screens') : t('Screen “{name}”', { name: screenTitle(project, screens[0]) }),
+      text: screens.length > 1 ? commas(screens.map((name) => screenTitle(project, name))) : t('Opened by this component'),
     },
-    brings.pictures.length && { id: 'pictures', title: tn(brings.pictures.length, 'One picture', '{n} pictures'), text: sizeText(pictures) },
+    brings.pictures.length && { id: 'pictures', title: tn(brings.pictures.length, '{n} image', '{n} images'), text: sizeText(pictures) },
     brings.files.length && { id: 'files', title: t('Files'), text: commas(brings.files) },
-    brings.languages.length && { id: 'words', title: tn(brings.languages.length, 'One translation', '{n} translations') },
-    starts.length && { id: 'start', isOn: options.start, title: t('Starting data'), text: starts.map((one) => t('“{name}”: {words}', { name: one.name, words: startWords(one) })).join(' · ') },
+    brings.languages.length && { id: 'words', title: tn(brings.languages.length, '{n} translation', '{n} translations') },
+    starts.length && { id: 'start', isOn: options.start, title: t('Default values'), text: starts.map((one) => t('“{name}”: {words}', { name: one.name, words: startWords(one) })).join(' · ') },
   ].filter(Boolean);
 }

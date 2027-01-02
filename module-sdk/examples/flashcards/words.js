@@ -18,12 +18,12 @@ export function languageName(code) {
 export const relative = (at, now) => relativeText(Math.max(at, now + 31) * 1000, new Date(now * 1000));
 
 /** Why there are no more new cards today, for `limit` a day. */
-export const noneLeft = (limit) => (limit ? t('More new cards tomorrow') : `${t('New cards a day')}: ${t('None')}`);
+export const noneLeft = (limit) => (limit ? t('More new cards tomorrow') : `${t('New cards per day')}: ${t('None')}`);
 
 /** What to tell people about an error from the app: what it means when we know, else `otherwise`. */
 export const trouble = (e, otherwise) =>
   reason(e, otherwise, {
-    storage_full: t("There is no room left to keep what you've learnt."),
-    consent_needed: t('Allow Flashcards to use your notes first.'),
+    storage_full: t("Module storage full. Progress can't be saved."),
+    consent_needed: t('Allow Flashcards to access your notes.'),
     locked: t("Locked notes can't have cards."),
   });

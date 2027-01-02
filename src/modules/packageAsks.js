@@ -47,10 +47,10 @@ export const withAsk = (asked = [], ask) => [ask, ...asked.filter((a) => a.id !=
  */
 export function standing({ asked, code, version, installed }) {
   if (asked === undefined) return { text: t('An admin can install it in Admin › Features.') };
-  if (code) return { text: code === 'older' ? t('This is older than {installed}, which is installed now.', { installed: installed.version }) : t('Already installed.') };
-  const main = t('Ask the admin');
+  if (code) return { text: code === 'older' ? t('The installed version {installed} is newer.', { installed: installed.version }) : t('Already installed.') };
+  const main = t('Request install');
   if (!asked || asked.state === 'installed') return { main };
-  if (asked.state === 'declined') return { text: t('Version {version} was declined.', { version: asked.version }), quote: asked.answer, main: t('Ask again') };
-  if (asked.version === version) return { text: t('Waiting for an admin · {date}', { date: dateOnly(asked.asked_at) }), back: true };
+  if (asked.state === 'declined') return { text: t('Version {version} was declined.', { version: asked.version }), quote: asked.answer, main: t('Request again') };
+  if (asked.version === version) return { text: t('Pending approval · {date}', { date: dateOnly(asked.asked_at) }), back: true };
   return { text: t('Replaces your request for version {version}.', { version: asked.version }), main };
 }

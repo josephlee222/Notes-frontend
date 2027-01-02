@@ -39,10 +39,10 @@ function Places({ places, user }) {
 // What is lost where, in a sentence before the list of places.
 function lossText(files, used) {
   if (used.every((f) => f.places.every((p) => p.type === 'history')))
-    return files.length > 1 ? tn(used.length, '{n} of them will be missing in earlier versions of:', '{n} of them will be missing in earlier versions of:') : t('It will be missing in earlier versions of:');
-  if (files.length > 1 && files.length === used.length) return t('They are still in use and will be missing here:');
-  if (files.length > 1) return tn(used.length, '{n} of them is still in use and will be missing here:', '{n} of them are still in use and will be missing here:');
-  return files[0].kind === 'image' ? t('This picture is still in use and will be missing here:') : t('This file is still in use and will be missing here:');
+    return files.length > 1 ? tn(used.length, '{n} file will be missing from the version history of:', '{n} files will be missing from the version history of:') : t('The file will be missing from the version history of:');
+  if (files.length > 1 && files.length === used.length) return t('All files are in use and will be missing from:');
+  if (files.length > 1) return tn(used.length, '{n} file is in use and will be missing from:', '{n} files are in use and will be missing from:');
+  return files[0].kind === 'image' ? t('This image is in use and will be missing from:') : t('This file is in use and will be missing from:');
 }
 
 /** Asks before files are deleted for good: one question for all of them, which says what will miss them. locked: there
@@ -56,10 +56,10 @@ export default function DeleteFiles({ files: asked, open, locked, user, onClose,
   const maybe = files.some((f) => f.state === 'maybe');
   const doubt = maybe
     ? files.length > 1
-      ? t("Some may be in locked notes, which can't be checked until you unlock them.")
-      : t("It may be in a locked note. Those can't be checked until you unlock them.")
+      ? t('Some files may be in locked notes. Unlock notes to check.')
+      : t('The file may be in a locked note. Unlock notes to check.')
     : locked && files.some((f) => !f.places.length)
-      ? t("Earlier versions of locked notes can't be checked.")
+      ? t("Version history of locked notes can't be checked.")
       : '';
   const size = formatBytes(files.reduce((sum, f) => sum + f.size, 0));
   return (

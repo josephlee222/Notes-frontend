@@ -24,16 +24,16 @@ export function Messages({ of: { store, project, settings }, onGo }) {
       ref={list}
       tabIndex={rows.length ? 0 : undefined}
       role="log"
-      aria-label={t('Messages')}
+      aria-label={t('Console')}
       onScroll={(e) => (end.current = e.currentTarget.scrollHeight - e.currentTarget.scrollTop - e.currentTarget.clientHeight < 24)}
       sx={{ '&:focus-visible': { outlineOffset: '-2px' } }}
     >
       {rows.length ? (
         rows.map((row, i) =>
-          row.level === 'start' ? (i > 0 && i < rows.length - 1 && <Box key={row.id} role="separator" aria-label={t('It started again')} sx={{ mx: 2, my: 0.75, borderTop: 1, borderColor: 'divider' }} />) : <Row key={row.id} row={row} where={row.at && viewOf(project, row.at)} onGo={onGo} />)
+          row.level === 'start' ? (i > 0 && i < rows.length - 1 && <Box key={row.id} role="separator" aria-label={t('Restarted')} sx={{ mx: 2, my: 0.75, borderTop: 1, borderColor: 'divider' }} />) : <Row key={row.id} row={row} where={row.at && viewOf(project, row.at)} onGo={onGo} />)
       ) : (
         <Typography variant="body2" color="textSecondary" sx={{ px: 2, pt: 1 }}>
-          {hasOwnCode(project) ? t('Shows console.log(), mistakes and requests to the app.') : t('Mistakes show here.')}
+          {hasOwnCode(project) ? t('console.log(), errors and app requests appear here.') : t('Errors appear here.')}
         </Typography>
       )}
     </Box>
@@ -57,7 +57,7 @@ const Row = memo(
           </Box>
           {where && (
             <ButtonBase onClick={() => onGo(where)} sx={{ font: 'inherit', fontSize: '0.75rem', color: 'primary.main', borderRadius: '6px', mx: -0.5, px: 0.5, minHeight: { xs: 32, sm: 22 }, '&:hover': { textDecoration: 'underline' } }}>
-              {where.reveal.block ? t('Show the block') : `${at.file}:${at.line}`}
+              {where.reveal.block ? t('Show block') : `${at.file}:${at.line}`}
             </ButtonBase>
           )}
         </Box>

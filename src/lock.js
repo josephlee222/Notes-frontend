@@ -236,7 +236,7 @@ async function rememberForBiometric() {
 }
 
 export async function enableBiometric(user) {
-  if (!isUnlocked()) throw new Error(t('Unlock with your PIN first'));
+  if (!isUnlocked()) throw new Error(t('Unlock your notes first'));
   if (!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable?.())) throw new Error(t('No fingerprint or face unlock on this device'));
   const cred = await navigator.credentials.create({
     publicKey: {

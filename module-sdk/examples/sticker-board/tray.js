@@ -18,7 +18,7 @@ const RECENT = 12;
 export function createTray({ recent, onPick, onCarry, onDrop, onMove }) {
   const whats = new WeakMap(); // the button of a sticker -> { kind, name }
   const sections = [];
-  const tabs = el('div', { class: 'tabs', role: 'group', 'aria-label': t('Sets of stickers') });
+  const tabs = el('div', { class: 'tabs', role: 'group', 'aria-label': t('Sticker sets') });
 
   const one = (what) => {
     const it = what.kind === 'sticker' ? stickerOf(what.name) : null;
@@ -39,9 +39,9 @@ export function createTray({ recent, onPick, onCarry, onDrop, onMove }) {
   }
 
   const latest = el('div', { class: 'picks' });
-  const recently = section({ id: 'recent', title: t('Used last'), face: icon(LATEST), body: latest });
+  const recently = section({ id: 'recent', title: t('Recent'), face: icon(LATEST), body: latest });
   for (const pack of PACKS) section({ id: pack.id, title: named(pack.name), face: el('img', { alt: '', src: urlOf(stickerOf(pack.icon)), draggable: false }), body: el('div', { class: 'picks' }, pack.stickers.map((s) => one({ kind: 'sticker', name: s.id }))) });
-  const field = el('input', { type: 'text', placeholder: t('Type any emoji'), 'aria-label': t('Type any emoji'), autocomplete: 'off', enterkeyhint: 'done' });
+  const field = el('input', { type: 'text', placeholder: t('Enter emoji'), 'aria-label': t('Enter emoji'), autocomplete: 'off', enterkeyhint: 'done' });
   field.addEventListener('input', () => {
     const name = emojiIn(field.value);
     if (!name) return;

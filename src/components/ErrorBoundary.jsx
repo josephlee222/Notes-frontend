@@ -37,7 +37,7 @@ export default class ErrorBoundary extends Component {
   }
 }
 
-const titleOf = (download) => (download ? t("This part couldn't be downloaded") : t("This part couldn't be shown"));
+const titleOf = (download) => (download ? t("Couldn't load content") : t("Couldn't show content"));
 
 /** What shows in place of a page or a note's text: what went wrong and what to do. `children`: more buttons. */
 export function Trouble({ download, retry, children }) {
@@ -50,7 +50,7 @@ export function Trouble({ download, retry, children }) {
         {titleOf(download)}
       </Typography>
       <Typography color="textSecondary" sx={{ mt: 1 }}>
-        {download ? t('Check your internet connection and try again. If the app was just updated, reload the page.') : t("Your notes are safe. Try again, or reload the page if that doesn't help.")}
+        {download ? t('Check your internet connection and try again, or reload the page.') : t('Your notes are safe. Try again or reload the page.')}
       </Typography>
       <Box sx={{ mt: 3, display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'center' }}>
         <Button variant="contained" disableElevation onClick={retry} sx={{ borderRadius: 99, px: 3 }}>

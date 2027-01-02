@@ -19,12 +19,12 @@ const own = (get) => async () => {
 };
 
 export const TEMPLATES = [
-  { id: 'blank', name: 'Blank', about: 'An empty page', icon: AddRounded, color: null, load: async () => (await import('./blank.js')).blank() },
-  { id: 'counter', name: 'Counter', about: 'Counts, and shows your week', icon: PlusOneOutlined, color: '#1a73e8', load: own(() => import('./counter.js')) },
-  { id: 'habit', name: 'Habit tracker', about: 'A tick a day, and your streaks', icon: TaskAltOutlined, color: '#1b7f4b', load: own(() => import('./habit.js')) },
-  { id: 'week', name: 'Week planner', about: 'Tasks on a board and in a month', icon: ViewKanbanOutlined, color: '#b3386b', load: own(() => import('./week.js')) },
-  { id: 'quicknote', name: 'Quick note', about: 'Write, save, and go on', icon: StickyNote2Outlined, color: '#c2571a', load: own(() => import('./quicknote.js')) },
-  { id: 'reading', name: 'Reading list', about: 'Books, and how far you are', icon: MenuBookOutlined, color: '#9a5b00', load: own(() => import('./reading.js')) },
-  { id: 'notestats', name: 'Note statistics', about: 'Beside a note, with some code', icon: InsightsOutlined, color: '#00838f', load: own(() => import('./notestats.js')) },
-  { id: 'picker', name: 'Random picker', about: 'Lets luck decide, and rolls dice', icon: ShuffleOutlined, color: '#7b4fc9', load: own(() => import('./picker.js')) },
+  { id: 'blank', name: 'Blank', about: 'Empty page', icon: AddRounded, color: null, load: async () => (await import('./blank.js')).blank() },
+  { id: 'counter', name: 'Counter', about: 'Daily count and weekly chart', icon: PlusOneOutlined, color: '#1a73e8', load: own(() => import('./counter.js')) },
+  { id: 'habit', name: 'Habit tracker', about: 'Daily check-ins and streaks', icon: TaskAltOutlined, color: '#1b7f4b', load: own(() => import('./habit.js')) },
+  { id: 'week', name: 'Week planner', about: 'Task board and calendar', icon: ViewKanbanOutlined, color: '#b3386b', load: own(() => import('./week.js')) },
+  { id: 'quicknote', name: 'Quick note', about: 'Write and save a note', icon: StickyNote2Outlined, color: '#c2571a', load: own(() => import('./quicknote.js')) },
+  { id: 'reading', name: 'Reading list', about: 'Books and reading progress', icon: MenuBookOutlined, color: '#9a5b00', load: own(() => import('./reading.js')) },
+  { id: 'notestats', name: 'Note statistics', about: 'Side panel with code', icon: InsightsOutlined, color: '#00838f', load: own(() => import('./notestats.js')) },
+  { id: 'picker', name: 'Random picker', about: 'Random choice and dice', icon: ShuffleOutlined, color: '#7b4fc9', load: own(() => import('./picker.js')) },
 ];

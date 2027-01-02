@@ -22,7 +22,7 @@ export default function PdfPassword({ ask }) {
       sx={{ maxWidth: 360, mx: 'auto', mt: 'min(8vh, 64px)', p: 3, display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'stretch', textAlign: 'center', bgcolor: 'background.paper', borderRadius: '28px' }}
     >
       <LockOutlined sx={{ fontSize: 40, mx: 'auto', color: 'primary.main' }} />
-      <Typography>{t('This PDF needs a password')}</Typography>
+      <Typography>{t('Password required')}</Typography>
       <TextField
         inputRef={field}
         type="password"
@@ -32,7 +32,7 @@ export default function PdfPassword({ ask }) {
         autoFocus
         autoComplete="off"
         error={wrong}
-        helperText={wrong ? t("That isn't the right password. Try again.") : ' '}
+        helperText={wrong ? t('Wrong password. Try again.') : ' '}
         slotProps={{ formHelperText: { role: 'alert' } }}
       />
       <Button type="submit" variant="contained" disabled={!password || tried === ask}>

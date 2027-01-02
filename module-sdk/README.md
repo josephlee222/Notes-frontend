@@ -23,7 +23,7 @@ repository, where the commands below are run. `module.json` says what the module
   "name": "Hello",
   "version": "1.1.0",
   "hostApi": 2,
-  "summary": "The notes you changed last",
+  "summary": "Recently edited notes",
   "permissions": ["notes.read", "events"],
   "slots": [{ "type": "page" }]
 }

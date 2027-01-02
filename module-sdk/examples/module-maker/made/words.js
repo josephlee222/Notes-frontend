@@ -1,4 +1,5 @@
 // The words that the parts of made modules have themselves, besides those of the kit. (Those of the large parts are in parts/moreWords.js.)
+// 'Nothing here yet' is what 'No items' was in 2.0.0: lists in projects from then have it.
 export const WORDS = {
   en: {},
   ja: {
@@ -9,9 +10,10 @@ export const WORDS = {
     Increase: '増やす',
     Choose: '選択してください',
     Loading: '読み込み中',
-    Progress: '進み具合',
+    Progress: '進行状況',
     Number: '数値',
     Other: 'その他',
+    'No items': '項目はありません',
     'Nothing here yet': 'まだ何もありません',
     "Something in this module didn't work.": 'このモジュールの処理でエラーが発生しました。',
   },
@@ -26,6 +28,7 @@ export const WORDS = {
     Progress: '进度',
     Number: '数字',
     Other: '其他',
+    'No items': '没有项目',
     'Nothing here yet': '这里还什么都没有',
     "Something in this module didn't work.": '此模块的操作未能完成。',
   },
@@ -40,6 +43,7 @@ export const WORDS = {
     Progress: '進度',
     Number: '數字',
     Other: '其他',
+    'No items': '沒有項目',
     'Nothing here yet': '這裡還沒有內容',
     "Something in this module didn't work.": '這個模組執行時發生問題。',
   },

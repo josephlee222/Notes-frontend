@@ -27,7 +27,7 @@ export const pickers = (boards, { board, column }, { onBoard, onColumn, busy = f
         el('button', { type: 'button', class: 'button', 'aria-pressed': String(c.id === column?.id), 'aria-disabled': off, 'data-key': c.id, onclick: () => onColumn(c) }, el('span', { class: 'dot', 'data-color': c.color || 'none' }), el('span', { class: 'label' }, c.name)),
       ),
     ),
-    column && button(t('Take off the board'), { icon: OFF, class: 'off', 'aria-disabled': off, 'data-key': 'off', onclick: () => onColumn(null) }),
-    !board.columns.length && el('p', null, t('This board has no columns yet.')),
+    column && button(t('Remove from board'), { icon: OFF, class: 'off', 'aria-disabled': off, 'data-key': 'off', onclick: () => onColumn(null) }),
+    !board.columns.length && el('p', null, t('No columns')),
   ].filter(Boolean);
 };

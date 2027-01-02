@@ -43,7 +43,7 @@ export async function give(what, item, now) {
 
 /** Takes it out of the gallery, when the person says so. what: { name, note }. Gives whether it is. */
 export async function stop({ name, note }, id) {
-  if (!(await confirm({ title: t('Stop sharing “{name}”?', { name }), text: t('Existing copies stay as they are.'), ok: t('Stop sharing') }))) return false;
+  if (!(await confirm({ title: t('Stop sharing “{name}”?', { name }), text: t("Existing copies aren't affected."), ok: t('Stop sharing') }))) return false;
   try {
     await gallery.remove(id);
   } catch (e) {

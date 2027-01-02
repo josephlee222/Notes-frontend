@@ -11,7 +11,7 @@ import { Quote } from './PackageParts';
 
 const HOW = {
   __proto__: null,
-  waiting: (date) => t('Waiting for an admin · {date}', { date }),
+  waiting: (date) => t('Pending approval · {date}', { date }),
   installed: (date) => t('Installed · {date}', { date }),
   declined: (date) => t('Declined · {date}', { date }),
 };
@@ -52,7 +52,7 @@ export default function YouAskedFor({ modules, onTurnOn }) {
   return (
     <Box ref={box} component="section" aria-labelledby={id}>
       <Typography id={id} component="h3" tabIndex={-1} sx={{ fontSize: '0.875rem', lineHeight: '40px', pt: 1, color: 'primary.main', fontWeight: 600, outline: 'none' }}>
-        {t('You asked for')}
+        {t('Install requests')}
       </Typography>
       {list.map((a, i) => {
         const m = modules.find((x) => x.id === a.id);
@@ -76,7 +76,7 @@ export default function YouAskedFor({ modules, onTurnOn }) {
             )}
             {waits ? (
               <Button onClick={() => takeBack(a, i)} disabled={off} sx={{ flex: 'none', px: 1.5, mr: -1.5 }}>
-                {t('Take back')}
+                {t('Withdraw')}
               </Button>
             ) : (
               <IconButton onClick={() => takeBack(a, i)} disabled={off} aria-label={t('Remove from list')} sx={{ flex: 'none', mt: -0.5, mr: -1.5 }}>

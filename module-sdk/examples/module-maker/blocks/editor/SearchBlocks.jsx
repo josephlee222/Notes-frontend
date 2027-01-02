@@ -47,8 +47,8 @@ export function SearchBlocks({ narrow, side, drawer, board }) {
       }}
       placeholder={t('Search')}
       startAdornment={<SearchRounded sx={{ fontSize: 20, color: 'text.secondary', mr: 0.75, flex: 'none' }} />}
-      endAdornment={(text || narrow) && <IconButton size="small" aria-label={t('Close the search')} onClick={close} sx={{ mr: '-6px', p: '4px' }}><CloseRounded sx={{ fontSize: 18 }} /></IconButton>}
-      slotProps={{ input: { 'aria-label': t('Search the blocks'), autoComplete: 'off', enterKeyHint: 'search', 'data-own-undo': '' } }}
+      endAdornment={(text || narrow) && <IconButton size="small" aria-label={t('Close search')} onClick={close} sx={{ mr: '-6px', p: '4px' }}><CloseRounded sx={{ fontSize: 18 }} /></IconButton>}
+      slotProps={{ input: { 'aria-label': t('Search blocks'), autoComplete: 'off', enterKeyHint: 'search', 'data-own-undo': '' } }}
       sx={{ width: '100%', height: 40, pl: 1, pr: 1, borderRadius: '12px', fontSize: narrow ? '1rem' : '0.875rem', bgcolor: 'action.hover', '&.Mui-focused': { boxShadow: 'inset 0 0 0 2px var(--b-accent)' } }}
     />
   );
@@ -57,7 +57,7 @@ export function SearchBlocks({ narrow, side, drawer, board }) {
     <Box sx={{ position: 'absolute', zIndex: 21, left: 0, right: 0, bottom: 0, height: 59, p: '9px 12px', bgcolor: 'var(--b-side)', borderTop: 1, borderColor: 'divider' }}>{field}</Box>
   ) : (
     <Box sx={{ position: 'absolute', zIndex: 21, left: 0, bottom: 0, width: 56, height: 59, p: '9px 4px 9px 12px', bgcolor: 'var(--b-side)', borderTop: 1, borderColor: 'divider' }}>
-      <ButtonBase aria-label={t('Search the blocks')} onClick={() => setOpen(true)} sx={{ width: 40, height: 40, borderRadius: '20px', bgcolor: 'action.hover' }}>
+      <ButtonBase aria-label={t('Search blocks')} onClick={() => setOpen(true)} sx={{ width: 40, height: 40, borderRadius: '20px', bgcolor: 'action.hover' }}>
         <SearchRounded sx={{ fontSize: 22 }} />
       </ButtonBase>
     </Box>

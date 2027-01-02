@@ -35,9 +35,9 @@ const { files, leftOut, pages } = packed;
 const { errors, warnings, hints } = check(files);
 const bullets = (lines) => lines.map((line) => `  - ${line}`);
 if (leftOut.length) console.log(`Left out: ${leftOut.join(', ')}`);
-if (warnings.length) console.warn([`These won't work in the app:`, ...bullets(warnings)].join('\n'));
-if (hints.length) console.log(['Some texts show as they are written where the others are translated:', ...bullets(hints)].join('\n'));
-if (errors.length) stop(`Not packed. First put this right:`, ...bullets(errors));
+if (warnings.length) console.warn([`Warnings (${warnings.length}), won't work in the app:`, ...bullets(warnings)].join('\n'));
+if (hints.length) console.log([`Untranslated texts (${hints.length}):`, ...bullets(hints)].join('\n'));
+if (errors.length) stop(`Not packed. Errors (${errors.length}):`, ...bullets(errors));
 const manifest = JSON.parse(new TextDecoder().decode(files.get('module.json')));
 
 // (Always as from the same day, so the same files give the same zip.)

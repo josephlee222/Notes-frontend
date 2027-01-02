@@ -43,8 +43,8 @@ function Row({ part, kind, label }) {
   const opens = kind === 'pressed' ? (part.props ?? part).opens : null;
   const does = isCode ? line > 0 : there;
   const opening = opens && project.screens[opens] && screenTitle(project, opens);
-  const nothing = opening ? t('Opens “{screen}”', { screen: opening }) : part.type === 'notes' ? t('Opens the note') : t('Nothing yet');
-  const words = line ? t('In code, line {line}', { line }) : n ? tn(n, '{n} block', '{n} blocks') : there ? t('No blocks yet') : nothing;
+  const nothing = opening ? t('Opens “{screen}”', { screen: opening }) : part.type === 'notes' ? t('Opens note') : t('No actions');
+  const words = line ? t('Code, line {line}', { line }) : n ? tn(n, '{n} block', '{n} blocks') : there ? t('No blocks') : nothing;
   return (
     <Labelled label={label}>
       <ButtonBase
@@ -60,7 +60,7 @@ function Row({ part, kind, label }) {
         <Typography component="span" sx={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{words}</Typography>
         <ChevronRightRounded sx={{ mr: -0.5, ...(!does && { color: 'text.secondary' }) }} />
       </ButtonBase>
-      {opening && does && <Small sx={{ mt: 0.5 }}>{t('And then it opens “{screen}”.', { screen: opening })}</Small>}
+      {opening && does && <Small sx={{ mt: 0.5 }}>{t('Then opens “{screen}”', { screen: opening })}</Small>}
     </Labelled>
   );
 }

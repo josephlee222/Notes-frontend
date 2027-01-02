@@ -16,12 +16,12 @@ export function PasswordForm({ id, onDone }) {
     e.preventDefault();
     setError('');
     if (pw.next !== pw.confirm) {
-      setError(t('New passwords do not match'));
+      setError(t("New passwords don't match"));
       return;
     }
     try {
       await Api.updateMe({ current_password: pw.current, new_password: pw.next, push_endpoint: pushEndpoint() });
-      toast(t('Password changed. Other devices were signed out.'));
+      toast(t('Password changed. Other devices signed out.'));
       onDone();
     } catch (err) {
       setError(err.message);
@@ -52,10 +52,10 @@ export function DeleteAccount({ onClose, onDeleted }) {
   };
   return (
     <>
-      <DialogTitle>{t('Delete your account?')}</DialogTitle>
+      <DialogTitle>{t('Delete account?')}</DialogTitle>
       <DialogContent>
         <Stack spacing={2}>
-          <Typography color="textSecondary">{t('This permanently deletes your account, notes and images.')}</Typography>
+          <Typography color="textSecondary">{t('Your account, notes and files will be permanently deleted.')}</Typography>
           {error && <Alert severity="error">{error}</Alert>}
           <TextField label={t('Password')} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
         </Stack>

@@ -81,7 +81,7 @@ when.pressed('add', async () => {
     expect([all('show(mine);', 'data as mine'), all('show(data);', 'when'), takesAllData('const a = ;')]).toEqual([true, false, false]);
   });
   it('says what each handler is, as blocks do', () => {
-    expect(pieces.tops.filter(({ block }) => block).map(({ block }) => describe(block, water()))).toEqual(['when Add a glass is pressed', 'when A new book is changed', 'when glasses changes', 'when this screen opens', expect.stringContaining('when'), 'every 5 minutes']);
+    expect(pieces.tops.filter(({ block }) => block).map(({ block }) => describe(block, water()))).toEqual(['when Add a glass is pressed', 'when A new book is changed', 'when variable glasses changes', 'when this screen opens', expect.stringContaining('when'), 'every 5 minutes']);
   });
   it('takes what gives a name to others along', () => {
     const shared = codePieces("const add = (a) => a + 1;\nconst less = (a) => a - 1;\nadd.by = 1;\nexport { add, less as fewer };\nexport { add as plus };\n");

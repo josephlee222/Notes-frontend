@@ -22,7 +22,7 @@ function fieldsFrom(raw, start, was, say) {
   return Object.fromEntries(
     given.filter(([name]) => name && name !== 'id').map(([name, v]) => {
       const { kind } = shapeOf(v ?? 'text');
-      if (!kind || ['list', 'records'].includes(kind)) say(name, t('“{name}” can\'t be “{value}”', { name, value: shown(isObject(v) ? (v.kind ?? v.type) : v) }));
+      if (!kind || ['list', 'records'].includes(kind)) say(name, t('Invalid data type for “{name}”: “{value}”', { name, value: shown(isObject(v) ? (v.kind ?? v.type) : v) }));
       return [name, { ...was?.[name], kind: kind && !['list', 'records'].includes(kind) ? kind : 'text' }];
     }),
   );
@@ -35,12 +35,12 @@ export function dataFrom(raw, { was = {}, say }) {
     all.flatMap(([name, given]) => {
       const { kind, start } = shapeOf(given);
       if (!kind) {
-        say(name, t('“{name}” can\'t be “{value}”', { name, value: shown(isObject(given) ? (given.kind ?? given.type ?? given) : given) }));
+        say(name, t('Invalid data type for “{name}”: “{value}”', { name, value: shown(isObject(given) ? (given.kind ?? given.type ?? given) : given) }));
         return [];
       }
       const more = isObject(given) ? given : {};
       const before = was[name]?.kind === kind ? was[name] : {};
-      if (start != null && !fits[kind](start)) say(name, t('“{name}” can\'t begin with “{value}”', { name, value: shown(start) }));
+      if (start != null && !fits[kind](start)) say(name, t('Invalid default value for “{name}”: “{value}”', { name, value: shown(start) }));
       const begins = start != null && fits[kind](start) ? start : structuredClone(KINDS.find((one) => one.kind === kind).start);
       const keep = keepNamed(more.keep ?? more.keeps) || 'person';
       const field = { ...before, kind, start: kind === 'records' ? withIds(begins) : begins, keep, daily: (more.daily === true && keep === 'person') || undefined, fields: kind === 'records' ? fieldsFrom(more.fields, begins, before.fields, say) : undefined };

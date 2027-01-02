@@ -37,7 +37,7 @@ export function withoutStrays(files, { project, before, say }) {
     delete now[file];
     if (ids && !ids.length) continue;
     now[`${to}.js`] = joinCode(codeOf(`${to}.js`), ids ? pieces.cut(pieces.used(ids)).text : code).text;
-    say(`${to}.js`, '', t('Has the code of {file}', { file }), 'hint');
+    say(`${to}.js`, '', t('Includes code from {file}', { file }), 'hint');
   }
   return now;
 }

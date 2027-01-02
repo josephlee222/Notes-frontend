@@ -113,7 +113,7 @@ export function makeWriter({ project, name: file, write, known }) {
     /** await …. Inside something that can't wait, such as the condition of a filter, it is a problem. */
     wait(block, code, type = ANY, is = 'any') {
       if (handler?.sync) {
-        w.problem(block, t("This can't wait in here. Keep it under a name above."));
+        w.problem(block, t("Can't wait for this value here. Store it in a local variable first."));
         return emptyOf(is);
       }
       if (handler) handler.waits = true;
@@ -175,7 +175,7 @@ export function makeWriter({ project, name: file, write, known }) {
       const arg = argsOf(blockOf(block.type) || {}).find((a) => a.input === input) || {};
       reach.set(`${block.id} ${input}`, w.names());
       if (!inner || isOff(inner)) {
-        if (!arg.optional && !(as === 'loose')) w.problem(block, t('Something is missing in the gap.'), 'warning');
+        if (!arg.optional && !(as === 'loose')) w.problem(block, t('Missing value'), 'warning');
         return emptyOf(as === 'test' ? 'yesno' : ['number', 'text', 'list'].includes(as) ? as : arg.is);
       }
       const it = w.valueOf(inner);
@@ -208,7 +208,7 @@ export function makeWriter({ project, name: file, write, known }) {
         lines.push(...some);
         const next = block.next?.block;
         if (ends && next) {
-          w.problem(next, t('This never runs: the block above it ends it all.'), 'warning');
+          w.problem(next, t('Never runs: stopped by the block above'), 'warning');
           break;
         }
       }
@@ -244,7 +244,7 @@ export function makeWriter({ project, name: file, write, known }) {
     data(block, field = 'DATA') {
       const name = w.field(block, field);
       const there = project.data[name];
-      if (!there) w.problem(block, name ? t('There is no data called “{name}” any more.', { name }) : t('Choose what data this is about.'));
+      if (!there) w.problem(block, name ? t('Variable “{name}” not found', { name }) : t('No variable selected'));
       return value(name ? memberOf(value(w.kit('data')), name) : 'null', typeOfData(there), ATOM, { data: name });
     },
     dataName(block, field = 'DATA') {
@@ -253,21 +253,21 @@ export function makeWriter({ project, name: file, write, known }) {
     },
     part(block, field = 'PART') {
       const name = w.field(block, field);
-      if (!known.parts.has(name)) w.problem(block, name ? t('There is no part called “{name}” any more.', { name }) : t('Choose a part. Layout has the parts.'));
+      if (!known.parts.has(name)) w.problem(block, name ? t('Component “{name}” not found', { name }) : t('No component selected'));
       return quote(name);
     },
     partCall: (block, rest, type) => value(`${w.kit('part')}(${w.part(block)})${rest}`, type),
     screen(block, field = 'SCREEN') {
       const name = w.field(block, field);
-      if (!project.screens[name]) w.problem(block, name ? t('There is no screen called “{name}” any more.', { name }) : t('Choose a screen.'));
+      if (!project.screens[name]) w.problem(block, name ? t('Screen “{name}” not found', { name }) : t('No screen selected'));
       return quote(name);
     },
     /** A field of a thing: { code, type }. */
     member(block, of, field = 'FIELD') {
       const name = String(w.field(block, field));
       const type = fieldOfType(of.type, name);
-      if (!name) w.problem(block, t('Choose a field.'));
-      else if (!type) w.problem(block, of.type.fields ? t('“{name}” is not one of its fields.', { name }) : t('This has no fields. Only things in a list have.'));
+      if (!name) w.problem(block, t('No field selected'));
+      else if (!type) w.problem(block, of.type.fields ? t('Field “{name}” not found', { name }) : t('Only records have fields'));
       return value(memberOf(of, name || 'title'), type || ANY, ATOM, { maybe: of.maybe });
     },
     /** Words that are translated, with what stands in {…}: a value with words: { text, values: [names that code has to hand over] }. */
@@ -277,8 +277,8 @@ export function makeWriter({ project, name: file, write, known }) {
       for (const hole of holes(text)) {
         const { missing, needs, wrong } = w.holeOf(hole);
         needs.forEach((name) => values.add(name));
-        if (wrong) w.problem(block, t("“{sum}” can't be read.", { sum: `{${hole}}` }));
-        for (const name of missing) w.problem(block, t('There is no “{name}” here.', { name }));
+        if (wrong) w.problem(block, t('Invalid formula “{sum}”', { sum: `{${hole}}` }));
+        for (const name of missing) w.problem(block, t('“{name}” is not defined', { name }));
       }
       if (!holes(text).length && !/\p{L}/u.test(text)) return textValue(text, TEXT);
       const given = [...values].map((name) => [name, w.look(name).code]);

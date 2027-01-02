@@ -32,8 +32,8 @@ export function ColorDots({ value, onChange, label = t('Colour'), sx }) {
           <span className="own-colour" style={{ backgroundColor: color }}>{color === value && <CheckRounded sx={{ fontSize: 18 }} />}</span>
         </Box>
       ))}
-      <Box component="label" title={t('Another colour')} sx={dot}>
-        <Box component="input" type="color" aria-label={t('Another colour')} value={value || COLORS[0]} data-on={own && value ? '' : undefined} onChange={(e) => onChange(e.target.value)} sx={hidden} />
+      <Box component="label" title={t('Custom colour')} sx={dot}>
+        <Box component="input" type="color" aria-label={t('Custom colour')} value={value || COLORS[0]} data-on={own && value ? '' : undefined} onChange={(e) => onChange(e.target.value)} sx={hidden} />
         <Box component="span" className={own && value ? 'own-colour' : undefined} style={own && value ? { backgroundColor: value } : undefined} sx={own && value ? undefined : { border: '1.5px dashed', borderColor: 'text.secondary' }}>
           {own && value ? <CheckRounded sx={{ fontSize: 18 }} /> : <ColorizeOutlined sx={{ fontSize: 16, color: 'text.secondary' }} />}
         </Box>

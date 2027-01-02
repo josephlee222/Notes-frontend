@@ -23,7 +23,7 @@ export default function ReportTemplate({ title, send, open, onClose }) {
     setError('');
     try {
       await send(reportOf(reason, text));
-      toast(t('Thanks, an admin will take a look'));
+      toast(t('Report sent'));
       onClose(true);
     } catch (err) {
       setError(err.message);
@@ -43,7 +43,7 @@ export default function ReportTemplate({ title, send, open, onClose }) {
           ))}
         </RadioGroup>
         <TextField
-          label={t('More about it')}
+          label={t('Details')}
           value={text}
           onChange={(e) => setText(e.target.value)}
           required={reason === OTHER}
@@ -55,7 +55,7 @@ export default function ReportTemplate({ title, send, open, onClose }) {
           slotProps={{ htmlInput: { maxLength: TEXT_MAX } }}
         />
         <Typography variant="body2" color="textSecondary" sx={{ mt: 1.5 }}>
-          {t('Only the admins see this.')}
+          {t('Visible to admins only')}
         </Typography>
         {error && (
           <Alert severity="error" sx={{ mt: 1.5, borderRadius: '12px' }}>

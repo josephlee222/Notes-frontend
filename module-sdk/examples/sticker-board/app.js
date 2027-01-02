@@ -109,7 +109,7 @@ async function newBoard() {
 }
 async function renameBoard() {
   const id = current;
-  const name = await ask({ title: t('Rename the board'), value: nameOf(id), ok: t('Save'), maxLength: LETTERS });
+  const name = await ask({ title: t('Rename board'), value: nameOf(id), ok: t('Save'), maxLength: LETTERS });
   if (!name) return;
   boards.set({ [id]: { made: Date.now(), ...boards.get(id), name } });
   drawBar();
@@ -119,10 +119,10 @@ async function deleteBoard() {
   const name = nameOf(id);
   const { list, board } = opened.get(id);
   // (Nothing to ask about when it is known that nothing is on it.)
-  if (!(list.ready && !board.items.length) && !(await confirm({ title: t('Delete “{name}”?', { name }), text: t('Everything on it goes with it, on all your devices.'), ok: t('Delete'), danger: true }))) return;
+  if (!(list.ready && !board.items.length) && !(await confirm({ title: t('Delete “{name}”?', { name }), text: t('Its content will be permanently deleted on all your devices.'), ok: t('Delete'), danger: true }))) return;
   if (current !== id) return;
   forget(id);
-  let said = t('{name} was deleted', { name });
+  let said = t('“{name}” deleted', { name });
   try {
     await list.close(); // (a save that is on its way would bring it back)
     await storage.delete(`b:${id}`);
@@ -130,7 +130,7 @@ async function deleteBoard() {
     unsaved.delete(`b:${id}`);
     flush(); // (there may be room for the others now)
   } catch (e) {
-    said = trouble(e, t('The board could not be deleted.'));
+    said = trouble(e, t("Couldn't delete board"));
   }
   current = null;
   show(allBoards()[0].id);
@@ -189,7 +189,7 @@ const drawBar = oncePerFrame(() => {
   if (page.drawing) bar.set({ title: t('Drawing'), depth: 1, back: page.stopDrawing, actions: steps });
   else {
     const list = allBoards();
-    const picture = { icon: SAVE, label: t('Save as a picture'), disabled: saving || !board.items.length };
+    const picture = { icon: SAVE, label: t('Save as image'), disabled: saving || !board.items.length };
     bar.set({
       title: nameOf(current),
       menuLabel: t('Boards'),
@@ -200,9 +200,9 @@ const drawBar = oncePerFrame(() => {
         {
           id: 'board',
           icon: MORE,
-          label: t('This board'),
+          label: t('Board options'),
           menu: [
-            { label: t('Paper…'), icon: PAPER, onPick: page.papers },
+            { label: t('Background…'), icon: PAPER, onPick: page.papers },
             ...(roomy.matches ? [] : [{ ...picture, onPick: savePicture }]),
             { label: t('Rename…'), icon: RENAME, onPick: renameBoard },
             { label: t('Delete…'), icon: DELETE, danger: true, onPick: deleteBoard },
@@ -215,9 +215,9 @@ const drawBar = oncePerFrame(() => {
 });
 function drawNotice() {
   let text = '';
-  if (load.error) text = trouble(load.error, t("Your board can't be read right now. Trying again…"));
-  else if (unsaved.size) text = trouble([...unsaved.values()].at(-1), t("Your last changes aren't saved yet. Trying again…"));
-  else if (page.photos.stuck) text = t("A photo isn't uploaded yet. Trying again…");
+  if (load.error) text = trouble(load.error, t("Couldn't load board. Retrying…"));
+  else if (unsaved.size) text = trouble([...unsaved.values()].at(-1), t('Not saved yet. Retrying…'));
+  else if (page.photos.stuck) text = t("Couldn't upload photo. Retrying…");
   else if (page.photos.slow) text = t('Uploading photos…');
   if (!notice.show(text)) return;
   above = text ? notice.el.offsetHeight + 12 : 0;
@@ -240,10 +240,10 @@ async function savePicture() {
     const { blob, missing } = await pictureOf(page.board.items, page.paper);
     const name = `${nameOf(current)}.${blob.type === 'image/png' ? 'png' : 'jpg'}`;
     const { saved: done, shared } = await ui.saveFile(blob, name);
-    if (missing) snack(t('Some photos could not be put in the picture.'));
-    else if (done && !shared) snack(t('The picture was saved.')); // (where it was sent to, the person knows best)
+    if (missing) snack(t("Some photos couldn't be included."));
+    else if (done && !shared) snack(t('Image saved')); // (where it was sent to, the person knows best)
   } catch (e) {
-    snack(trouble(e, t('The picture could not be made.')));
+    snack(trouble(e, t("Couldn't create image")));
   }
   saving = false;
   drawBar();

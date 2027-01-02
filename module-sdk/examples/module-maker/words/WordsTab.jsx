@@ -64,7 +64,7 @@ export default function WordsTab() {
   if (!project.languages.length) {
     return (
       <Box sx={{ flex: 1, display: 'grid', placeItems: 'center' }}>
-        <Empty icon={TranslateOutlined} title={t('Only in one language')} action={<Button variant="contained" onClick={() => chooseLanguages(open)}>{t('Add a language')}</Button>}>
+        <Empty icon={TranslateOutlined} title={t('No translations')} action={<Button variant="contained" onClick={() => chooseLanguages(open)}>{t('Add language')}</Button>}>
           {t('Add a language to translate your module.')}
         </Empty>
       </Box>

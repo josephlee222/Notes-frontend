@@ -8,23 +8,23 @@ import { atDetails, atLogic, languageName } from './titles.js';
 const TYPES = { page: 'page', codeblock: 'block', panel: 'panel', note_action: 'action' };
 // [a pattern for the sentence, (match, project) => { field, text, section? }]. field: what it is about, the same for all of its languages.
 const WORDS = [
-  [/^module\.json: "id" must/, () => ['id', t('The id: 3 to 32 small letters, digits or dashes, a letter first')]],
-  [/^module\.json: "(.+)" is taken by the app itself/, ([, id]) => ['id', t('“{id}” is taken by the app.', { id })]],
-  [/^module\.json: "version"/, () => ['version', t('The version needs three numbers, such as 1.0.0')]],
-  [/^module\.json: "name"/, () => ['name', t('The module needs a name of up to {n} letters', { n: 60 })]],
-  [/^module\.json: "summary"/, () => ['summary', t('The summary can have up to {n} letters', { n: 200 })]],
-  [/^module\.json: "([\w-]+)" in "(name|summary)_localized"/, ([, l, key]) => [`${key} ${l}`, t('In {language} it is too long: up to {n} letters', { language: languageName(l), n: key === 'name' ? 60 : 200 }), 'words']],
-  [/^module\.json: "([\w-]+)" in the (\w+) slot's "title_localized"/, ([, l, type]) => [`title ${TYPES[type]} ${l}`, t('In {language} the title for “{place}” is too long: up to {n} letters', { language: languageName(l), place: t(placeOf(TYPES[type]).name), n: 40 }), 'words']],
-  [/^module\.json: the (\w+) slot's "title"/, ([, type]) => [`title ${TYPES[type]}`, t('The title for “{place}” needs 1 to {n} letters', { place: t(placeOf(TYPES[type]).name), n: 40 }), 'places']],
-  [/^module\.json: a codeblock slot needs a "language"/, () => ['language', t("Block name: small letters, digits and dashes, not one of the app's"), 'places']],
-  [/^module\.json: the codeblock slot's "template"/, () => ['template', t('A new block starts with up to 2,000 letters, and no ```'), 'places']],
-  [/^module\.json: "network" lists/, () => ['network', t('A module can use up to {n} websites', { n: 10 }), 'permissions']],
-  [/^module\.json: "(.*)" in "network"/, ([, site]) => [`network ${site}`, t('“{site}” is no website such as https://api.example.com', { site }), 'permissions']],
-  [/^(.+): (?:(\.\w+) files|files without an ending) can't be/, ([, file]) => [`file ${file}`, t("A file called {file} can't be in a module", { file }), 'files']],
-  [/^(.+): a package can't hold a file/, ([, file]) => [`file ${file}`, t("A file called {file} can't be in a module", { file }), 'files']],
-  [/^(.+) and (.+) differ only in capitals/, ([, a, b]) => [`file ${a}`, t('{a} and {b} differ only in capitals.', { a, b }), 'files']],
-  [/^(\d+) files: a package holds/, () => ['files', t('Too many files: up to {n}', { n: 500 }), 'files']],
-  [/^([\d.]+ MB) in all/, ([, size]) => ['size', t('Too big: {size}. Up to {most} MB.', { size, most: 25 }), 'files']],
+  [/^module\.json: "id" must/, () => ['id', t('ID: 3–32 lowercase letters, digits or hyphens, starting with a letter')]],
+  [/^module\.json: "(.+)" is taken by the app itself/, ([, id]) => ['id', t('ID “{id}” is reserved', { id })]],
+  [/^module\.json: "version"/, () => ['version', t('Version must be three numbers, e.g. 1.0.0')]],
+  [/^module\.json: "name"/, () => ['name', t('Name must be 1–{n} characters', { n: 60 })]],
+  [/^module\.json: "summary"/, () => ['summary', t('Description too long (max {n} characters)', { n: 200 })]],
+  [/^module\.json: "([\w-]+)" in "(name|summary)_localized"/, ([, l, key]) => [`${key} ${l}`, t('{language} text too long (max {n} characters)', { language: languageName(l), n: key === 'name' ? 60 : 200 }), 'words']],
+  [/^module\.json: "([\w-]+)" in the (\w+) slot's "title_localized"/, ([, l, type]) => [`title ${TYPES[type]} ${l}`, t('{language} title for “{place}” too long (max {n} characters)', { language: languageName(l), place: t(placeOf(TYPES[type]).name), n: 40 }), 'words']],
+  [/^module\.json: the (\w+) slot's "title"/, ([, type]) => [`title ${TYPES[type]}`, t('Title for “{place}” must be 1–{n} characters', { place: t(placeOf(TYPES[type]).name), n: 40 }), 'places']],
+  [/^module\.json: a codeblock slot needs a "language"/, () => ['language', t('Block name: lowercase letters, digits and hyphens, not reserved'), 'places']],
+  [/^module\.json: the codeblock slot's "template"/, () => ['template', t('Default content: max 2,000 characters, no ```'), 'places']],
+  [/^module\.json: "network" lists/, () => ['network', t('Maximum {n} websites', { n: 10 }), 'permissions']],
+  [/^module\.json: "(.*)" in "network"/, ([, site]) => [`network ${site}`, t('Invalid website “{site}”. Example: https://api.example.com', { site }), 'permissions']],
+  [/^(.+): (?:(\.\w+) files|files without an ending) can't be/, ([, file]) => [`file ${file}`, t('Unsupported file: {file}', { file }), 'files']],
+  [/^(.+): a package can't hold a file/, ([, file]) => [`file ${file}`, t('Unsupported file: {file}', { file }), 'files']],
+  [/^(.+) and (.+) differ only in capitals/, ([, a, b]) => [`file ${a}`, t('{a} and {b} differ only in case', { a, b }), 'files']],
+  [/^(\d+) files: a package holds/, () => ['files', t('Too many files (max {n})', { n: 500 }), 'files']],
+  [/^([\d.]+ MB) in all/, ([, size]) => ['size', t('Package too large: {size} (max {most} MB)', { size, most: 25 }), 'files']],
 ];
 
 /** One of the sentences as a problem. */
@@ -33,7 +33,7 @@ function fromRule(project, sentence, level) {
     const m = pattern.exec(sentence);
     if (!m) continue;
     const [field, text, section = 'about'] = words(m, project);
-    return { id: `rule ${field}`, field, level, text, where: section === 'words' ? t('Words') : t('Details'), icon: section, at: section === 'words' ? { tab: 'words' } : atDetails(section, field) };
+    return { id: `rule ${field}`, field, level, text, where: section === 'words' ? t('Translations') : t('Details'), icon: section, at: section === 'words' ? { tab: 'words' } : atDetails(section, field) };
   }
   // (Something that nobody thought of: as the rules say it. In a page of its own making it can only come from a file of the person's.)
   const [, file] = /^([\w./-]+\.\w+), line/.exec(sentence) || [];

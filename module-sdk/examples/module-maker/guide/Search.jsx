@@ -69,7 +69,7 @@ export function SearchField({ search, small, ref, sx }) {
     else return;
     e.preventDefault();
   };
-  const words = t('Search methods or words');
+  const words = t('Search guide');
   return (
     <InputBase
       inputRef={input}
@@ -114,9 +114,9 @@ export function Results({ search, small }) {
   return (
     <Box ref={list} sx={{ opacity: search.ready ? 1 : 0.6, transition: 'opacity 150ms' }}>
       <Typography role="status" variant="body2" color="textSecondary" sx={{ px: small ? 1.75 : 0.5, '&:not(:empty)': { pb: 1 } }}>
-        {!groups.length && search.ready ? t('Nothing for “{words}”', { words: search.query.trim() }) : meant ? t('This is for “{words}”.', { words: meant }) : ''}
+        {!groups.length && search.ready ? t('No results for “{words}”', { words: search.query.trim() }) : meant ? t('Results for “{words}”', { words: meant }) : ''}
       </Typography>
-      <Box id={id} role="listbox" aria-label={t('Found')} sx={{ display: 'grid', gap: small ? 1 : 2.5 }}>
+      <Box id={id} role="listbox" aria-label={t('Results')} sx={{ display: 'grid', gap: small ? 1 : 2.5 }}>
         {groups.map(({ chapter, entries }) => (
           <Box key={chapter} role="group" aria-label={tg(chapterOf(chapter).title)}>
             <Typography aria-hidden variant="caption" color="textSecondary" sx={{ display: 'block', fontWeight: 600, fontSize: '0.8125rem', px: small ? 1.75 : 0.5, pb: small ? 0.5 : 1, pt: small ? 0.5 : 0 }}>{tg(chapterOf(chapter).title)}</Typography>

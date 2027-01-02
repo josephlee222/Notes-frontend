@@ -48,7 +48,7 @@ export default function ModulesAdmin() {
     try {
       await change({ id: m.id, policy }, () => Api.setModulePolicy(m.id, policy));
     } catch (e) {
-      toast(sentences(t("The setting for {name} didn't change.", { name: nameIn(m) }), e.message));
+      toast(sentences(t("Couldn't change {name} setting.", { name: nameIn(m) }), e.message));
     }
     // The admin's own switches may have changed too.
     if (!--left.current) refreshUser().catch(() => {});
@@ -59,11 +59,11 @@ export default function ModulesAdmin() {
       <AskedFor modules={all} online={online} change={change} />
       <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
         {sentences(
-          t('Choose which features people can use. Within your choice, everyone can switch features in Settings › Features.'),
-          t("Turning a feature off hides it in the app and from AI apps and keeps everyone's notes as they are."),
+          t('Choose which features users can turn on or off in Settings › Features.'),
+          t('Turning off a feature hides it in the app and in AI apps. No data is deleted.'),
         )}
       </Typography>
-      {!online && <Alert severity="info">{t('Connect to the internet to manage features.')}</Alert>}
+      {!online && <Alert severity="info">{t('Internet connection required')}</Alert>}
       {online && loaded.error && <Alert severity="error">{loaded.error}</Alert>}
       <Stack spacing={1.5}>
         {online && !list && !loaded.error && [0, 1, 2].map((i) => <Skeleton key={i} variant="rounded" height={132} sx={{ borderRadius: '16px' }} />)}
@@ -81,7 +81,7 @@ export default function ModulesAdmin() {
                   </Typography>
                   <Typography variant="caption" color="textSecondary">
                     {m.requires?.length ? `${t('Needs {names}', { names: commas(m.requires.map(nameOf)) })} · ` : ''}
-                    {tn(m.users_total, '{on} of {n} person has it on', '{on} of {n} people have it on', { on: num(m.users_on) })}
+                    {tn(m.users_total, 'On for {on} of {n} user', 'On for {on} of {n} users', { on: num(m.users_on) })}
                   </Typography>
                 </Box>
               </Box>

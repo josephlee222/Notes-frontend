@@ -88,8 +88,8 @@ export function useScreen(project, name, { mode, layoutKey, panes }) {
     state.body.dataset.theme = mode;
     state.body.dataset.slot = SLOTS[place];
     state.body.dataset.wide = String(!!project.screens[name].wide);
-    state.main.style.setProperty('--empty', JSON.stringify(t('Put parts in here')));
-    state.main.style.setProperty('--area', JSON.stringify(t('Room for your code')));
+    state.main.style.setProperty('--empty', JSON.stringify(t('Drop components here')));
+    state.main.style.setProperty('--area', JSON.stringify(t('Drawn by code')));
     // (The data of a module is one for all of its page: here it is that of the project that is open, as it is at first.)
     if (state.data !== project.data) begin(project.data);
     state.data = project.data;

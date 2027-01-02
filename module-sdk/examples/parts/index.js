@@ -34,11 +34,11 @@ async function rename(old) {
   if (name) change({ names: names().map((n) => (n === old ? name : n)) });
 }
 async function remove(name) {
-  if (!(await confirm({ title: `Delete “${name}”?`, text: 'You can take it back for a moment.', ok: t('Delete'), danger: true }))) return;
+  if (!(await confirm({ title: `Delete “${name}”?`, text: 'You can undo this for a few seconds.', ok: t('Delete'), danger: true }))) return;
   const at = names().indexOf(name);
   change({ names: names().filter((n) => n !== name) });
   // (Back into what there is by then: another one may have been added since.)
-  snack(`“${name}” was deleted`, { undo: () => !names().includes(name) && change({ names: names().toSpliced(at, 0, name) }) });
+  snack(`“${name}” deleted`, { undo: () => !names().includes(name) && change({ names: names().toSpliced(at, 0, name) }) });
 }
 
 const menuOf = (name) => [
@@ -60,17 +60,17 @@ const draw = oncePerFrame(() => {
   const at = [...list.children].findIndex((row) => row.contains(document.activeElement));
   keepFocus(list, () => place(list, names().map(rowOf)), () => (list.children[at] || list.lastChild)?.querySelector('button'));
   if (sizes.read() !== settings.value.size) sizes.set(settings.value.size);
-  notice.show(settings.error ? trouble(settings.error, settings.ready ? t("This isn't saved yet. It is tried again by itself.") : t("Couldn't load this. Try again.")) : '');
+  notice.show(settings.error ? trouble(settings.error, settings.ready ? t('Not saved yet. Retrying…') : t("Couldn't load. Try again.")) : '');
 });
 
 async function write() {
-  const title = field({ label: 'Title', check: (text) => (text.length < 3 ? 'At least three letters' : ''), onInput: (fine) => form.enable(fine), 'data-focus': true });
+  const title = field({ label: 'Title', check: (text) => (text.length < 3 ? 'At least 3 characters' : ''), onInput: (fine) => form.enable(fine), 'data-focus': true });
   const size = choices('Size', SIZES, settings.value.size);
-  const words = grow(el('textarea', { rows: 2, 'aria-label': 'Words' }));
+  const words = grow(el('textarea', { rows: 2, 'aria-label': 'Text' }));
   let form;
   const made = await dialog({
-    title: 'Something longer',
-    body: [title.el, el('label', { class: 'field' }, el('span', { class: 'name' }, 'Words'), words), size.el],
+    title: 'Edit details',
+    body: [title.el, el('label', { class: 'field' }, el('span', { class: 'name' }, 'Text'), words), size.el],
     actions: [
       { label: t('Cancel'), value: null },
       { label: t('Save'), primary: true, value: () => title.read() && { title: title.read(), size: size.read() } },
@@ -81,17 +81,17 @@ async function write() {
 }
 
 start({
-  title: 'Parts',
+  title: 'Components',
   run() {
-    bar.set({ title: 'Parts', actions: [{ id: 'add', icon: ADD, label: t('Add'), onPress: add }] });
-    const card = button('Card', { class: 'tonal', onclick: () => popover(card, [el('p', null, 'Something about this'), button('Fine', { class: 'text', onclick: () => snack('Fine') })], { label: 'Card' }) });
+    bar.set({ title: 'Components', actions: [{ id: 'add', icon: ADD, label: t('Add'), onPress: add }] });
+    const card = button('Card', { class: 'tonal', onclick: () => popover(card, [el('p', null, 'Card details'), button('OK', { class: 'text', onclick: () => snack('OK') })], { label: 'Card' }) });
     document.body.append(
       el(
         'main',
         null,
         notice.el,
         list,
-        el('p', { class: 'line' }, button(t('Add'), { icon: ADD, class: 'primary', onclick: add }), button('Something longer', { class: 'tonal', onclick: write }), card, button('Copy', { class: 'text', onclick: () => snack(copyText(names().join('\n')) ? 'Copied' : "That didn't work") })),
+        el('p', { class: 'line' }, button(t('Add'), { icon: ADD, class: 'primary', onclick: add }), button('Edit details', { class: 'tonal', onclick: write }), card, button('Copy', { class: 'text', onclick: () => snack(copyText(names().join('\n')) ? 'Copied' : "Couldn't copy") })),
         el('p', { class: 'line' }, sizes.el, el('span', { class: 'chip' }, icon(EDIT), num(1234.5)), el('span', { class: 'chip' }, percent(0.93)), el('span', { class: 'chip' }, dayText(today()))),
         el('div', { class: 'skeleton', style: { height: '3rem' } }),
         el('div', { class: 'spinner', role: 'progressbar', 'aria-label': t('Loading') }),

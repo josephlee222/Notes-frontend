@@ -135,7 +135,7 @@ export function gridView(app) {
     td.key = key;
     td.className = [kind, typed != null && 'typing', cell?.formula && 'result', error && 'wrong', odd && 'odd'].filter(Boolean).join(' ');
     const [box] = td.children;
-    td.title = odd ? t('Not counted: this isn’t read as a number') : '';
+    td.title = odd ? t('Not counted: invalid number') : '';
     if (typed != null) box.textContent = `${typed}\u200b`; // (so that an empty one keeps its height)
     else if (error) box.replaceChildren(el('span', { title: troubleText(error) }, el('span', { 'aria-hidden': 'true' }, '?'), el('span', { class: 'sr' }, troubleText(error))));
     else box.replaceChildren(...(typeof v === 'string' ? rich(text) : [text]));

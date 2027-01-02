@@ -270,7 +270,7 @@ function McpCard() {
       {m && (
         <>
           <Typography variant="body2" color="textSecondary">
-            {tn(m.calls_24h, '{n} call in the last 24 hours · {week} in 7 days', '{n} calls in the last 24 hours · {week} in 7 days', { week: num(m.calls_7d) })}
+            {tn(m.calls_24h, '{n} call in 24 hours · {week} in 7 days', '{n} calls in 24 hours · {week} in 7 days', { week: num(m.calls_7d) })}
           </Typography>
           <Typography variant="body2" sx={{ overflowWrap: 'anywhere', fontFamily: 'monospace', fontSize: 13 }}>
             {m.server_url}
@@ -281,7 +281,7 @@ function McpCard() {
           {m.errors_24h != null && (
             <>
             <Typography variant="subtitle2" sx={{ fontWeight: 600, mt: 1.5 }}>{t('Last 24 hours')}</Typography>
-            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 0.75 }} aria-label={t('Problems in the last 24 hours')}>
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 0.75 }} aria-label={t('Issues in the last 24 hours')}>
               {[
                 [t('Errors'), m.errors_24h, 'error'],
                 [t('Rate limited'), m.limited_24h, 'warning'],
@@ -359,7 +359,7 @@ function McpCard() {
           )}
           {m.users.length > 0 ? (
             // One row per person so it fits a phone; Disconnect sits in each row's menu.
-            <List dense disablePadding sx={{ mt: 0.5 }} aria-label={t('People using AI apps')}>
+            <List dense disablePadding sx={{ mt: 0.5 }} aria-label={t('AI app users')}>
               {m.users.map((u) => (
                 <ListItem
                   key={u.user_id}
@@ -378,7 +378,7 @@ function McpCard() {
               ))}
             </List>
           ) : (
-            <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>{t('No one has connected an AI app yet.')}</Typography>
+            <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>{t('No apps connected')}</Typography>
           )}
         </>
       )}
@@ -408,19 +408,14 @@ const ACTIVITY = {
   signup: msg('@{name} signed up'),
   login: msg('@{name} signed in'),
   note_created: msg('@{name} created a note'),
-  note_deleted: msg('@{name} deleted a note'),
+  note_deleted: msg('@{name} moved a note to trash'),
   upload: msg('@{name} uploaded a file'),
   share: msg('@{name} shared a note'),
   template_published: msg('@{name} published a template'),
 };
 const describe = (a) => (ACTIVITY[a.type] ? t(ACTIVITY[a.type], { name: a.username }) : `@${a.username} ${(a.type || '').replace(/_/g, ' ')}`);
-// The server's detail in our own words; a published template's is its title.
-const DETAILS = {
-  note_created: msg('Note created'),
-  note_deleted: msg('Note moved to trash'),
-  upload: msg('File uploaded'),
-};
-const detailOf = (a) => (a.type === 'signup' ? '' : DETAILS[a.type] ? t(DETAILS[a.type]) : a.detail);
+// A published template's title. The first line says everything else.
+const detailOf = (a) => (a.type === 'template_published' ? a.detail : '');
 
 function ActivityRow({ a }) {
   return (
@@ -477,7 +472,7 @@ function ActivityCard() {
         ))}
         {items && !items.length && (
           <Typography variant="body2" color="textSecondary">
-            {t('No activity yet.')}
+            {t('No activity')}
           </Typography>
         )}
       </List>
@@ -500,7 +495,7 @@ function ActivityCard() {
 export default function Dashboard({ embedded = false }) {
   const { user } = useAuth();
   const loaded = useLoad(!!user?.is_admin, () => Api.stats(), [user], {
-    onError: (e) => (e.status === 0 ? t('The dashboard needs an internet connection.') : e.message),
+    onError: (e) => (e.status === 0 ? t('Internet connection required') : e.message),
   });
   const stats = loaded.data || null;
   const { error, reload: load } = loaded;
@@ -522,7 +517,7 @@ export default function Dashboard({ embedded = false }) {
         <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' } }}>
           {stats ? (
             <>
-              <StatTile label={t('Users')} value={num(stats.users_total)} sub={t('{count} active this week', { count: num(stats.users_active_7d ?? 0) })} />
+              <StatTile label={t('Users')} value={num(stats.users_total)} sub={t('{count} active in 7 days', { count: num(stats.users_active_7d ?? 0) })} />
               <StatTile label={t('Notes')} value={num(stats.notes_total)} />
               <StatTile label={t('Uploads')} value={num(stats.uploads_total)} />
               <StatTile label={t('Storage')} value={formatBytes(stats.storage_used_total || 0)} />

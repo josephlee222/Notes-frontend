@@ -20,7 +20,7 @@ const read = (files, options) => {
 };
 
 it('goes to the screen that it is for', () => {
-  expect(read({ 'people.js': PEOPLE })).toMatchObject({ codes: { 'members.js': PEOPLE }, notes: [['members.js', 'Has the code of people.js', 'hint']], problems: [] });
+  expect(read({ 'people.js': PEOPLE })).toMatchObject({ codes: { 'members.js': PEOPLE }, notes: [['members.js', 'Includes code from people.js', 'hint']], problems: [] });
   expect(Object.keys(read({ 'people.js': PEOPLE }).codes)).toEqual(['members.js']);
 });
 it('is gone once it came again under the right name', () => {
@@ -35,7 +35,7 @@ it('is gone once it came again under the right name', () => {
 it('joins what is there already, and is shared when it is for several screens or for none', () => {
   expect(read({ 'members.js': 'when.opens(() => add());\nfunction add() {}', 'people.js': PEOPLE }).codes['members.js']).toMatch(/^when\.opens\(\(\) => add\(\)\);[^]*when\.pressed\('addPerson', \(\) => add2\(\)\)/);
   const all = `${PEOPLE}\nwhen.pressed('open', () => toast('Hello'));`;
-  expect(read({ 'app.js': all, 'shared.js': 'function more() {}' })).toMatchObject({ codes: { 'shared.js': `function more() {}\n\n${all}`.replaceAll('function', 'export function') }, notes: [['shared.js', 'Has the code of app.js', 'hint']] });
+  expect(read({ 'app.js': all, 'shared.js': 'function more() {}' })).toMatchObject({ codes: { 'shared.js': `function more() {}\n\n${all}`.replaceAll('function', 'export function') }, notes: [['shared.js', 'Includes code from app.js', 'hint']] });
   expect(Object.keys(read({ 'start.js': 'when.opens(() => {});' }).codes)).toEqual(['shared.js']);
 });
 it('stays where it is when it is a file of its own, or was there before', () => {
@@ -47,7 +47,7 @@ it('stays where it is when it is a file of its own, or was there before', () => 
 });
 it('does nothing for a part while nobody brings it in', () => {
   const { project } = read({});
-  const nothing = 'Nothing happens when it is pressed';
+  const nothing = 'No action set';
   expect(problemsOf({ ...project, files: { 'people.js': PEOPLE } }).map(({ text }) => text)).toContain(nothing);
   const logic = { main: { use: 'code', text: "import './app.js';" } };
   expect(problemsOf({ ...project, logic, files: { 'people.js': PEOPLE, 'app.js': "import './people.js';" } }).map(({ text }) => text)).not.toContain(nothing);

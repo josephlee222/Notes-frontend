@@ -23,7 +23,7 @@ const kindName = (kind) => t(KINDS.find((k) => k.kind === kind)?.name || '');
 /** What a part is, in a few words: Button “Add”. */
 export function partWords(part) {
   const words = part.label || part.props?.text || part.props?.label || '';
-  const name = part.type ? t(tileOf(part).name) : t('Button in the app bar');
+  const name = part.type ? t(tileOf(part).name) : t('App bar button');
   return words ? t('{kind} “{words}”', { kind: name, words }) : name;
 }
 const unique = (options) => [...new Map(options.map((o) => [o.label, o])).values()];
@@ -95,7 +95,7 @@ export function completionsAt({ code: written, pos, where = '', explicit = false
     if (!explicit && typed.length < 2) return null;
     const now = typed + /^[^'"`\n]*/.exec(code.slice(pos, pos + 500))[0]; // (what is being written is a text of the module already)
     const texts = textsOf(project).map(({ text }) => text).filter((text) => text !== typed && text !== now && !/['"`\n\\]/.test(text) && text.toLowerCase().startsWith(typed.toLowerCase()));
-    return give(typed, texts.slice(0, 50).map((text) => ({ label: text, kind: 'text', detail: t('A text of this module') })), IN_TEXT);
+    return give(typed, texts.slice(0, 50).map((text) => ({ label: text, kind: 'text', detail: t('Module text') })), IN_TEXT);
   }
   if (where === 'text') return null;
 
@@ -136,7 +136,7 @@ export function completionsAt({ code: written, pos, where = '', explicit = false
   const kit = [...(index?.tops || [])].map(([label, entry]) => ({ ...(entry ? fromEntry(entry, label) : { label, kind: 'value' }), ...(OFTEN.has(label) && { boost: 2 }), ...(!has.has(label) && { import: [label, './kit.js'] }) }));
   const own = [...ownFunctions(project, name)].map(([label, from]) => ({ label, kind: 'call', detail: from.slice(2), insert: `${label}(\${})`, boost: 1, ...(!has.has(label) && { import: [label, from] }) }));
   const locals = localNames(code, pos - typed.length).map((label) => ({ label, kind: 'value', detail: t('In this file'), boost: 3 }));
-  const data = dataOptions().map((o) => ({ ...o, detail: t('In the data: {kind}', { kind: o.detail }), text: `data.${o.label}`, ...(!has.has('data') && { import: ['data', './kit.js'] }) }));
+  const data = dataOptions().map((o) => ({ ...o, detail: t('Variable: {kind}', { kind: o.detail }), text: `data.${o.label}`, ...(!has.has('data') && { import: ['data', './kit.js'] }) }));
   const words = KEYWORDS.map(([label, about, insert]) => ({ label, kind: 'word', detail: t(about), ...(insert && { insert }), boost: 1 }));
   return give(typed, unique([...kit.filter(({ label }) => !has.has(label) || has.get(label) === './kit.js'), ...own, ...words, ...data, ...locals].reverse()).reverse());
 }
@@ -179,7 +179,7 @@ function keysFor({ chain, callee, end, place }, { project, index, code }) {
 /** The files that this one can import, the kit first. */
 function filesFor(project, name) {
   const files = ['kit.js', ...(name === 'shared' || !project.logic.shared ? [] : ['shared.js']), ...Object.keys(project.files).filter((f) => f.endsWith('.js') && f !== name)];
-  return files.map((f) => ({ label: `./${f}`, kind: 'file', detail: f === 'kit.js' ? t('Everything that modules can do') : undefined }));
+  return files.map((f) => ({ label: `./${f}`, kind: 'file', detail: f === 'kit.js' ? t('Module API') : undefined }));
 }
 
 /** Names that the file makes before this place, or functions anywhere in it. */

@@ -64,14 +64,14 @@ describe('the parts', () => {
   });
   it('with data that is gone or of another kind', () => {
     const p = setProps(good(), 'numberField', { data: 'gaol' });
-    expect(one(p, 'data numberField').fix.label).toBe('Write goal');
+    expect(one(p, 'data numberField').fix.label).toBe('Use goal');
     expect(findPart(fixes(p, 'data numberField'), 'numberField').part.props.data).toBe('goal');
     expect(fixes(setProps(good(), 'numberField', { data: 'weight' }), 'data numberField').data.weight).toMatchObject({ kind: 'number' });
-    expect(one(setProps(good(), 'numberField', { data: 'books' }), 'kind numberField').text).toContain('List of things');
+    expect(one(setProps(good(), 'numberField', { data: 'books' }), 'kind numberField').text).toContain('Records');
     expect(fixes(setProps(good(), 'checkbox', { data: 'item.don' }), 'data checkbox')).toBeTruthy();
   });
   it('with sums that are not right', () => {
-    expect(one(setProps(good(), 'button', { showWhen: 'glasses <' }), 'sum showWhen button').text).toBe("Show only when: It isn't finished yet");
+    expect(one(setProps(good(), 'button', { showWhen: 'glasses <' }), 'sum showWhen button').text).toBe('Visible if: Incomplete formula');
     const p = fixes(setProps(good(), 'text', { text: '{glases} of {goal}' }), 'sum text text');
     expect(findPart(p, 'text').part.props.text).toBe('{glasses} of {goal}');
     // (Fields are only there in the list.)
@@ -105,10 +105,10 @@ describe('the parts', () => {
     expect(ids(fixes(p, 'list board'))).toEqual(['column board']);
     const books = setProps(p, 'board', { items: 'books' });
     const made = fixes(books, 'column board');
-    expect([one(books, 'column board').fix.label, findPart(made, 'board').part.props.field, made.data.books.fields.state, ids(made)]).toEqual(['Add a field', 'state', { kind: 'text' }, []]);
-    expect(one(setProps(made, 'board', { field: undefined }), 'column board').fix.label).toBe('Take state');
+    expect([one(books, 'column board').fix.label, findPart(made, 'board').part.props.field, made.data.books.fields.state, ids(made)]).toEqual(['Add field', 'state', { kind: 'text' }, []]);
+    expect(one(setProps(made, 'board', { field: undefined }), 'column board').fix.label).toBe('Use state');
     const twice = setProps(made, 'board', { columns: ['New', 'Old', 'New'] });
-    expect([ids(twice), one(twice, 'columns board').text, ids(setProps(twice, 'board', { from: 'books' }))]).toEqual([['columns board'], 'Two columns are called “New”', []]);
+    expect([ids(twice), one(twice, 'columns board').text, ids(setProps(twice, 'board', { from: 'books' }))]).toEqual([['columns board'], 'Duplicate column “New”', []]);
     expect(ids(setProps(made, 'board', { items: 'goal' }))).toEqual(['kind board']);
   });
   it('that show a list nobody made', () => {
@@ -142,7 +142,7 @@ describe('the module', () => {
   it('has all its words', () => {
     const p = { ...good(), languages: ['ja'], words: { ja: { '{glasses} of {goal} glasses': '{glasses}杯' } } };
     expect(ids(p)).toEqual(['holes ja', 'missing ja']);
-    expect(one(p, 'missing ja').text).toMatch(/^\d+ texts are missing in Japanese$/);
+    expect(one(p, 'missing ja').text).toMatch(/^\d+ Japanese translations missing$/);
   });
   it('keeps to the rules of the server', () => {
     const wrong = { ...setPlace(addPlace(good(), 'block'), 'block', { language: 'Math 2' }), id: 'calendar', version: '1', summary: 'x'.repeat(201), network: ['https://a.example/x'], name: '', languages: ['ja'], words: { ja: { 'Water tracker': 'あ'.repeat(41) } } };

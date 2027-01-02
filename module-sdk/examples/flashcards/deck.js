@@ -62,13 +62,13 @@ export function createDeck(ctx, { id, topic }) {
         failed = null;
         draw();
       };
-      return place(parts.summary, [failed ? el('div', { class: 'message' }, el('p', null, trouble(failed, t("Couldn't open the cards. Try again."))), button(t('Try again'), { class: 'primary', onclick: again })) : el('div', { class: 'skeleton summary-skeleton' })]);
+      return place(parts.summary, [failed ? el('div', { class: 'message' }, el('p', null, trouble(failed, t("Couldn't open cards. Try again."))), button(t('Try again'), { class: 'primary', onclick: again })) : el('div', { class: 'skeleton summary-skeleton' })]);
     }
     place(parts.summary, [d.cards.length > 0 && summary(d)]);
     place(parts.topics, topic === undefined && d.topics.length ? topics(d) : []);
     place(parts.tools, [tools(d)]);
     place(parts.form, [form?.node]);
-    place(parts.empty, [!d.cards.length && !form && el('div', { class: 'message' }, el('h2', null, t('No cards yet')), el('p', null, canWrite() ? t('Add them here, or write one on each line of the Flashcards block in the note.') : t('This note has no cards.')))]);
+    place(parts.empty, [!d.cards.length && !form && el('div', { class: 'message' }, el('h2', null, t('No cards')), el('p', null, canWrite() ? t("Add cards here, or write one per line in the note's Flashcards block.") : t('Note is view only')))]);
     cards.draw();
     return undefined;
   }
@@ -77,7 +77,7 @@ export function createDeck(ctx, { id, topic }) {
   const title = () => (topic === undefined ? name() : (topic ?? t('Other cards')));
   const actions = (d) => [
     { id: 'note', icon: OPEN, label: t('Open note'), onPress: () => ctx.openNote(id) },
-    d?.asks && d.cards.length > 0 && { id: 'settings', icon: SETTINGS, label: t('How to study this deck'), onPress: () => deckSettings(store, d) },
+    d?.asks && d.cards.length > 0 && { id: 'settings', icon: SETTINGS, label: t('Deck settings'), onPress: () => deckSettings(store, d) },
   ];
 
   // ---- How far it is ----
@@ -93,10 +93,10 @@ export function createDeck(ctx, { id, topic }) {
       el('button', { class: `button ${look}`, type: 'button', 'data-key': key, disabled: !!ctx.opening, onclick: () => ctx.begin([d], key, { only, ...extra }) }, ctx.opening === key ? spinner() : look === 'primary' && icon(PLAY), label);
     const facts = [
       c.learnt && t('{n} learnt', { n: num(c.learnt) }),
-      c.learning && t('{n} being learnt', { n: num(c.learning) }),
+      c.learning && t('{n} learning', { n: num(c.learning) }),
       c.fresh && t('{n} new', { n: num(c.fresh) }),
       c.hard && t('{n} difficult', { n: num(c.hard) }),
-      c.aside && t('{n} set aside', { n: num(c.aside) }),
+      c.aside && t('{n} paused', { n: num(c.aside) }),
     ];
     return el(
       'section',
@@ -106,7 +106,7 @@ export function createDeck(ctx, { id, topic }) {
       el(
         'div',
         { class: 'deck-foot' },
-        el('div', { class: 'chips' }, todo(c, fresh, c.total ? noneLeft(store.newPerDay) : t('All set aside'))),
+        el('div', { class: 'chips' }, todo(c, fresh, c.total ? noneLeft(store.newPerDay) : t('All paused'))),
         el('div', { class: 'buttons' }, c.total > 0 && (something ? study('study', 'primary', t('Study')) : [study('practise', more ? 'text' : 'tonal', t('Practise')), more > 0 && study('more', 'tonal', tn(more, 'Learn {n} more', 'Learn {n} more'), { extra: more })])),
       ),
     );
@@ -146,7 +146,7 @@ export function createDeck(ctx, { id, topic }) {
       'header',
       { class: 'toolbar' },
       el('h2', null, t('Cards')),
-      d.cards.length > 0 && button(t('With these cards'), { icon: MORE, round: true, 'data-key': 'bulk', 'aria-haspopup': 'menu', onclick: (e) => openBulk(e.currentTarget) }),
+      d.cards.length > 0 && button(t('Card actions'), { icon: MORE, round: true, 'data-key': 'bulk', 'aria-haspopup': 'menu', onclick: (e) => openBulk(e.currentTarget) }),
       canWrite() && !form && button(t('Add cards'), { icon: ADD, class: 'tonal', 'data-key': 'add', onclick: openForm }),
     );
   }
@@ -163,13 +163,13 @@ export function createDeck(ctx, { id, topic }) {
     return openMenu(
       anchor,
       [
-        asked.length > 0 && { icon: PLAY, label: t('Practise them'), hint: num(asked.length), onPick: () => ctx.begin([d], 'bulk', { only: new Set(asked.map((a) => a.id)), practice: true }) },
-        act(unknown, 'known', KNOWN, t('I know them already'), t('Asked again in a month or more')),
-        act(asked, 'aside', ASIDE, t('Set them aside'), t('Set aside, not asked any more')),
-        act(aside, 'back', PLAY, t('Ask them again'), t('Asked again from now on')),
-        act(begun, 'over', OVER, t('Start them over'), t('These cards are new again')),
+        asked.length > 0 && { icon: PLAY, label: t('Practise'), hint: num(asked.length), onPick: () => ctx.begin([d], 'bulk', { only: new Set(asked.map((a) => a.id)), practice: true }) },
+        act(unknown, 'known', KNOWN, t('Mark as learnt'), t('Next review in 1–3 months')),
+        act(asked, 'aside', ASIDE, t('Pause cards'), t('Cards paused')),
+        act(aside, 'back', PLAY, t('Resume cards'), t('Cards resumed')),
+        act(begun, 'over', OVER, t('Reset progress'), t('Progress reset')),
       ],
-      { label: t('With these cards') },
+      { label: t('Card actions') },
     );
   }
 
@@ -190,11 +190,11 @@ export function createDeck(ctx, { id, topic }) {
           // (What isn't a card yet stays in the form.)
           if (odd.length) return odd.join('\n');
           close();
-          snack(tn(made.length, 'Added {n} card', 'Added {n} cards'));
+          snack(tn(made.length, '{n} card added', '{n} cards added'));
           return true;
         } catch (e) {
           if (left && form) keepDraft([form.text, drafts.get(id)].filter(Boolean).join('\n'));
-          snack(trouble(e, t("Couldn't add the card. Try again.")));
+          snack(trouble(e, t("Couldn't add card. Try again.")));
           return false;
         }
       },

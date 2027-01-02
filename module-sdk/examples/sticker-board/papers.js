@@ -13,7 +13,7 @@ const specks = (width) => (c) => SPECKS.map(([x, y, long, turn, which]) => `<pat
 
 export const PAPERS = [
   { id: 'dots', name: 'Dots', size: 24, tile: dots, day: { paper: '#fbfaf7', ink: 'dark', c: ['#d8d3c8'] }, night: { paper: '#201f1d', ink: 'light', c: ['#45423c'] } },
-  { id: 'grid', name: 'Squares', size: 24, tile: (c) => `<path d="M0 .5h24M.5 0v24" stroke="${c[0]}" fill="none"/>`, day: { paper: '#fcfdfd', ink: 'dark', c: ['#dfe8ee'] }, night: { paper: '#1b1f23', ink: 'light', c: ['#2e363d'] } },
+  { id: 'grid', name: 'Grid', size: 24, tile: (c) => `<path d="M0 .5h24M.5 0v24" stroke="${c[0]}" fill="none"/>`, day: { paper: '#fcfdfd', ink: 'dark', c: ['#dfe8ee'] }, night: { paper: '#1b1f23', ink: 'light', c: ['#2e363d'] } },
   { id: 'lines', name: 'Lines', size: 30, tile: (c) => `<path d="M0 29.5h30" stroke="${c[0]}" fill="none"/>`, day: { paper: '#fffdf4', ink: 'dark', c: ['#c9dbe8'] }, night: { paper: '#22211c', ink: 'light', c: ['#3b434a'] } },
   { id: 'plain', name: 'Plain', size: 0, day: { paper: '#fdfcfa', ink: 'dark' }, night: { paper: '#1d1c1b', ink: 'light' } },
   { id: 'cork', name: 'Cork', size: 120, tile: specks(2.6), day: { paper: '#d9b083', ink: 'dark', c: ['#c4986a', '#e6c49d'] }, night: { paper: '#7d5f43', ink: 'light', c: ['#6b5038', '#8d6e50'] } },

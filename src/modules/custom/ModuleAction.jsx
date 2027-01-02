@@ -95,7 +95,7 @@ function ActionFrame({ item, host, height, onHeight, onSlow, onFinish, open }) {
   }, [onSlow]);
   useEffect(() => {
     if (phase !== 'failed') return;
-    toast(t("{name} didn't answer. Try again.", { name: item.info.name }));
+    toast(t("{name} didn't respond. Try again.", { name: item.info.name }));
     finish.current();
   }, [phase, toast, item.info.name, finish]);
   const shown = open && height != null;

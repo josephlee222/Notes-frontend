@@ -20,7 +20,7 @@ function fileFrom(blob) {
 
 const HINTS = {
   idle: () => t('Tap the microphone to start'),
-  asking: () => t('Allow the microphone if your browser asks'),
+  asking: () => t('Allow microphone access'),
   recording: () => t('Recording…'),
 };
 
@@ -126,7 +126,7 @@ export default function VoiceDialog({ open, onClose, onSave }) {
           <Stack spacing={2} sx={{ alignItems: 'center', py: 2 }}>
             {state === 'error' && (
               <Typography color="error" align="center">
-                {t("Couldn't use the microphone. Check that the app is allowed to use it.")}
+                {t("Couldn't access microphone. Check its permission.")}
               </Typography>
             )}
             {!ready && (
@@ -179,7 +179,7 @@ export default function VoiceDialog({ open, onClose, onSave }) {
           </Button>
         </DialogActions>
       </Dialog>
-      <Ask open={open && question === 'close'} title={t('Keep this recording?')} text={t("It isn't in the note yet.")} onClose={() => setQuestion(null)}>
+      <Ask open={open && question === 'close'} title={t('Discard recording?')} text={t('Not added to the note yet')} onClose={() => setQuestion(null)}>
         <Button color="inherit" onClick={finish}>
           {t('Discard')}
         </Button>
@@ -187,7 +187,7 @@ export default function VoiceDialog({ open, onClose, onSave }) {
           {t('Add to note')}
         </Button>
       </Ask>
-      <Ask open={open && question === 'again'} title={t('Record again?')} text={t('The recording you have now is deleted.')} onClose={() => setQuestion(null)}>
+      <Ask open={open && question === 'again'} title={t('Record again?')} text={t('The current recording will be deleted.')} onClose={() => setQuestion(null)}>
         <Button color="inherit" onClick={() => setQuestion(null)}>
           {t('Cancel')}
         </Button>

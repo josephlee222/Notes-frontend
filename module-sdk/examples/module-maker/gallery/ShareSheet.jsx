@@ -76,7 +76,7 @@ function ShareSheet({ open, close, what, project, inside }) {
       {shared && <State {...{ there, now }} isSame={at <= shared.at && name === shared.said?.[0]} />}
       {isPrivate(inside) && (
         <>
-          <GroupName sx={{ mt: shared ? 2 : 0, mb: 0.5 }}>{t('Check this first')}</GroupName>
+          <GroupName sx={{ mt: shared ? 2 : 0, mb: 0.5 }}>{t('Review before sharing')}</GroupName>
           <Inside {...{ inside, start, setStart }} />
         </>
       )}
@@ -90,7 +90,7 @@ function State({ there, now, isSame }) {
   if (there.error) {
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Typography variant="body2" color="textSecondary">{trouble(there.error, t("Couldn't load this. Try again."))}</Typography>
+        <Typography variant="body2" color="textSecondary">{trouble(there.error, t("Couldn't load. Try again."))}</Typography>
         <Button size="small" onClick={there.reload} sx={{ flex: 'none', ml: 'auto' }}>{t('Try again')}</Button>
       </Box>
     );
@@ -98,8 +98,8 @@ function State({ there, now, isSame }) {
   if (!now) return <Typography variant="body2">{t('No longer shared')}</Typography>;
   return (
     <>
-      <Typography variant="body2">{[t('Shared on {day}', { day: sharedOn(now) }), copiesText(now), isSame && t('nothing changed since')].filter(Boolean).join(' · ')}</Typography>
-      {now.hidden && <Note>{t("An admin hid this. Others can't see it.")}</Note>}
+      <Typography variant="body2">{[t('Shared on {day}', { day: sharedOn(now) }), copiesText(now), isSame && t('no changes since')].filter(Boolean).join(' · ')}</Typography>
+      {now.hidden && <Note>{t('Hidden by admin. Not visible to others.')}</Note>}
     </>
   );
 }
@@ -109,12 +109,12 @@ function Inside({ inside: { starts, keys, mails, sites, pictures }, start, setSt
   const at = (all, say) => all.map(({ text, where }) => `${say(text)} (${where})`).join(', ');
   return (
     <Rows>
-      {keys.length > 0 && <Row icon={KeyOutlined} color="warning.main" strong="warning.main" title={t('Looks like a password or key')} text={at(keys, few)} />}
+      {keys.length > 0 && <Row icon={KeyOutlined} color="warning.main" strong="warning.main" title={t('Possible password or key')} text={at(keys, few)} />}
       {mails.length > 0 && <Row icon={AlternateEmailRounded} title={t('Email address')} text={at(mails, String)} />}
-      {starts.length > 0 && <Row icon={FormatListBulletedOutlined} title={t('Starting data')} text={starts.map((one) => t('“{name}”: {words}', { name: one.name, words: startWords(one) })).join(' · ')} isOn={start} onChange={setStart} />}
+      {starts.length > 0 && <Row icon={FormatListBulletedOutlined} title={t('Default values')} text={starts.map((one) => t('“{name}”: {words}', { name: one.name, words: startWords(one) })).join(' · ')} isOn={start} onChange={setStart} />}
       {sites.length > 0 && <Row icon={PublicOutlined} title={t('Websites')} text={commas(sites.map((site) => site.replace(/^https:\/\//, '')))} />}
       {pictures.length > 0 && (
-        <Row icon={ImageOutlined} title={t('Pictures')}>
+        <Row icon={ImageOutlined} title={t('Images')}>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
             {pictures.map(({ name, url }) => <Box key={name} component="img" src={url} alt={name} sx={{ width: 64, height: 64, objectFit: 'cover', borderRadius: '10px', bgcolor: 'action.hover' }} />)}
           </Box>

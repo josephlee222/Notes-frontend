@@ -48,7 +48,7 @@ export function RunsAway({ file, there, sx }) {
       }}
     >
       <Box component="span" aria-hidden sx={{ flex: 'none', width: 10, height: 10, borderRadius: '50%', bgcolor: runs({ mode: 'dark' }) }} />
-      <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{isHere ? t('It runs further away') : t('It runs in “{name}”', { name: nameOf(project, away.file) })}</Box>
+      <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{isHere ? t('Running off-screen') : t('Running in “{name}”', { name: nameOf(project, away.file) })}</Box>
       <Button size="small" color="inherit" onClick={go} sx={{ flex: 'none', minWidth: 0, minHeight: 32, px: 1.75, py: 0, borderRadius: '16px', bgcolor: 'rgba(255, 255, 255, 0.16)', '&:hover': { bgcolor: 'rgba(255, 255, 255, 0.24)' }, '&::after': { content: '""', position: 'absolute', inset: '-7px' } }}>{t('Show')}</Button>
     </Box>
   );

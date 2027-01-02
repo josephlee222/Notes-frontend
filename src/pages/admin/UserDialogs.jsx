@@ -33,7 +33,7 @@ function QuotaFields({ value, onChange, wrong, helper, autoFocus }) {
         disabled={value.none}
         onChange={(e) => onChange({ ...value, mb: e.target.value })}
         error={bad}
-        helperText={bad ? t('Enter a number, like 500.') : helper}
+        helperText={bad ? t('Enter a number, e.g. 500.') : helper}
         inputRef={input}
         autoFocus={autoFocus && !value.none}
         autoComplete="off"
@@ -62,7 +62,7 @@ export function QuotaDialog({ user, open, onClose, onDone }) {
   return (
     <ConfirmDialog open={open} onClose={onClose} onGone={onDone} title={t('Storage quota for @{name}', { name: user.username })} action={t('Save')} run={save}>
       <Box sx={{ pt: 1 }}>
-        <QuotaFields value={quota} onChange={setQuota} wrong={wrong} helper={t('Currently using {used}.', { used: formatBytes(user.storage_used || 0) })} autoFocus />
+        <QuotaFields value={quota} onChange={setQuota} wrong={wrong} helper={t('Current usage: {used}', { used: formatBytes(user.storage_used || 0) })} autoFocus />
       </Box>
     </ConfirmDialog>
   );
@@ -87,7 +87,7 @@ export function PasswordDialog({ user, open, onClose, onDone }) {
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         autoComplete="new-password"
-        helperText={user.id === me.id ? t('This signs you out on all devices, this one too.') : t('This signs @{name} out on all devices.', { name: user.username })}
+        helperText={user.id === me.id ? t('Signs you out on all devices, including this one') : t('Signs @{name} out on all devices', { name: user.username })}
         autoFocus
       />
     </ConfirmDialog>
@@ -100,7 +100,7 @@ export function RightsDialog({ user, open, onClose, onDone }) {
   const give = !user.is_admin;
   const save = async () => {
     await Api.updateUser(user.id, { is_admin: give });
-    toast(t(give ? 'Made admin' : 'Admin rights removed'));
+    toast(t(give ? 'Admin rights granted' : 'Admin rights removed'));
     onDone();
   };
   return (
@@ -108,14 +108,14 @@ export function RightsDialog({ user, open, onClose, onDone }) {
       open={open}
       onClose={onClose}
       onGone={onDone}
-      title={give ? t('Make @{name} an admin?', { name: user.username }) : t("Take away @{name}'s admin rights?", { name: user.username })}
+      title={give ? t('Make @{name} an admin?', { name: user.username }) : t('Remove admin rights from @{name}?', { name: user.username })}
       action={t(give ? 'Make admin' : 'Remove admin rights')}
       run={save}
     >
       <Typography color="textSecondary">
         {give
-          ? t('Admins can add and delete accounts, reset passwords, and choose the features and modules for everyone.')
-          : t('Their account and notes stay as they are.')}
+          ? t('Admins can add and delete accounts, reset passwords, and manage features and modules for all users.')
+          : t('The account and notes are kept.')}
       </Typography>
     </ConfirmDialog>
   );
@@ -130,7 +130,7 @@ export function DeleteDialog({ user, open, onClose, onDone }) {
   };
   return (
     <ConfirmDialog open={open} onClose={onClose} onGone={onDone} title={t('Delete @{name}?', { name: user.username })} action={t('Delete')} color="error" run={remove}>
-      <Typography color="textSecondary">{t('This permanently deletes the account and all of its notes.')}</Typography>
+      <Typography color="textSecondary">{t('The account, notes and files will be permanently deleted.')}</Typography>
     </ConfirmDialog>
   );
 }
@@ -153,7 +153,7 @@ export function CreateDialog({ open, onClose, onDone }) {
     return true;
   };
   return (
-    <ConfirmDialog open={open} onClose={onClose} title={t('Create user')} action={t('Create')} disabled={!form.username.trim() || !form.password} run={create}>
+    <ConfirmDialog open={open} onClose={onClose} title={t('New user')} action={t('Create')} disabled={!form.username.trim() || !form.password} run={create}>
       <Stack spacing={2} sx={{ pt: 1 }}>
         <TextField label={t('Username')} required {...field('username')} autoComplete="off" autoFocus />
         <TextField label={t('Display name')} {...field('display_name')} autoComplete="off" slotProps={{ htmlInput: { maxLength: NAME_MAX } }} />

@@ -17,7 +17,7 @@ export default function TrashedNoteDialog({ open, note, left, onClose, onRestore
       bare
       open={open}
       onClose={onClose}
-      title={t('Note in trash')}
+      title={t('Note in Trash')}
       subtitle={left}
       maxWidth="md"
       paperSx={{ bgcolor: paper, ...(!phone && { maxWidth: 760 }), '& .MuiAppBar-root': { bgcolor: 'transparent' }, '& .scrolled': { boxShadow: (theme) => `0 1px 0 ${theme.palette.divider}` } }}

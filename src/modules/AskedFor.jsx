@@ -78,7 +78,7 @@ export default function AskedFor({ modules, online, change }) {
       },
       ({ installed, modules: now }) => {
         const what = { name: asked.name, version: installed.version };
-        return now.find((m) => m.id === installed.id)?.policy === 'off' ? t('{name} {version} installed. Choose who can use it below.', what) : t('{name} {version} is installed', what);
+        return now.find((m) => m.id === installed.id)?.policy === 'off' ? t('{name} {version} installed. Choose who can use it below.', what) : t('{name} {version} installed', what);
       },
     );
     refreshUser().catch(() => {}); // (They may have it on themselves.)
@@ -103,7 +103,7 @@ export default function AskedFor({ modules, online, change }) {
       <Collapse in={there && (online || !!list)} appear={false} unmountOnExit>
         <Box component="section" aria-labelledby={id} aria-busy={!list && !error} sx={{ pb: 4 }}>
           <Typography id={id} variant="subtitle1" component="h2" sx={{ mb: 1, fontWeight: 600 }}>
-            {t('Asked for')}
+            {t('Install requests')}
           </Typography>
           {!list && error && (
             <Alert
@@ -156,7 +156,7 @@ function AskedCard({ asked, disabled, onAsk, onTry }) {
   const version = was && was.version !== asked.version ? t('Version {from} to {to}', { from: was.version, to: asked.version }) : t('Version {version}', { version: asked.version });
   const tryIt = asked.file && (
     <Button key="try" variant="contained" color="primaryContainer" startIcon={<PlayArrowRounded />} onClick={onTry} disabled={disabled} sx={{ mr: { sm: 'auto' } }}>
-      {t('Try it')}
+      {t('Preview')}
     </Button>
   );
   const decline = (
@@ -189,22 +189,22 @@ function AskedCard({ asked, disabled, onAsk, onTry }) {
         </Typography>
       )}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1.5 }}>
-        {asked.permissions.length === 0 && <Chip size="small" variant="outlined" label={t("Doesn't use your notes")} />}
+        {asked.permissions.length === 0 && <Chip size="small" variant="outlined" label={t('No permissions needed')} />}
         {asked.permissions.map((p) => (
           <Chip key={p} size="small" variant="outlined" label={isNew(p) ? t('New: {title}', { ctx: 'permission', title: permissionShort(p) }) : permissionShort(p)} color={isNew(p) ? 'primary' : 'default'} />
         ))}
       </Box>
       {asked.optional.length > 0 && (
         <Typography variant="caption" color="textSecondary" component="div" sx={{ mt: 1 }}>
-          {t('May ask later: {list}', { list: commas(asked.optional.map(permissionShort)) })}
+          {t('Optional: {list}', { list: commas(asked.optional.map(permissionShort)) })}
         </Typography>
       )}
       <Typography variant="caption" color="textSecondary" component="div" sx={{ mt: 1 }}>
-        {t('Shows as: {places}', { places: asked.slots.map(slotText).join(' · ') })}
+        {t('Placement: {places}', { places: asked.slots.map(slotText).join(' · ') })}
       </Typography>
       {!asked.file && (
         <Alert severity="warning" sx={{ mt: 1.5, borderRadius: '12px' }}>
-          {t('Its file is gone. {name} can ask again.', { name: by.name })}
+          {t('File not found. {name} can ask again.', { name: by.name })}
         </Alert>
       )}
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2, ...(phone && { flexWrap: 'wrap', rowGap: 1.25, '& > *': { flex: '1 1 40%' }, '& > .main': { flexBasis: '100%', minHeight: 48 } }) }}>

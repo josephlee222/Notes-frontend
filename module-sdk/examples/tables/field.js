@@ -120,7 +120,7 @@ export function fieldView(app, { plane, sheet }) {
       const { text = '', error } = app.result() || {};
       clearTimeout(quiet);
       says.classList.toggle('waiting', !!error);
-      if (!error) says.textContent = text === '' ? t('Nothing yet') : `= ${text}`;
+      if (!error) says.textContent = text === '' ? t('No result') : `= ${text}`;
       else quiet = setTimeout(() => now && ((says.textContent = troubleText(error)), says.classList.remove('waiting')), says.textContent && !says.classList.contains('waiting') ? 0 : PATIENCE);
       if (error && says.classList.contains('waiting')) says.textContent = '=';
     } else says.textContent = now.hint?.text || '';
@@ -155,7 +155,7 @@ export function fieldView(app, { plane, sheet }) {
       chips.replaceChildren(
         ...[
           area.inputMode === 'decimal' && button('−', { class: 'sign-key', 'aria-label': t('Minus'), onclick: minus }),
-          area.inputMode === 'decimal' && button(t('Calculate'), { icon: CALCULATE, onclick: letters }),
+          area.inputMode === 'decimal' && button(t('Formula'), { icon: CALCULATE, onclick: letters }),
           // (An iPhone's number pad has no keys for these.)
           area.inputMode === 'decimal' && button(t('Next'), { icon: RIGHT, round: true, onclick: () => app.done({ save: true, go: 'tab' }) }),
           area.inputMode === 'decimal' && button(t('Below'), { icon: DOWN, round: true, onclick: () => app.done({ save: true, go: 'down' }) }),

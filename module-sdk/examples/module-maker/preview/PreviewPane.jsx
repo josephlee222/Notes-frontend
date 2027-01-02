@@ -43,8 +43,8 @@ export function PreviewPane({ sx, language, onLanguage }) {
         )}
         <ToolButton {...tool} icon={DarkModeOutlined} label={t('Dark')} on={dark} onClick={() => set({ dark: !dark })} />
         {!onLanguage && <ToolButton {...tool} icon={TranslateOutlined} label={t('Language: {name}', { name: languageName(lang) })} onClick={(e) => openMenu(e, languageItems(preview))} />}
-        <ToolButton {...tool} icon={RefreshRounded} label={t('Start again')} onClick={() => player.again()} />
-        <ToolButton {...tool} icon={OpenInFullRounded} label={t('Try it in full')} onClick={() => setView({ preview: true })} />
+        <ToolButton {...tool} icon={RefreshRounded} label={t('Restart')} onClick={() => player.again()} />
+        <ToolButton {...tool} icon={OpenInFullRounded} label={t('Full preview')} onClick={() => setView({ preview: true })} />
         <ToolButton {...tool} icon={MoreVert} label={t('More')} onClick={(e) => openMenu(e, () => otherItems(preview))} />
       </Box>
       <OwnStrip of={preview} />

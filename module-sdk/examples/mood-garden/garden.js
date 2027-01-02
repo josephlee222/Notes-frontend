@@ -125,7 +125,7 @@ export function createGarden({ onPick, onTurn }) {
     if (spot.plant) spot.button.prepend(spot.plant);
     spot.button.setAttribute(
       'aria-label',
-      commas(isToday && !isLate() && t('Today'), dayName(day, yearOf(today)), entry ? t(moodOf(entry.mood).name) : shown.ready && t('nothing planted'), entry?.words && t('with words')),
+      commas(isToday && !isLate() && t('Today'), dayName(day, yearOf(today)), entry ? t(moodOf(entry.mood).name) : shown.ready && t('no plant'), entry?.words && t('with diary entry')),
     );
   }
 

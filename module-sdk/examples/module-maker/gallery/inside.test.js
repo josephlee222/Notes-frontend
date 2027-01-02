@@ -44,7 +44,7 @@ describe('what may be private', () => {
   });
   it('finds addresses in translations, in titles, in what a new block starts with and in websites', () => {
     const project = withText('Write to me', newProject({ name: 'Water', places: { page: { screens: ['main'], title: 'For a@home.net' }, block: { screens: ['inNote'], template: 'from: b@home.net' } }, words: { ja: { 'Write to me': 'c@home.net まで', Gone: 'd@home.net' } }, network: ['https://e@home.net'] }));
-    expect(insideOf(project).mails).toEqual([['a', 'Page'], ['b', 'Block in a note'], ['c', 'Japanese'], ['e', 'Websites']].map(([one, where]) => ({ text: `${one}@home.net`, where })));
+    expect(insideOf(project).mails).toEqual([['a', 'Page'], ['b', 'Note block'], ['c', 'Japanese'], ['e', 'Websites']].map(([one, where]) => ({ text: `${one}@home.net`, where })));
   });
   it('says what data starts with, where somebody wrote something', () => {
     const project = newProject({

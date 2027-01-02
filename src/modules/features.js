@@ -28,7 +28,7 @@ export function featureRows(list) {
   return out;
 }
 
-const GROUP_LABELS = { organise: msg('Organise'), explore: msg('Explore and publish'), together: msg('Work together'), content: msg('In your notes'), ai: msg('AI apps') };
+const GROUP_LABELS = { organise: msg('Organise'), explore: msg('Explore and publish'), together: msg('Collaboration'), content: msg('Note content'), ai: msg('AI apps') };
 
 /** featureRows() split under headings by category, in CATEGORIES order (a module stays under the module it needs). */
 export function featureGroups(list) {
@@ -51,11 +51,11 @@ export function featureGroups(list) {
 /** One line for the Settings row: what is off. */
 export function featuresSummary(list) {
   const off = (list || []).filter((m) => !m.enabled).map((m) => translated(m).custom?.name || nameOf(m.id));
-  if (!list?.length) return t('Choose which parts of the app you use');
-  if (!off.length) return t('Everything is on');
+  if (!list?.length) return t('Turn features on or off');
+  if (!off.length) return t('All on');
   const [first, second] = off;
-  if (off.length === 1) return t('{name} turned off', { ctx: 'status', name: first });
-  if (off.length === 2) return t('{first}, {second} turned off', { first, second });
-  return tn(off.length - 2, '{first}, {second} and {n} more turned off', '{first}, {second} and {n} more turned off', { first, second });
+  if (off.length === 1) return t('Off: {name}', { ctx: 'status', name: first });
+  if (off.length === 2) return t('Off: {first}, {second}', { first, second });
+  return tn(off.length - 2, 'Off: {first}, {second} and {n} more', 'Off: {first}, {second} and {n} more', { first, second });
 }
 

@@ -23,7 +23,7 @@ function mayChange(w, v, lines) {
 }
 /** What is worked out once, before the loop: 3, data.goal, or kept under a name. lines: what is in the loop. */
 const once = (w, name, v, lines = []) => (isPlain(v) && !mayChange(w, v, lines) ? v : w.first(name, v));
-const empty = (w, block, lines) => !lines.length && w.problem(block, t('Nothing is inside yet.'), 'hint');
+const empty = (w, block, lines) => !lines.length && w.problem(block, t('No blocks inside'), 'hint');
 /** head: how it begins, or (lines) => that, when it matters what is in it. */
 function loop(w, block, head) {
   const lines = w.inLoop(() => w.body(block, 'DO'));
@@ -104,7 +104,7 @@ export const LOGIC = {
     return loop(w, block, `while (${(w.choice(block, 'HOW') === 'until' ? not(is) : is).code})`);
   },
   leave_loop(w, block) {
-    if (!w.handler?.loops) return void w.problem(block, t('This only works inside something that repeats.'));
+    if (!w.handler?.loops) return void w.problem(block, t('Only works in a loop'));
     return `${w.choice(block, 'HOW')};`;
   },
   wait(w, block) {
@@ -126,7 +126,7 @@ export const LOGIC = {
   },
   went_wrong(w, block) {
     const error = w.handler?.errors.at(-1);
-    if (!error) w.problem(block, t('This only says something in “if it fails”.'));
+    if (!error) w.problem(block, t('Only works in “on error”'));
     return error ? w.call('trouble', [error], TEXT) : value("''", TEXT);
   },
 };

@@ -7,7 +7,7 @@ export const isCode = (entry) => entry.kind !== 'topic' && !entry.title;
 /** What an entry is called, in English: 'notes.get', 'part().show', or its title. */
 export const nameOf = (entry) => entry.title || entry.code.replace(/^await /, '').replace(/^part\(name\)\.(\w+).*$/s, 'part().$1').replace(/^([\w.]+)\(.*\)$/s, '$1');
 /** The first sentence: what it does, for lists. Works for a text in Japanese or Chinese, too. */
-export const briefOf = (text) => /^[\s\S]*?(?:[.?!](?=\s|$)|[。？！])/.exec(text)?.[0] || text || '';
+export const briefOf = (text) => /^[\s\S]*?(?:(?<!\be\.g)[.?!](?=\s|$)|[。？！])/.exec(text)?.[0] || text || '';
 /** The same without the signs for links and code, where nothing of it can be pressed. */
 export const unlinked = (text) => text.replace(/\[([^\]]+)\]\([^)\s]+\)/g, '$1');
 

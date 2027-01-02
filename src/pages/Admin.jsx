@@ -50,7 +50,7 @@ export default function Admin({ embedded = false }) {
   };
 
   const loaded = useLoad(!!user?.is_admin, () => Api.listUsers().then((r) => r.users || r), [user, online], {
-    onError: (e) => (e.status === 0 ? t('Managing users needs an internet connection.') : e.message),
+    onError: (e) => (e.status === 0 ? t('Internet connection required') : e.message),
   });
   const users = loaded.data || null;
   const { error, reload: load } = loaded;
@@ -142,7 +142,7 @@ export default function Admin({ embedded = false }) {
               ))}
               {users.length === 0 && (
                 <Typography sx={{ p: 3 }} color="textSecondary">
-                  {t('No users.')}
+                  {t('No users')}
                 </Typography>
               )}
             </List>

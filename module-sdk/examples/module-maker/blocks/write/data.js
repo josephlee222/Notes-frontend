@@ -60,7 +60,7 @@ export const DATA = {
   name(w, block) {
     const name = String(w.field(block, 'USE'));
     const is = w.look(name);
-    if (!is) w.problem(block, name === 'item' ? t('There is no “item” here, only in lists.') : t('There is no “{name}” here.', { name: name || '?' }));
+    if (!is) w.problem(block, name === 'item' ? t('“item” only works in lists') : t('“{name}” is not defined', { name: name || '?' }));
     return is ? value(is.code, is.type, ATOM, { maybe: is.maybe, steady: is.steady }) : value('null', ANY);
   },
   remember(w, block) {
@@ -87,7 +87,7 @@ export const DATA = {
     const to = w.data(block);
     if (!to.data) return null;
     const fields = w.project.data[to.data]?.fields || {};
-    for (const name of block.extraState?.fields || []) if (!fields[name]) w.problem(block, t('“{name}” is not one of its fields any more.', { name }), 'warning');
+    for (const name of block.extraState?.fields || []) if (!fields[name]) w.problem(block, t('Field “{name}” not found', { name }), 'warning');
     const pairs = Object.entries(fields).map(([name, f]) => {
       const kind = typeof f === 'string' ? f : f.kind;
       return [name, block.inputs?.[`FIELD_${name}`] ? asKind(w, typeOfData({ kind }), w.value(block, `FIELD_${name}`)).code : START[kind] || "''"];
@@ -116,7 +116,7 @@ export const DATA = {
     const n = w.value(block, 'N', 'number');
     if (!from.data) return null;
     // (splice(-1, 1) takes the last one away, and there is no number 0.)
-    if (typeof n.literal === 'number') return n.literal >= 1 ? `${from.code}.splice(${before(n).code}, 1);` : void w.problem(block, t('Numbers of a list begin with 1.'), 'warning');
+    if (typeof n.literal === 'number') return n.literal >= 1 ? `${from.code}.splice(${before(n).code}, 1);` : void w.problem(block, t('Item numbers start at 1'), 'warning');
     return `${from.code} = ${from.code}.filter((${w.small('one')}, i) => i !== ${before(n.code.includes('await ') ? w.first('at', n) : n).code});`;
   },
   remove_where(w, block) {
@@ -144,7 +144,7 @@ export const DATA = {
   },
   total(w, block) {
     const list = listIn(w, block);
-    if (list.type?.of?.kind === 'thing') w.problem(block, t('These are things, not numbers. Use the block with a field.'), 'warning');
+    if (list.type?.of?.kind === 'thing') w.problem(block, t("Records aren't numbers. Use the block with a field."), 'warning');
     return w.call(TOTALS[w.choice(block, 'WHAT')], [list.code], NUMBER);
   },
   list(w, block) {

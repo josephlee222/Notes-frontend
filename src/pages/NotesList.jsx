@@ -237,7 +237,7 @@ export default function NotesList({ pane = false, activeId = null }) {
   };
   const inArchive = (archived) => (archived ? { archived, pinned: false } : { archived });
   const onSwipe = (n, action) => {
-    if (action === 'archive') organise([n], inArchive(!n.archived), () => (n.archived ? t('Moved back to notes') : t('Archived')));
+    if (action === 'archive') organise([n], inArchive(!n.archived), () => (n.archived ? t('Unarchived') : t('Archived')));
     else if (!archiveView) organise([n], { pinned: !n.pinned }, () => (n.pinned ? t('Unpinned') : t('Pinned', { ctx: 'done' })));
   };
 
@@ -263,8 +263,8 @@ export default function NotesList({ pane = false, activeId = null }) {
   };
   const trashed = (count, kept) => {
     if (!count) return t('Only the owner can move a shared note to trash');
-    if (!kept) return tn(count, 'Moved {n} note to trash', 'Moved {n} notes to trash');
-    return sentences(tn(count, 'Moved {n} note to trash.', 'Moved {n} notes to trash.'), tn(kept, '{n} shared note was kept.', '{n} shared notes were kept.'));
+    if (!kept) return tn(count, '{n} note moved to trash', '{n} notes moved to trash');
+    return sentences(tn(count, '{n} note moved to trash.', '{n} notes moved to trash.'), tn(kept, '{n} shared note kept.', '{n} shared notes kept.'));
   };
   const allPinned = selecting && picked.every((n) => n.pinned);
   // Labels can be published as a public notebook.
@@ -456,7 +456,7 @@ export default function NotesList({ pane = false, activeId = null }) {
               color="inherit"
               aria-label={allPinned ? t('Unpin selected') : t('Pin selected')}
               onClick={() =>
-                bulk({ pinned: !allPinned }, (count) => (allPinned ? tn(count, 'Unpinned {n} note', 'Unpinned {n} notes') : tn(count, 'Pinned {n} note', 'Pinned {n} notes')))
+                bulk({ pinned: !allPinned }, (count) => (allPinned ? tn(count, '{n} note unpinned', '{n} notes unpinned') : tn(count, '{n} note pinned', '{n} notes pinned')))
               }
             >
               {allPinned ? <PushPinOutlined /> : <PushPin />}
@@ -468,7 +468,7 @@ export default function NotesList({ pane = false, activeId = null }) {
             color="inherit"
             aria-label={archiveView ? t('Unarchive selected') : t('Archive selected')}
             onClick={() =>
-              bulk(inArchive(!archiveView), (count) => (archiveView ? tn(count, 'Unarchived {n} note', 'Unarchived {n} notes') : tn(count, 'Archived {n} note', 'Archived {n} notes')))
+              bulk(inArchive(!archiveView), (count) => (archiveView ? tn(count, '{n} note unarchived', '{n} notes unarchived') : tn(count, '{n} note archived', '{n} notes archived')))
             }
           >
             {archiveView ? <UnarchiveOutlined /> : <ArchiveOutlined />}
@@ -477,7 +477,7 @@ export default function NotesList({ pane = false, activeId = null }) {
         <Tooltip title={t('Move to trash')}>
           <IconButton
             color="inherit"
-            aria-label={t('Delete selected')}
+            aria-label={t('Move selected to trash')}
             onClick={() => bulk(toTrash, trashed)}
           >
             <DeleteOutlined />
@@ -533,7 +533,7 @@ export default function NotesList({ pane = false, activeId = null }) {
         onSave={(color) => {
           setBulkDialog(null);
           if (one) organise([one], { color }, () => t('Colour changed'));
-          else bulk({ color }, (count) => tn(count, 'Coloured {n} note', 'Coloured {n} notes'));
+          else bulk({ color }, (count) => tn(count, '{n} note recoloured', '{n} notes recoloured'));
         }}
       />
       <LabelsDialog
@@ -543,7 +543,7 @@ export default function NotesList({ pane = false, activeId = null }) {
         onSave={({ tags }) => {
           setBulkDialog(null);
           if (one) organise([one], { tags }, () => t('Labels changed'));
-          else if (tags.length) bulk((n) => ({ tags: tags.reduce(addLabel, n.tags || []) }), (count) => tn(count, 'Labelled {n} note', 'Labelled {n} notes'));
+          else if (tags.length) bulk((n) => ({ tags: tags.reduce(addLabel, n.tags || []) }), (count) => tn(count, '{n} note labelled', '{n} notes labelled'));
         }}
       />
       {/* Room below the last card for the + button (64px, 20px from the edge) and the home indicator. */}
@@ -567,7 +567,7 @@ export default function NotesList({ pane = false, activeId = null }) {
           >
             <TouchAppOutlined />
             <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }}>
-              {t('Long-press a note to select it, then pin, archive or label several at once.')}
+              {t('Long-press a note to select multiple notes.')}
             </Typography>
             <Button color="inherit" onClick={dismissTip} sx={{ flexShrink: 0, fontWeight: 600 }}>
               {t('Got it')}
@@ -579,18 +579,18 @@ export default function NotesList({ pane = false, activeId = null }) {
           <EmptyState
             role="alert"
             icon={CloudOffOutlined}
-            title={t("Couldn't load your notes")}
+            title={t("Couldn't load notes")}
             text={
               !online
-                ? t("You're offline. Your notes will appear here once you're back online.")
+                ? t("Offline. Notes load when you're back online.")
                 : syncSummary.kind === 'error'
-                  ? t('Something went wrong on the server. Your notes are safe there and will appear once it recovers.')
-                  : t("Can't connect to the server right now. Your notes are safe there and will appear once it answers.")
+                  ? t('Server error. Your notes are safe and will load when the server is back.')
+                  : t("Can't connect to the server. Your notes are safe and will load when it's back.")
             }
           >
             {online && syncSummary.detail && <ErrorDetails text={syncSummary.detail} />}
             <Button variant="contained" startIcon={<Refresh />} onClick={() => sync()} sx={{ mt: 1 }}>
-              {t('Retry')}
+              {t('Try again')}
             </Button>
           </EmptyState>
         )}

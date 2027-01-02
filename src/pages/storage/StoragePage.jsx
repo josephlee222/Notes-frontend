@@ -94,10 +94,10 @@ function LockedNotice({ user, closed }) {
           )
         }
       >
-        {t("Files in locked notes can't be checked until you unlock them")}
+        {t('Unlock notes to check their files')}
       </Alert>
       <Dialog open={asking && closed > 0} onClose={() => setAsking(false)} aria-labelledby={GATE_TITLE}>
-        <LockGate old={old} title={old ? undefined : t('Unlock your notes')} onUnlock={() => setAsking(false)} />
+        <LockGate old={old} title={old ? undefined : t('Unlock notes')} onUnlock={() => setAsking(false)} />
         <DialogActions>
           <Button color="inherit" onClick={() => setAsking(false)}>
             {t('Cancel')}
@@ -207,7 +207,7 @@ export default function StoragePage() {
     listRef.current?.focus({ preventScroll: true });
   };
   useBackToClose(chosen.length > 0, clear);
-  const ask = () => (online ? setAsked(selected) : toast(t('You are offline.')));
+  const ask = () => (online ? setAsked(selected) : toast(t("You're offline")));
   useWindowListener('keydown', (e) => {
     if (!chosen.length || e.defaultPrevented || e.target.closest?.('[role=dialog], [role=menu]')) return;
     if (e.key === 'Escape') clear();
@@ -265,25 +265,25 @@ export default function StoragePage() {
         {closed > 0 && !none && <LockedNotice user={user} closed={closed} />}
         {files?.length > 0 && (
           <Box sx={{ px: 2, pb: 1 }}>
-            <Box role="group" aria-label={t('Show')} sx={{ display: 'flex', gap: 1 }}>
+            <Box role="group" aria-label={t('Filter')} sx={{ display: 'flex', gap: 1 }}>
               <Filter on={!onlyUnused} onClick={() => show(false)} label={t('All files')} />
               <Filter on={onlyUnused} onClick={() => show(true)} label={unused.length ? t('Not used · {size}', { size: formatBytes(sizeOf(unused)) }) : t('Not used')} />
             </Box>
             {onlyUnused && days > 0 && unused.length > 0 && (
               <Typography variant="body2" color="textSecondary" sx={{ pt: 1 }}>
-                {locked ? t('You have locked notes, so files are only deleted when you delete them here.') : tn(days, 'Files that nothing uses are deleted after {n} day.', 'Files that nothing uses are deleted after {n} days.')}
+                {locked ? t("With locked notes, unused files aren't deleted automatically.") : tn(days, 'Unused files are deleted after {n} day.', 'Unused files are deleted after {n} days.')}
               </Typography>
             )}
           </Box>
         )}
         {!files && !online ? (
           <Empty Icon={CloudOffRounded} title={t("You're offline")}>
-            {t("Your files will appear here once you're back online.")}
+            {t("Files load when you're back online.")}
           </Empty>
         ) : !files && error ? (
           <Empty
             Icon={CloudOffRounded}
-            title={t("Couldn't load your files")}
+            title={t("Couldn't load files")}
             action={
               <Button variant="contained" onClick={reload}>
                 {t('Try again')}
@@ -295,12 +295,12 @@ export default function StoragePage() {
         ) : !files ? (
           <Loading />
         ) : none ? (
-          <Empty Icon={PermMediaOutlined} title={t('No files yet')}>
-            {t('Pictures, recordings and files you add to notes show up here.')}
+          <Empty Icon={PermMediaOutlined} title={t('No files')}>
+            {t('Images, recordings and files in notes appear here.')}
           </Empty>
         ) : !shown.length ? (
           // (With locked notes the notice above says why.)
-          <Empty Icon={TaskAltRounded} title={closed ? t('No unused files found') : t('All your files are in use')} />
+          <Empty Icon={TaskAltRounded} title={closed ? t('No unused files found') : t('All files in use')} />
         ) : (
           <Box ref={rowsRef} component="ul" aria-label={t('Files')} sx={fileListSx}>
             {shown.slice(0, count).map((f, i) => (

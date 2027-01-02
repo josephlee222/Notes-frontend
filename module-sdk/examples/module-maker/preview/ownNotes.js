@@ -31,7 +31,7 @@ export async function tryOwn({ editor, change, store }) {
     await store.useMine({ notes, labels }, editor.project);
     return true;
   } catch (error) {
-    snack(trouble(error, t("Couldn't load this. Try again.")));
+    snack(trouble(error, t("Couldn't load. Try again.")));
     return undefined;
   }
 }

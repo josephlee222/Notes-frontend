@@ -23,7 +23,7 @@ afterEach(() => vi.useRealTimers());
 
 function setUp(props, { tasks = TASKS, around, data, parts = [part('text', 'title', { text: '{title}' })] } = {}) {
   const made = tasks.map(([title, state, more]) => ({ id: title, title, ...(state != null && { state }), ...more }));
-  const it = show({ data: { tasks: made, ...data }, parts: [part('board', 'board', { items: 'tasks', field: 'state', columns: COLUMNS, empty: 'Nothing here', ...props }, parts)], around });
+  const it = show({ data: { tasks: made, ...data }, parts: [part('board', 'board', { items: 'tasks', field: 'state', columns: COLUMNS, empty: 'No cards', ...props }, parts)], around });
   const lanes = () => [...it.el.querySelectorAll('.lane')];
   const cardsIn = (lane) => [...lane.querySelectorAll('.ticket')].filter((card) => !card.inert);
   const words = (card) => card.querySelector('.column').textContent;

@@ -69,7 +69,7 @@ const share = (n) => writeNumber({ n, unit: PERCENT, places: null }, n < 0.0095 
 
 function kindText({ type, stacked }) {
   if (stacked) return type === 'columns' ? t('Stacked column chart') : type === 'bars' ? t('Stacked bar chart') : t('Stacked area chart');
-  return { columns: () => t('Column chart'), bars: () => t('Bar chart'), line: () => t('Line chart'), area: () => t('Area chart'), pie: () => t('Pie chart'), dots: () => t('Dot chart') }[type]();
+  return { columns: () => t('Column chart'), bars: () => t('Bar chart'), line: () => t('Line chart'), area: () => t('Area chart'), pie: () => t('Pie chart'), dots: () => t('Scatter chart') }[type]();
 }
 /** "Rent and Food by Month" */
 function titleOf({ series, x }) {
@@ -85,27 +85,27 @@ function noteText({ code, n, all, name, used, kind }, chart) {
   const labels = words(chart.x.name);
   switch (code) {
     case 'added':
-      return t('Rows with the same label are added together.');
+      return t('Rows summed by label');
     case 'series':
-      return t('Only the first {n} of the {all} columns with numbers are drawn.', { n, all: count(all) });
+      return t('Showing first {n} of {all} number columns', { n, all: count(all) });
     case 'words':
       return used
-        ? t('Dots need numbers or dates to go by, so they go by “{used}” and not by “{name}”.', { used: words(used), name: words(name) })
-        : t('Dots need numbers or dates to go by, so they go by the number of the row and not by “{name}”.', { name: words(name) });
+        ? t('Scatter charts need numbers or dates: using “{used}” instead of “{name}”', { used: words(used), name: words(name) })
+        : t('Scatter charts need numbers or dates: using row numbers instead of “{name}”', { name: words(name) });
     case 'lost':
       return kind === 'date'
-        ? tn(n, '{n} row has no date in “{labels}”, so it isn’t drawn.', '{n} rows have no date in “{labels}”, so they aren’t drawn.', { labels })
-        : tn(n, '{n} row has no number in “{labels}”, so it isn’t drawn.', '{n} rows have no number in “{labels}”, so they aren’t drawn.', { labels });
+        ? tn(n, '{n} row skipped: no date in “{labels}”', '{n} rows skipped: no date in “{labels}”', { labels })
+        : tn(n, '{n} row skipped: no number in “{labels}”', '{n} rows skipped: no number in “{labels}”', { labels });
     case 'unit':
-      return tn(n, '{n} number has another unit than the rest of its column, so it isn’t drawn.', '{n} numbers have another unit than the rest of their column, so they aren’t drawn.');
+      return tn(n, '{n} value skipped: different unit', '{n} values skipped: different unit');
     case 'total':
-      return tn(n, 'The row with the total isn’t drawn.', '{n} rows with totals aren’t drawn.');
+      return tn(n, '{n} row skipped: total', '{n} rows skipped: totals');
     case 'negative':
-      return tn(n, '{n} number is below zero, which a pie can’t show.', '{n} numbers are below zero, which a pie can’t show.');
+      return tn(n, '{n} value skipped: negative', '{n} values skipped: negative');
     case 'stack':
-      return t('Areas with numbers below zero can’t be stacked.');
+      return t('Not stacked: negative values');
     default:
-      return t('There is only room for the first {n} of {all}. A line or an area shows them all.', { n: count(n), all: count(all) });
+      return t('Showing first {n} of {all}; line and area charts show all', { n: count(n), all: count(all) });
   }
 }
 
@@ -682,7 +682,7 @@ export function chartView({ set }) {
     const [, , editable] = given;
     const { series, empty } = chart;
     node.setAttribute('aria-label', t('Chart'));
-    hint.textContent = t('The arrow keys go from point to point.');
+    hint.textContent = t('Use arrow keys to move between points.');
     tune.title = t('Chart settings');
     tune.setAttribute('aria-label', t('Chart settings'));
     strip.node.hidden = !(editable && open);
@@ -697,8 +697,8 @@ export function chartView({ set }) {
     place(head, [colours ? legend : title, editable && tune, given.at(-1)]);
     body.hidden = !!empty;
     nothing.hidden = !empty;
-    if (empty === 'positive') nothing.textContent = t('A pie needs numbers above zero.');
-    else nothing.textContent = editable ? t('Nothing to draw yet. Type some numbers in the table, and they show here.') : t('There are no numbers to draw.');
+    if (empty === 'positive') nothing.textContent = t('No positive values for pie chart');
+    else nothing.textContent = editable ? t('No values. Enter numbers in the table.') : t('No values');
     width = Math.floor(node.clientWidth);
     if (empty || !width) {
       picture = shown = null;
@@ -770,7 +770,7 @@ export function chartView({ set }) {
 
   /** The names of the colours. A press takes one out of the drawing for the moment, or puts it back. */
   function drawLegend(visible) {
-    legend.setAttribute('aria-label', t('Show or hide'));
+    legend.setAttribute('aria-label', t('Legend'));
     for (const ref of keys.keys()) if (!chart.series.some((one) => one.ref === ref)) keys.delete(ref);
     const list = chart.series.map((one) => {
       if (!keys.has(one.ref)) {
@@ -808,7 +808,7 @@ export function chartView({ set }) {
     const kind = `${kindText(drawn)}: ${titleOf(drawn)}.`;
     if (drawn.type === 'pie') {
       const [first] = drawn.parts;
-      return `${kind} ${t('The largest part is {name}, {share}.', { name: partName(drawn, first), share: share(first.share) })}`;
+      return `${kind} ${t('Largest: {name}, {share}.', { name: partName(drawn, first), share: share(first.share) })}`;
     }
     const ends = endsOf(drawn.series);
     if (!ends) return kind;
@@ -844,7 +844,7 @@ export function chartView({ set }) {
     if (speak && moved) {
       spoken = true;
       const rows = told.rows.filter((row) => row.text != null).map((row) => `${row.name}: ${row.text}`);
-      say([told.title, ...(rows.length ? rows : [t('No number')]), told.total && `${t('Total')}: ${told.total}`].filter(Boolean).join(', '));
+      say([told.title, ...(rows.length ? rows : [t('No value')]), told.total && `${t('Total')}: ${told.total}`].filter(Boolean).join(', '));
     }
     return undefined;
   }
@@ -979,7 +979,7 @@ function setup({ id, set }) {
   function draw(next) {
     chart = next;
     node.setAttribute('aria-label', t('Chart settings'));
-    kind.setAttribute('aria-label', t('Kind of chart'));
+    kind.setAttribute('aria-label', t('Chart type'));
     TYPES.forEach((type, i) => {
       const on = type === chart.type;
       kinds[i].setAttribute('aria-checked', String(on));

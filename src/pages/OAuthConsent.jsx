@@ -14,10 +14,10 @@ import { msg, t, tx } from '../i18n';
 import { useLoad } from '../useReset';
 
 const HINT = {
-  'notes:read': msg('Search and read your notes, labels, comments and history'),
-  'notes:write': msg('Create notes, edit them, add comments and set reminders. Every edit saves a version you can restore.'),
-  'notes:trash': msg('Move notes to the trash. You can restore them for 30 days.'),
-  'notes:share': msg('Share notes with people or create public links'),
+  'notes:read': msg('Includes search, labels, comments and version history.'),
+  'notes:write': msg('Includes comments and reminders. Every edit saves a version you can restore.'),
+  'notes:trash': msg('You can restore them for 30 days.'),
+  'notes:share': msg('Includes creating public links.'),
 };
 
 // The address as the browser will call it: xn--… for one whose letters only look like the ones of another.
@@ -57,7 +57,7 @@ function Ask({ info, request }) {
     try {
       const scopes = Object.keys(chosen).filter((s) => chosen[s]);
       const r = await Api.oauthConsent({ request, approve, scopes, label_limit, enable_ai: enableAi });
-      setDone(approve ? t('Connected. Returning you to the app…') : t('Cancelled. Returning you to the app…'));
+      setDone(approve ? t('Connected. Returning to the app…') : t('Cancelled. Returning to the app…'));
       window.location.replace(r.redirect_url);
     } catch (e) {
       setError(e.message);
@@ -72,7 +72,7 @@ function Ask({ info, request }) {
   return (
     <>
       <Typography variant="h5" component="h1" align="center" sx={{ fontWeight: 600, overflowWrap: 'anywhere', textWrap: 'balance' }}>
-        {tx('{name} wants to use your notes', { name: <bdi title={info.client_name}>{shortName(info.client_name)}</bdi> })}
+        {tx('{name} wants to access your notes', { name: <bdi title={info.client_name}>{shortName(info.client_name)}</bdi> })}
       </Typography>
       <Typography align="center" sx={{ mt: 1, overflowWrap: 'anywhere' }}>
         {tx('Signed in as {name}', { name: <b>@{user?.username}</b> })}
@@ -87,26 +87,26 @@ function Ask({ info, request }) {
         <Typography variant="body2" component="span">
           {info.redirect_kind === 'web'
             ? publisher && publisher !== back
-              ? tx("You'll be sent back to {host} (app published by {publisher}).", { host, publisher })
-              : tx("You'll be sent back to {host}.", { host })
+              ? tx('Redirects to {host} (app published by {publisher}).', { host, publisher })
+              : tx('Redirects to {host}.', { host })
             : info.redirect_kind === 'loopback'
-              ? tx('This app runs on your own computer (it returns to {host}). Only continue if you just started connecting it, for example from Claude Code.', { host })
-              : tx('This is an app on your device ({host}). Only continue if you just started connecting it.', { host })}
+              ? tx('This app runs on your computer ({host}). Continue only if you just started this connection, e.g. from Claude Code.', { host })
+              : tx('This app runs on your device ({host}). Continue only if you just started this connection.', { host })}
         </Typography>
       </Alert>
 
-      <Part title={t('It will be able to')}>
+      <Part title={t('Permissions')}>
         <ScopeSwitches scopes={asked.map((s) => s.scope)} chosen={chosen} onChange={setChosen} hints={HINT} disabled={busy} />
       </Part>
       {canLimit && (
-        <Part title={t('Notes it can see')}>
+        <Part title={t('Note access')}>
           <LabelLimit limit={limit} disabled={busy} />
         </Part>
       )}
       <Box sx={{ display: 'flex', gap: 1.25, mt: 2, color: 'text.secondary' }}>
         <LockOutlined fontSize="small" sx={{ mt: '2px' }} />
         <Typography variant="body2">
-          {t("Locked notes stay private: they're encrypted with your PIN or passphrase, so no app can read them. It can't delete notes for good or change your account.")}
+          {t("This app can't read locked notes, permanently delete notes or change your account.")}
         </Typography>
       </Box>
 
@@ -120,7 +120,7 @@ function Ask({ info, request }) {
           <Divider sx={{ my: 2 }} />
           <SwitchRow
             title={t('Allow AI apps')}
-            hint={t('Turn on access for AI apps you connect. You can turn it off any time in Settings.')}
+            hint={t('You can turn this off in Settings.')}
             checked={enableAi}
             onChange={setEnableAi}
             disabled={busy}
@@ -144,7 +144,7 @@ function Ask({ info, request }) {
         </Button>
       </Stack>
       <Typography variant="caption" color="textSecondary" align="center" sx={{ mt: 2, textWrap: 'balance' }}>
-        {t('You can disconnect it any time in Settings › AI apps.')}
+        {t('Disconnect any time in Settings › AI apps.')}
       </Typography>
     </>
   );
@@ -156,15 +156,15 @@ export default function OAuthConsent() {
   // Problems known before asking the server: framed by another site, or an incomplete link.
   const pageError =
     window.top !== window.self
-      ? t('For your safety this page can’t be shown inside another site. Open it in its own tab.')
+      ? t("For security, this page can't be embedded in another site. Open it in its own tab.")
       : !request
-        ? t('This sign-in link is incomplete. Go back to the app and try connecting again.')
+        ? t('Sign-in link incomplete. Connect again from the app.')
         : '';
   const { data: info, error } = useLoad(!pageError, () => Api.oauthRequest(request), [request], {
-    onError: (e) => (e.status === 0 ? t('Connecting an app needs an internet connection.') : e.message),
+    onError: (e) => (e.status === 0 ? t('Internet connection required') : e.message),
   });
   useEffect(() => {
-    document.title = `${t('Connect an app')} - Cloud Notepad`;
+    document.title = `${t('Connect app')} - Cloud Notepad`;
   }, []);
 
   return (

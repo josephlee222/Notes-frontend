@@ -60,24 +60,24 @@ export function OpenDialog({ open, close, file: dropped }) {
       <Sheet
         open={open}
         onClose={() => close()}
-        title={t('“{name}” is here already', { name })}
+        title={t('“{name}” already exists', { name })}
         width={520}
         actions={
           <>
             <Button variant="outlined" disabled={!!busy} loading={busy === 'beside'} onClick={() => take({ beside: true })}>{t('Keep both')}</Button>
-            <Button variant="contained" autoFocus disabled={!!busy} loading={busy === 'over'} onClick={() => take({ over: found.here })}>{t('Replace it')}</Button>
+            <Button variant="contained" autoFocus disabled={!!busy} loading={busy === 'over'} onClick={() => take({ over: found.here })}>{t('Replace')}</Button>
           </>
         }
       >
         <Typography variant="body2" color="textSecondary">
-          {t('Replace it with version {version}? The one here moves to “Earlier versions”.', { version })}
+          {t('Replace it with version {version}? The current one moves to “Version history”.', { version })}
         </Typography>
         <Box aria-live="polite">{wrong && <Alert severity="error" sx={{ mt: 2, borderRadius: '12px' }}>{wrong}</Alert>}</Box>
       </Sheet>
     );
   }
   return (
-    <Sheet open={open} onClose={() => close()} title={t('Open a module')} width={520}>
+    <Sheet open={open} onClose={() => close()} title={t('Import module')} width={520}>
       <Box
         onDragOver={(e) => {
           if (!hasFiles(e)) return;
@@ -99,10 +99,10 @@ export function OpenDialog({ open, close, file: dropped }) {
           {busy ? <CircularProgress size={28} color="inherit" /> : <FileOpenOutlined sx={{ fontSize: 32 }} />}
         </Box>
         <Typography variant="body2" color="textSecondary" sx={{ maxWidth: 360 }}>
-          {t('Choose a zip from the module maker.')}
+          {t('Package (.zip) from the module maker')}
         </Typography>
         <Button variant="contained" disabled={busy} onClick={() => input.current.click()} sx={{ minHeight: 40 }}>
-          {busy ? t('Opening…') : t('Choose a file')}
+          {busy ? t('Importing…') : t('Choose file')}
         </Button>
         <input
           ref={input}

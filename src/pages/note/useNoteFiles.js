@@ -73,8 +73,8 @@ export function useNoteFiles({ id, doc, ready, insert, richEd, textRef, listRef,
     }
     const big = allowed.filter((f) => f.size > MAX_UPLOAD_MB * 1024 * 1024 && !canShrinkType(f.type));
     const max = num(MAX_UPLOAD_MB);
-    if (big.length === 1) toast(t('{name} is too big. Files can be up to {max} MB.', { name: big[0].name, max }));
-    else if (big.length) toast(tn(big.length, '{n} file is too big. Files can be up to {max} MB.', '{n} files are too big. Files can be up to {max} MB.', { max }));
+    if (big.length === 1) toast(t('{name} is too large. Maximum {max} MB.', { name: big[0].name, max }));
+    else if (big.length) toast(tn(big.length, '{n} file is too large. Maximum {max} MB each.', '{n} files are too large. Maximum {max} MB each.', { max }));
     const ok = allowed.filter((f) => !big.includes(f));
     if (ok.length) addUploads(id, ok, { notify: toast });
   };
@@ -84,7 +84,7 @@ export function useNoteFiles({ id, doc, ready, insert, richEd, textRef, listRef,
     remove();
     const after = latest.current.content;
     // By the text, not by a step back: so it also works after typing on, or in the other editor.
-    toast(t('Removed {name}', { name }), { label: t('Undo'), onClick: () => put({ content: rebase(after, before, latest.current.content) }) });
+    toast(t('{name} removed', { name }), { label: t('Undo'), onClick: () => put({ content: rebase(after, before, latest.current.content) }) });
   };
   return { add, takeOut };
 }

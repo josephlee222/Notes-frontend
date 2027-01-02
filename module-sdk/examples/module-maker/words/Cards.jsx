@@ -28,7 +28,7 @@ export function Cards({ project, language, rows, suggestions, filled, act, open 
     ),
   });
   return (
-    <Box role="list" aria-label={t('Words')} onKeyDown={(e) => onKeys(e, reach)} sx={cardsStyle}>
+    <Box role="list" aria-label={t('Translations')} onKeyDown={(e) => onKeys(e, reach)} sx={cardsStyle}>
       {list}
     </Box>
   );

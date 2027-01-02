@@ -20,7 +20,7 @@ function makeColumn(id) {
     more: button(t('More'), { icon: MORE, round: true, class: 'more', 'aria-haspopup': 'menu', 'data-do': 'column' }),
     empty: el('p', { class: 'empty', hidden: true }),
     list: el('ul', { class: 'cards' }),
-    add: button(t('Add a card'), { icon: ADD, class: 'add', 'data-do': 'add' }),
+    add: button(t('Add card'), { icon: ADD, class: 'add', 'data-do': 'add' }),
   };
   const node = el('section', { class: 'column', 'data-column': id }, el('header', null, parts.dot, parts.name, parts.count, parts.more), parts.empty, parts.list, el('div', { class: 'foot' }, parts.add));
   node.parts = parts;
@@ -43,12 +43,12 @@ export function updateColumns(root, end) {
     name.textContent = column.name;
     count.textContent = !loaded ? '' : isFiltering() && visible.length !== ids.length ? `${visible.length} / ${ids.length}` : column.limit ? `${ids.length} / ${column.limit}` : ids.length;
     count.hidden = !loaded;
-    count.title = over ? t('More than the limit of {n}', { n: column.limit }) : '';
+    count.title = over ? t('Limit of {n} exceeded', { n: column.limit }) : '';
     node.classList.toggle('over', over);
     node.classList.toggle('folded', folded);
     node.classList.toggle('finished', !!column.done);
     node.setAttribute('aria-label', column.name);
-    more.setAttribute('aria-label', t('More for {column}', { column: column.name }));
+    more.setAttribute('aria-label', t('Actions for {column}', { column: column.name }));
     list.setAttribute('aria-label', column.name);
     unfold(node, column, folded);
 
@@ -65,7 +65,7 @@ export function updateColumns(root, end) {
     if (loaded || visible.length) place(list, drawn);
     else if (!list.children.length) list.append(...Array.from({ length: 1 + (board.columns.indexOf(column) % 3) }, () => el('li', { class: 'skeleton' })));
     empty.hidden = !loaded || !!visible.length || folded;
-    if (!empty.hidden) empty.textContent = isFiltering() ? (ids.length ? t('No card matches') : t('No cards')) : cards.size || column !== board.columns[0] ? t('No cards') : t('Add the first card below. Each card is a note, so it is in Notes, too.');
+    if (!empty.hidden) empty.textContent = isFiltering() ? (ids.length ? t('No cards found') : t('No cards')) : cards.size || column !== board.columns[0] ? t('No cards') : t('Add a card below. Each card is saved as a note.');
     adding(node, column, add);
   }
   for (const id of columnNodes.keys()) if (!board.columns.some((c) => c.id === id)) columnNodes.delete(id);
@@ -122,8 +122,8 @@ function adding(node, column, add) {
 function newCard({ id }) {
   // (The column may be renamed meanwhile.)
   const column = () => state.board.columns.find((c) => c.id === id);
-  const area = grow(el('textarea', { rows: 2, placeholder: t('What needs doing?'), 'aria-label': t('New card in {column}', { column: column().name }), maxLength: 2000, enterkeyhint: 'done' }));
-  const found = el('ul', { class: 'found', hidden: true, 'aria-label': t('Notes you have') });
+  const area = grow(el('textarea', { rows: 2, placeholder: t('Card text'), 'aria-label': t('New card in {column}', { column: column().name }), maxLength: 2000, enterkeyhint: 'done' }));
+  const found = el('ul', { class: 'found', hidden: true, 'aria-label': t('Existing notes') });
   const root = el('div', { class: 'new' }, area, found, el('p', { class: 'hint' }, t('Enter to add, Shift+Enter for a new line')));
   const end = (focus) => {
     if (state.adding?.column !== id) return;
@@ -185,7 +185,7 @@ function newCard({ id }) {
 export function tail() {
   if (!state.loaded || !roomForColumn()) return [];
   const strays = strayColumns(state.board, [...state.cards.values()]).map((s) =>
-    el('button', { type: 'button', class: 'stray', 'data-do': 'stray', 'data-name': s.name, title: t('Notes have this label, but it isn’t a column yet') }, icon(LABEL), el('span', null, s.name), el('small', null, tn(s.count, '{n} note', '{n} notes'))),
+    el('button', { type: 'button', class: 'stray', 'data-do': 'stray', 'data-name': s.name, title: t('Add label as column') }, icon(LABEL), el('span', null, s.name), el('small', null, tn(s.count, '{n} note', '{n} notes'))),
   );
-  return [...strays, button(t('Add a column'), { icon: ADD, class: 'add-column', 'data-do': 'add-column' })];
+  return [...strays, button(t('Add column'), { icon: ADD, class: 'add-column', 'data-do': 'add-column' })];
 }

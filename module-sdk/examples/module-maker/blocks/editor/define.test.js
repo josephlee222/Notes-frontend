@@ -50,7 +50,7 @@ describe('blocks that grow', () => {
   it('if: one “else if” less takes along what is in it, and the others move up', () => {
     const { put, out } = place();
     const block = put(b('if', { DO0: [b('say', { TEXT: words('A') })], DO1: [b('say', { TEXT: words('B') })], DO2: [b('say', { TEXT: words('C') })], ELSE: [b('back')] }, { extraState: { elseif: 2, else: true } }));
-    press(block, 'Take this part away');
+    press(block, 'Remove branch');
     expect(inputs(block)).toEqual(['IF0', 'DO0', 'IF1', 'DO1', 'ELSE']);
     expect(block.saveExtraState()).toEqual({ elseif: 1, else: true });
     expect(out(block).inputs.DO1.block.inputs.TEXT.block.fields.TEXT).toBe('C');
@@ -59,26 +59,26 @@ describe('blocks that grow', () => {
   it('a list: one more has something in it, one less goes at the end', () => {
     const { put, out } = place();
     const block = put(newBlock('list', at));
-    press(block, 'One more');
+    press(block, 'Add item');
     expect(inputs(block)).toEqual(['ITEM0', 'ITEM1', 'ITEM2']);
     expect(out(block).inputs.ITEM2.shadow.type).toBe('text');
-    press(block, 'One less');
-    press(block, 'One less');
-    press(block, 'One less');
+    press(block, 'Remove item');
+    press(block, 'Remove item');
+    press(block, 'Remove item');
     expect(block.saveExtraState()).toEqual({ items: 0 });
   });
   it('a thing has the fields of the list that it is added to', () => {
     const { put } = place();
     const block = put(newBlock('add_thing', at));
     expect(inputs(block)).toEqual(['FIELD_title', 'FIELD_done', 'FIELD_pages']);
-    press(block, 'Leave this field out', 1);
+    press(block, 'Remove field', 1);
     expect(inputs(block)).toEqual(['FIELD_title', 'FIELD_pages']);
   });
   it('a function that is given something else has other gaps where it is used, and what was in them stays with its name', () => {
     const { ws, world, put } = place();
     const own = put(b('function', { NAME: 'pay', IN0: 'what', IN1: 'much' }, { extraState: { inputs: 2 } }));
     const use = put(b('run', { NAME: 'pay', ARG0: words('tea'), ARG1: n(7) }, { extraState: { inputs: ['what', 'much'] } }));
-    press(own, 'Take this away');
+    press(own, 'Remove parameter');
     world.project = { ...at.project, logic: { ...at.project.logic, main: { use: 'blocks', blocks: Blockly.serialization.workspaces.save(ws) } } };
     GROWS.given.match(use);
     expect(use.saveExtraState()).toEqual({ inputs: ['much'] });

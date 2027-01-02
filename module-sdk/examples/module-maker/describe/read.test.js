@@ -98,17 +98,17 @@ describe('an answer that is a little wrong', () => {
   it('tells of all that is left out', () => {
     const found = made([{ type: 'map', name: 'where', parts: [{ type: 'text', name: 'inside' }] }, { type: 'button', name: 'add', onPress: 'add()', look: 'fancy', icon: 'Zzzz' }, { type: 'text', name: 'words', text: { a: 1 }, parts: [{ type: 'text', name: 'under' }] }], '', { color: 'green', places: { page: ['main'], watch: ['main'] }, network: ['https://example.com'], data: { odd: { kind: 'matrix' }, many: { kind: 'number', start: 'four' } } });
     expect(notes(found)).toEqual([
-      '(hint) module.json color: “color” can\'t be “green”',
-      'module.json places: No place “watch”',
-      '(hint) module.json network: It uses https://example.com. Allow it in Details, Websites.',
-      'module.json odd: “odd” can\'t be “matrix”',
-      'module.json many: “many” can\'t begin with “four”',
-      'main.json where: No kind of part “map”',
+      '(hint) module.json color: Invalid value for “color”: “green”',
+      'module.json places: Unknown placement “watch”',
+      '(hint) module.json network: Uses https://example.com. Allow it in Details › Websites.',
+      'module.json odd: Invalid data type for “odd”: “matrix”',
+      'module.json many: Invalid default value for “many”: “four”',
+      'main.json where: Unknown component “map”',
       'main.json add: “button” has no “onPress”',
-      'main.json add: “look” can\'t be “fancy”',
-      '(hint) main.json add: No icon “Zzzz”',
-      'main.json words: “text” can\'t be “{"a":1}”',
-      'main.json words: “text” can\'t hold parts. They are below it now.',
+      'main.json add: Invalid value for “look”: “fancy”',
+      '(hint) main.json add: Icon “Zzzz” not found',
+      'main.json words: Invalid value for “text”: “{"a":1}”',
+      "main.json words: “text” can't contain components. Moved below it.",
     ].sort((a, b) => notes(found).indexOf(a) - notes(found).indexOf(b)));
     expect(parts(found).map(({ name }) => name)).toEqual(['inside', 'add', 'words', 'under']);
     expect(found.project.network).toEqual([]);
@@ -128,7 +128,7 @@ describe('names', () => {
     expect(parts(found, 'other').map(({ name }) => name)).toEqual(['add2', 'add3']);
     expect(found.project.logic.main.text).toContain("when.pressed('add',");
     expect(found.project.logic.other.text).toContain("when.pressed('add2', () => part('add2').hide())");
-    expect(notes(found)).toEqual(['other.json add: “add” was there twice. One is “add3” now.']);
+    expect(notes(found)).toEqual(['other.json add: Duplicate name “add”. One renamed to “add3”.']);
   });
   it('can be used in sums and code', () => {
     const found = projectFrom(
@@ -218,7 +218,7 @@ describe('nobody is harmed by an answer', () => {
     expect(projectFrom({ 'main.json': deep }, {}).project.screens.main).toBeTruthy();
     expect(projectFrom({ 'main.json': `{"parts":${'[{"type":"row","parts":'.repeat(2000)}[]${'}]'.repeat(2000)}}` }, {}).project.screens.main).toBeTruthy();
     expect(projectFrom({ 'main.json': '{"title":"x"}', 'main.js': `${'('.repeat(20000)}` }, {}).project.logic.main.use).toBe('code');
-    expect(notes(projectFrom({ 'kit.js': 'export const when = 1;', 'page.js': 'x', 'app.css': 'b{}', 'week.js': 'const week = 1;', 'gone.js': "when.opens(() => {" }, {}))).toEqual(['kit.js : Left out: the module makes this file itself', 'page.js : Left out: the module makes this file itself', 'gone.js : There is no screen called “gone”']);
+    expect(notes(projectFrom({ 'kit.js': 'export const when = 1;', 'page.js': 'x', 'app.css': 'b{}', 'week.js': 'const week = 1;', 'gone.js': "when.opens(() => {" }, {}))).toEqual(['kit.js : Skipped: generated automatically', 'page.js : Skipped: generated automatically', 'gone.js : Screen “gone” not found']);
   });
   it('that stops in the middle', () => {
     for (let at = 100; at < WATER.length; at += 97) {
@@ -228,7 +228,7 @@ describe('nobody is harmed by an answer', () => {
     }
     const { files: some } = filesIn(WATER.slice(0, WATER.indexOf('"type": "chart"')));
     const found = projectFrom(some, { icons: ICONS, languages: ['en'] });
-    expect(notes(found)).toEqual(['main.json : This file is cut off']);
+    expect(notes(found)).toEqual(['main.json : File incomplete']);
     expect(parts(found).length).toBeGreaterThan(2);
   });
 });

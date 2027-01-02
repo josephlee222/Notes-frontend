@@ -70,7 +70,7 @@ function NoteLink({ to, onOpen, children }) {
     onOpen(title);
   };
   return (
-    <a href="#" title={t('Open "{title}"', { title })} onClick={open} style={LINK}>
+    <a href="#" title={t('Open “{title}”', { title })} onClick={open} style={LINK}>
       {children}
     </a>
   );

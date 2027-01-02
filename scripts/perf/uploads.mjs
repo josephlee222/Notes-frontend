@@ -198,7 +198,7 @@ await card.waitFor();
 await page.evaluate(() => history.back());
 const added = await waitFor(async () => (await content(n.id)).includes('leave.zip'));
 check(!!added, 'file added after the note was closed');
-const toast = await page.getByText(/^Added a file to/).isVisible().catch(() => false);
+const toast = await page.getByText(/^File added to/).isVisible().catch(() => false);
 check(toast, 'says where the file went');
 
 // 4. Cancel stops an upload and nothing is added.

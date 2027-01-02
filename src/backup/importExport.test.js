@@ -192,9 +192,9 @@ describe('an account that moves', () => {
     const before = await shown();
     const { blob } = await exportNotes({ signal });
     signIn('ben');
-    refuse = Object.assign(new Error('Your storage is full'), { status: 413 });
+    refuse = Object.assign(new Error('Storage full'), { status: 413 });
     const first = await bring(blob);
-    expect(first).toMatchObject({ notes: 9, files: 0, noFileWhy: 'Your storage is full' });
+    expect(first).toMatchObject({ notes: 9, files: 0, noFileWhy: 'Storage full' });
     expect(first.noFile.sort()).toEqual(['files/Trip (1).png', 'files/memo.webm', 'files/計画.pdf']);
     refuse = null;
     expect(await bring(blob)).toMatchObject({ notes: 0, files: 3, here: 9, noFile: [] });
@@ -261,7 +261,7 @@ describe('an account that moves', () => {
   it('a device that has no notes yet doesn’t make an empty export', async () => {
     expect(await exportNotes({ signal })).toMatchObject({ notes: 0 }); // an account without any
     since = undefined;
-    await expect(exportNotes({ signal })).rejects.toThrow("Couldn't load your notes");
+    await expect(exportNotes({ signal })).rejects.toThrow("Couldn't load notes");
     add({ title: 'Written here', dirty: true });
     expect(await exportNotes({ signal })).toMatchObject({ notes: 1 });
   });

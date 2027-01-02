@@ -76,9 +76,9 @@ export function SumInput({ label, help, value, onChange, mode = 'sum', project, 
       [
         ...fitting.map((n) => ({ label: n.name, icon: iconOfData(n.kind), onPick: () => putIn(n.name) })),
         fitting.length > 0 && { divider: true },
-        { label: t('New data…'), icon: AddRounded, onPick: async () => { const name = await editData(open, suits); if (name) putIn(name); } },
+        { label: t('New variable…'), icon: AddRounded, onPick: async () => { const name = await editData(open, suits); if (name) putIn(name); } },
       ],
-      { label: t('Put data in') },
+      { label: t('Insert variable') },
     );
   };
   // (What a new one is at first, by where it goes.)
@@ -107,13 +107,13 @@ export function SumInput({ label, help, value, onChange, mode = 'sum', project, 
   };
   const wrong = useMemo(() => wrongIn(text, { mode, names }), [text, mode, names]);
   const now = useMemo(() => (wrong || note || isPlain(text) ? '' : valueNow(text, mode, valuesAt(project, { around, items, screen }))), [wrong, note, text, mode, project, around, items, screen]);
-  const says = now?.count != null ? tn(now.count, '= {n} thing', '= {n} things') : now?.yes != null ? (now.yes ? t('Now: yes') : t('Now: no')) : now && `= ${now}`;
+  const says = now?.count != null ? tn(now.count, '= {n} item', '= {n} items') : now?.yes != null ? (now.yes ? t('= Yes') : t('= No')) : now && `= ${now}`;
   // (Not while the next name is being written: it would be wrong with every letter.)
   const missing = wrong && missingIn(text, { mode, names });
   const error = wrong && !(focused && isOpen) && (
     <>
       {t(...wrong)}
-      {missing && <Link component="button" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => make(missing)} sx={{ ml: 1, font: 'inherit', fontWeight: 600, verticalAlign: 'baseline', '@media (pointer: coarse)': { py: 1, my: -1 } }}>{t('Make it')}</Link>}
+      {missing && <Link component="button" type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => make(missing)} sx={{ ml: 1, font: 'inherit', fontWeight: 600, verticalAlign: 'baseline', '@media (pointer: coarse)': { py: 1, my: -1 } }}>{t('Create variable')}</Link>}
     </>
   );
   return (
@@ -122,8 +122,8 @@ export function SumInput({ label, help, value, onChange, mode = 'sum', project, 
         label={label}
         help={help}
         end={
-          <Tooltip title={t('Put data in')}>
-            <IconButton size="small" aria-label={t('Put data in')} onMouseDown={(e) => e.preventDefault()} onClick={insert} sx={{ minWidth: 32, minHeight: 32, my: '-4px', mr: '-6px', color: 'text.secondary', '@media (pointer: coarse)': { minWidth: 44, minHeight: 40, my: '-8px' } }}>
+          <Tooltip title={t('Insert variable')}>
+            <IconButton size="small" aria-label={t('Insert variable')} onMouseDown={(e) => e.preventDefault()} onClick={insert} sx={{ minWidth: 32, minHeight: 32, my: '-4px', mr: '-6px', color: 'text.secondary', '@media (pointer: coarse)': { minWidth: 44, minHeight: 40, my: '-8px' } }}>
               <DataObjectRounded sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
@@ -188,7 +188,7 @@ export function SumInput({ label, help, value, onChange, mode = 'sum', project, 
 function Menu({ id, items, at, take, project, context }) {
   const get = valuesAt(project, context);
   return (
-    <Paper id={`${id}-menu`} role="listbox" aria-label={t('What could come next')} elevation={8} onMouseDown={(e) => e.preventDefault()} sx={{ width: 284, maxWidth: 'calc(100vw - 24px)', maxHeight: 'min(272px, 40vh)', overflowY: 'auto', overscrollBehavior: 'contain', borderRadius: '14px', p: 0.75 }}>
+    <Paper id={`${id}-menu`} role="listbox" aria-label={t('Autocomplete')} elevation={8} onMouseDown={(e) => e.preventDefault()} sx={{ width: 284, maxWidth: 'calc(100vw - 24px)', maxHeight: 'min(272px, 40vh)', overflowY: 'auto', overscrollBehavior: 'contain', borderRadius: '14px', p: 0.75 }}>
       {items.map((item, i) => (
         <Row key={`${item.kind} ${item.text}`} id={`${id}-${i}`} item={item} on={i === at} onPick={() => take(item)} now={item.kind === 'name' ? short(valueNow(item.text, 'sum', get)) : ''} />
       ))}
@@ -208,7 +208,7 @@ const Row = ({ id, item, on, onPick, now }) => (
   >
     {item.kind !== 'sign' && <Icon of={item.kind === 'new' ? AddRounded : item.kind === 'function' ? FunctionsRounded : iconOfData(item.of)} sx={{ fontSize: 18, color: 'text.secondary', flex: 'none' }} />}
     <Box sx={{ flex: 1, minWidth: 0 }}>
-      <Box component="span" sx={{ ...(item.kind === 'new' ? { fontSize: '0.875rem' } : { fontFamily: 'var(--mono)', fontSize: '0.8125rem' }), fontWeight: 600, overflowWrap: 'anywhere' }}>{item.kind === 'new' ? t('New data…') : item.kind === 'function' ? item.call : item.text}</Box>
+      <Box component="span" sx={{ ...(item.kind === 'new' ? { fontSize: '0.875rem' } : { fontFamily: 'var(--mono)', fontSize: '0.8125rem' }), fontWeight: 600, overflowWrap: 'anywhere' }}>{item.kind === 'new' ? t('New variable…') : item.kind === 'function' ? item.call : item.text}</Box>
       {item.about && <Typography variant="caption" color="textSecondary" sx={{ display: item.kind === 'sign' ? 'inline' : 'block', ml: item.kind === 'sign' ? 1.5 : 0, lineHeight: 1.35 }}>{t(item.about)}</Typography>}
     </Box>
     {now && <Typography variant="caption" color="textSecondary" noWrap sx={{ maxWidth: 110 }}>{now}</Typography>}

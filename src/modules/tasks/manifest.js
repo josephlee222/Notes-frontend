@@ -5,7 +5,7 @@ import { defineModule } from '../defineModule';
 export default defineModule({
   id: 'tasks',
   name: msg('Tasks'),
-  summary: msg('Checklist items from every note in one list, with due dates'),
+  summary: msg('View checklist items from all notes, with due dates'),
   Icon: TaskAltRounded,
   category: 'organise',
   enhances: ['calendar'],

@@ -34,7 +34,7 @@ const asTyped = (text) => text.trim();
 export function Asking({ open, close, title, ok, value = '', taken = [], multiline, clean = multiline ? asTyped : inOneLine, check = () => '', label = t('Name'), helperText, ...field }) {
   const [text, setText] = useState(value);
   const made = clean(text);
-  const wrong = !made ? '' : made !== value && taken.some((name) => name.toLowerCase() === made.toLowerCase()) ? t('There is one with this name already') : check(made);
+  const wrong = !made ? '' : made !== value && taken.some((name) => name.toLowerCase() === made.toLowerCase()) ? t('Name already in use') : check(made);
   const fine = !!made && !wrong;
   const done = () => fine && close(made);
   return (

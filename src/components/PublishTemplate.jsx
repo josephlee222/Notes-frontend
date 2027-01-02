@@ -17,20 +17,20 @@ export default function PublishTemplate({ template, open, onClose }) {
     try {
       // Without its labels: the dialog doesn't show them, and how people sort their notes is private.
       await Api.publish({ ...form, content: template.content, color: template.color || null });
-      toast(t('Published to the marketplace'));
+      toast(t('Template published'));
       onClose();
     } catch (e) {
-      toast(e.status === 0 ? t('Publishing needs an internet connection') : e.message);
+      toast(e.status === 0 ? t('Internet connection required') : e.message);
     }
     setBusy(false);
   };
   return (
     <Dialog open={open} onClose={() => busy || onClose()} fullWidth maxWidth="xs">
-      <DialogTitle>{t('Publish to the marketplace')}</DialogTitle>
+      <DialogTitle>{t('Publish to marketplace')}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <Typography variant="body2" color="textSecondary">
-            {t('Everyone using Cloud Notepad will be able to see and copy this template. Your display name is shown as the author.')}
+            {t('All Cloud Notepad users can see and copy this template. Your display name is shown as author.')}
           </Typography>
           <TextField label={t('Title')} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
           <TextField label={t('Description')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} multiline minRows={2} />

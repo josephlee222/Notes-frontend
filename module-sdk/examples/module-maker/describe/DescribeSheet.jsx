@@ -14,34 +14,34 @@ import { Wish } from './Wish.jsx';
 
 /** What it needs: const talk = await begin(). */
 export const begin = () => talkOf(null, { places: ['page'], languages: [language()] });
-const examples = () => [t('Water tracker with a chart'), t('Packing list for trips'), t('Who pays next'), t('Flash cards from my notes'), t('Reading timer with a log')];
+const examples = () => [t('Water tracker with a chart'), t('Packing list for trips'), t('Who pays next'), t('Flashcards from my notes'), t('Reading timer with a log')];
 
 export function DescribeSheet({ open, close, talk }) {
   const { wish, places, languages } = useTalk(talk);
 
   async function take({ project, problems }) {
     const isBroken = problems.some(({ level }) => level === 'error');
-    if (isBroken && !(await confirm({ title: t("It doesn't run yet"), text: t('Open it anyway?'), ok: t('Open it') }))) return;
+    if (isBroken && !(await confirm({ title: t('Module has errors'), text: t('Create anyway?'), ok: t('Create module') }))) return;
     try {
       const key = await createFrom(project, freeTitle(project.name, namesNow()));
       talk.end();
       close(key);
     } catch (e) {
-      snack(trouble(e, t("Couldn't create it. Try again.")));
+      snack(trouble(e, t("Couldn't create module. Try again.")));
     }
   }
   return (
     <TalkSheet
       {...{ open, close, talk, take }}
-      title={t('Describe it')}
-      first={t('Copy the request.')}
+      title={t('Create with AI')}
+      first={t('Copy the prompt.')}
       canAsk={!!wish.trim()}
       requestOf={({ newRequest }, state) => newRequest(state)}
       shows={(answer) => <Came answer={answer} />}
-      takes={t('Open it')}
+      takes={t('Create module')}
     >
-      <Wish label={t('What should it do?')} examples={examples()} value={wish} onChange={(text) => talk.set({ wish: text })} />
-      <Several label={t('Where it shows')} options={PLACES.map(({ id, name }) => ({ id, name: t(name) }))} value={places} onChange={(now) => talk.set({ places: PLACES.map(({ id }) => id).filter((id) => now.includes(id)) })} />
+      <Wish label={t('Module description')} examples={examples()} value={wish} onChange={(text) => talk.set({ wish: text })} />
+      <Several label={t('Placement')} options={PLACES.map(({ id, name }) => ({ id, name: t(name) }))} value={places} onChange={(now) => talk.set({ places: PLACES.map(({ id }) => id).filter((id) => now.includes(id)) })} />
       <Several langs label={t('Languages')} options={LANGUAGES.map((id) => ({ id, name: languageName(id), sx: written(id) }))} value={languages} onChange={(now) => talk.set({ languages: now })} />
     </TalkSheet>
   );

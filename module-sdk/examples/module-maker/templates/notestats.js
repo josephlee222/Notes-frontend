@@ -6,17 +6,17 @@ import { icon, inWords } from './written.js';
 
 const WORDS = inWords(
   ['Note statistics', 'ノートの統計', '笔记统计', '筆記統計'],
-  ['Words, characters, tasks and headings of a note', 'ノートの単語数、文字数、タスク、見出しがわかります', '笔记的词数、字符数、任务和标题', '筆記的字詞數、字元數、任務和標題'],
+  ['Word, character and task counts', '単語数、文字数、タスク数', '词数、字符数和任务数', '字詞數、字元數和任務數'],
   ['Statistics', '統計', '统计', '統計'],
   ['Count words', '単語数を数える', '字数统计', '字數統計'],
   ['Words', '単語数', '词数', '字詞數'],
   ['Characters', '文字数', '字符数', '字元數'],
-  ['To read', '読む時間', '阅读时间', '閱讀時間'],
+  ['Reading time', '読了時間', '阅读时间', '閱讀時間'],
   ['Tasks', 'タスク', '任务', '任務'],
   ['{done} of {tasks} done', '{tasks}件中{done}件完了', '已完成 {done} 项，共 {tasks} 项', '已完成 {done} 項，共 {tasks} 項'],
   ['Headings', '見出し', '标题', '標題'],
-  ['Nothing is written in this note yet.', 'このノートにはまだ何も書かれていません。', '这条笔记还没有内容。', '這則筆記還沒有內容。'],
-  ['This note is locked, so nothing can be counted.', 'このノートはロックされているため、数えられません。', '这条笔记已锁定，无法统计。', '這則筆記已鎖定，無法統計。'],
+  ['Note is empty', 'ノートは空です', '笔记为空', '筆記是空的'],
+  ['Locked notes not supported', 'ロックされたノートには対応していません', '不支持已锁定的笔记', '不支援已鎖定的筆記'],
   ['{characters} characters, {amount(minutes, "minute")} to read', '{characters}文字、読む時間は{amount(minutes, "minute")}', '{characters} 个字符，阅读需 {amount(minutes, "minute")}', '{characters} 個字元，閱讀需要 {amount(minutes, "minute")}'],
   ['Copy', 'コピー', '复制', '複製'],
   ['{wordCount} words, {characters} characters', '{wordCount}単語、{characters}文字', '{wordCount} 个词，{characters} 个字符', '{wordCount} 個字詞，{characters} 個字元'],
@@ -105,15 +105,15 @@ const beside = {
   title: '',
   bar: [],
   parts: [
-    part('text', 'locked', { text: 'This note is locked, so nothing can be counted.', look: 'quiet', showWhen: 'note.locked' }),
-    part('text', 'nothing', { text: 'Nothing is written in this note yet.', look: 'quiet', showWhen: 'not note.locked and not characters' }),
+    part('text', 'locked', { text: 'Locked notes not supported', look: 'quiet', showWhen: 'note.locked' }),
+    part('text', 'nothing', { text: 'Note is empty', look: 'quiet', showWhen: 'not note.locked and not characters' }),
     part('card', 'wordsCard', { look: 'filled', gap: 'none', showWhen: 'characters' }, [
       part('text', 'wordsNumber', { text: '{wordCount}', look: 'huge', align: 'center' }),
       part('text', 'wordsLabel', { text: 'Words', align: 'center' }),
     ]),
     part('row', 'more', { wrap: false, showWhen: 'characters' }, [
       number('characters', '{characters}', 'Characters'),
-      number('minutes', '{amount(minutes, "minute")}', 'To read'),
+      number('minutes', '{amount(minutes, "minute")}', 'Reading time'),
     ]),
     part('card', 'tasksCard', { showWhen: 'tasks' }, [
       part('heading', 'tasksTitle', { text: 'Tasks', size: 'small' }),
@@ -129,7 +129,7 @@ const inWindow = {
   title: '',
   bar: [],
   parts: [
-    part('text', 'lockedHere', { text: 'This note is locked, so nothing can be counted.', look: 'quiet', showWhen: 'note.locked' }),
+    part('text', 'lockedHere', { text: 'Locked notes not supported', look: 'quiet', showWhen: 'note.locked' }),
     part('column', 'result', { align: 'center', showWhen: 'not note.locked' }, [
       part('text', 'bigLabel', { text: 'Words', look: 'quiet' }),
       part('text', 'big', { text: '{wordCount}', look: 'huge' }),
@@ -143,7 +143,7 @@ export default function notestats() {
   const count = { kind: 'number', start: 0, keep: 'open' };
   const project = newProject({
     name: 'Note statistics',
-    summary: 'Words, characters, tasks and headings of a note',
+    summary: 'Word, character and task counts',
     color: '#00838f',
     icon: icon('Insights'),
     words: WORDS,

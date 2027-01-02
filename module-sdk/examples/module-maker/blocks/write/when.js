@@ -4,7 +4,7 @@ import { quote } from '../../model/print.js';
 import { ANY, itemOf, TEXT, typeOfData, valueOf } from '../types.js';
 import { indent, marked } from './tools.js';
 
-const nothingYet = (w, block) => w.problem(block, t('Put blocks under it.'), 'hint');
+const nothingYet = (w, block) => w.problem(block, t('No blocks below'), 'hint');
 
 /** when.pressed('add', (item) => { … }); names: what the function is given, in this order: [[name, type]]. */
 function handler(w, block, head, names = []) {
@@ -24,7 +24,7 @@ export const WHEN = {
   when_done: (w, block) => handler(w, block, `done(${w.part(block)}, `, withItem(w, block)),
   when_moved: (w, block) => handler(w, block, `moved(${w.part(block)}, `, [['item', itemOf(w.project, w.field(block, 'PART')) || ANY], ['value', TEXT], ['before', TEXT]]),
   when_opens(w, block) {
-    if (w.isShared) w.problem(block, t('There is no screen here. This runs when the module opens.'), 'warning');
+    if (w.isShared) w.problem(block, t('No screen here. Runs when the module opens.'), 'warning');
     return handler(w, block, w.isShared ? 'opens(' : `opens(${quote(w.file)}, `);
   },
   when_starts: (w, block) => handler(w, block, 'opens('),
@@ -34,7 +34,7 @@ export const WHEN = {
   },
   when_new_day(w, block) {
     // (Once a day, in whichever place is opened first: the code of a screen is only there in its own.)
-    if (!w.isShared && Object.values(w.project.places).filter(Boolean).length > 1) w.problem(block, t('Not when another place is opened first that day. Put it under “Shared functions”.'), 'warning');
+    if (!w.isShared && Object.values(w.project.places).filter(Boolean).length > 1) w.problem(block, t('Skipped if another placement opens first that day. Move it to “Shared functions”.'), 'warning');
     return handler(w, block, 'newDay(', [['_', ANY], ['before', { kind: 'day' }]]);
   },
   when_every: (w, block) => handler(w, block, `every(${Math.max(Number(w.field(block, 'N')) || 1, 1)}${UNITS[w.choice(block, 'UNIT')]}, `),
@@ -43,7 +43,7 @@ export const WHEN = {
 
   function(w, block) {
     const name = w.own(w.field(block, 'NAME'), 'myBlock');
-    if (w.written.has(name)) return void w.problem(block, t('There is a block “{name}” already.', { name }));
+    if (w.written.has(name)) return void w.problem(block, t('Duplicate function “{name}”', { name }));
     w.written.add(name);
     const names = inputNames(w, block).map((one) => [one, ANY]);
     const { lines, waits, gives } = w.fn(block.next?.block, names, true);

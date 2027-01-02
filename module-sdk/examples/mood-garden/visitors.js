@@ -7,7 +7,7 @@ export const VISITORS = [
   {
     id: 'butterfly',
     name: 'Butterfly',
-    came: 'A butterfly found your garden',
+    came: 'New visitor: butterfly',
     days: 3,
     at: null, // it flies (garden.js)
     drawing:
@@ -18,7 +18,7 @@ export const VISITORS = [
   {
     id: 'snail',
     name: 'Snail',
-    came: 'A snail moved into your garden',
+    came: 'New visitor: snail',
     days: 7,
     at: { hill: 0.45, x: 0.29 },
     drawing:
@@ -29,7 +29,7 @@ export const VISITORS = [
   {
     id: 'bird',
     name: 'Bird',
-    came: 'A bird likes your garden',
+    came: 'New visitor: bird',
     days: 12,
     at: { hill: 0.2, x: 0.72 },
     drawing:
@@ -40,7 +40,7 @@ export const VISITORS = [
   {
     id: 'hedgehog',
     name: 'Hedgehog',
-    came: 'A hedgehog came to live in your garden',
+    came: 'New visitor: hedgehog',
     days: 18,
     at: { hill: 1, x: 0.57 },
     drawing:
@@ -51,7 +51,7 @@ export const VISITORS = [
   {
     id: 'rabbit',
     name: 'Rabbit',
-    came: 'A rabbit is looking over your hill',
+    came: 'New visitor: rabbit',
     days: 24,
     at: { hill: 0.7, x: 0.86, behind: true },
     drawing:

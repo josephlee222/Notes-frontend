@@ -24,7 +24,7 @@ export function Properties({ end, foot, sx }) {
   const button = bar.find((b) => b.name === selected);
   const at = selected && !button ? findPart(project, selected) : null;
   return (
-    <Box data-properties role="region" aria-label={t('What can be set')} sx={[{ display: 'flex', flexDirection: 'column', gap: 2, px: 2.5, pt: 1, pb: 4 }, sx].flat()}>
+    <Box data-properties role="region" aria-label={t('Properties')} sx={[{ display: 'flex', flexDirection: 'column', gap: 2, px: 2.5, pt: 1, pb: 4 }, sx].flat()}>
       {at ? <PartFields key={selected} at={at} end={end} /> : button ? <BarButtonFields key={selected} button={button} end={end} /> : <ScreenFields key={screen} end={end} />}
       {at && foot}
     </Box>
@@ -48,14 +48,14 @@ export function Head({ icon, title, name, end }) {
 /** Asks for another name of a part. Gives the one it has then. */
 export async function askName({ project, change, setView }, name) {
   const next = await ask({
-    title: t('Name of this part'),
+    title: t('Rename component'),
     ok: t('Save'),
     label: t('Name'),
     value: name,
     taken: partNames(project),
     clean: (text) => (isName(text.trim()) ? text.trim() : text.trim() ? nameFrom(text, '') : ''),
     check: (text) => (isName(text) ? '' : t('Use letters and numbers.')),
-    helperText: t('For blocks and code. Renaming is safe.'),
+    helperText: t('Used in blocks and code. Renaming updates both.'),
   });
   if (!next || next === name) return name;
   change((p) => renamePart(p, name, next));
@@ -69,7 +69,7 @@ function NameTag({ name }) {
     setTimeout(() => document.activeElement === document.body && document.querySelector('[data-name-tag]')?.focus(), 80); // (the properties are new ones now)
   };
   return (
-    <ButtonBase data-name-tag title={t('Name in blocks and code')} aria-label={t('Name in blocks and code: {name}', { name })} onClick={rename} sx={{ borderRadius: '8px', minWidth: 0, maxWidth: '100%', flex: '0 1 auto', '&:hover > *': { bgcolor: 'action.selected', color: 'text.primary' }, '@media (pointer: coarse)': { minHeight: 40, my: -1 } }}>
+    <ButtonBase data-name-tag title={t('Component name')} aria-label={t('Component name: {name}', { name })} onClick={rename} sx={{ borderRadius: '8px', minWidth: 0, maxWidth: '100%', flex: '0 1 auto', '&:hover > *': { bgcolor: 'action.selected', color: 'text.primary' }, '@media (pointer: coarse)': { minHeight: 40, my: -1 } }}>
       <Tag mono sx={{ overflow: 'hidden', textOverflow: 'ellipsis', transition: 'background-color 150ms' }}>{name}</Tag>
     </ButtonBase>
   );
@@ -168,10 +168,10 @@ function ShowWhen({ part }) {
   const words = open && value && inWords(value);
   return (
     <Box>
-      <SwitchRow label={t(prop.name)} note={words ? t(...words) : open ? undefined : t('It always shows')} checked={open} onChange={turn} />
+      <SwitchRow label={t(prop.name)} note={words ? t(...words) : open ? undefined : t('Always visible')} checked={open} onChange={turn} />
       <Collapse in={open} unmountOnExit>
         <Box sx={{ pt: 0.75 }}>
-          <SumInput mode="yes" project={project} around={name} value={value} onChange={(sum) => set(sum, `sum showWhen ${name}`)} inputRef={input} placeholder={t('such as {example}', { example: 'glasses < goal' })} inputProps={{ 'aria-label': t(prop.name) }} />
+          <SumInput mode="yes" project={project} around={name} value={value} onChange={(sum) => set(sum, `sum showWhen ${name}`)} inputRef={input} placeholder={t('e.g. {example}', { example: 'glasses < goal' })} inputProps={{ 'aria-label': t(prop.name) }} />
         </Box>
       </Collapse>
     </Box>

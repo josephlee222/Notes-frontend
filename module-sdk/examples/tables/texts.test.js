@@ -12,7 +12,7 @@ describe('texts', () => {
   it('stand in the code as they are, so that the check finds them', () => {
     const files = readdirSync(import.meta.dirname).filter((f) => f.endsWith('.js') && !/\.test\.js$|^texts-/.test(f));
     const code = files.map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
-    expect(code.match(/(?<![\w.])t\((?!')/g)).toBe(null);
-    expect(code.match(/(?<![\w.])tn\((?![^,]+,\s*'(?:[^'\\]|\\.)*',\s*')/g)).toBe(null);
+    expect(code.match(/(?<![\w.])t\((?!['"])/g)).toBe(null);
+    expect(code.match(/(?<![\w.])tn\((?![^,]+,\s*(?:'(?:[^'\\]|\\.)*'|"[^"]*"),\s*['"])/g)).toBe(null);
   });
 });

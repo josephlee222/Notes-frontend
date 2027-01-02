@@ -23,13 +23,13 @@ export function describe(place, user) {
     case 'comment':
       return { ...note, Icon: ChatBubbleOutlineRounded, more: t('In a comment'), short: t('In a comment') };
     case 'history':
-      return { ...note, Icon: HistoryRounded, more: t('Earlier versions') };
+      return { ...note, Icon: HistoryRounded, more: t('Version history') };
     case 'template':
-      return { Icon: StorefrontOutlined, title: place.title, more: place.mine ? t('Your template on the marketplace') : t('Template on the marketplace'), short: t('Template') };
+      return { Icon: StorefrontOutlined, title: place.title, more: place.mine ? t('Your marketplace template') : t('Marketplace template'), short: t('Template') };
     case 'module':
       return { Icon: ExtensionOutlined, title: customEntry(user, place.id)?.name || place.id, more: t('In a custom module') };
     default:
-      return { Icon: PeopleOutlined, title: t("Someone else's notes"), more: '' };
+      return { Icon: PeopleOutlined, title: t("Other users' notes"), more: '' };
   }
 }
 

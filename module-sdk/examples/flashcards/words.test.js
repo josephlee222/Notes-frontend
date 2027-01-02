@@ -25,12 +25,12 @@ describe('words', () => {
     expect(['fr', 'zh-Hant', 'not a code'].map(languageName)).toEqual(['French', 'Traditional Chinese', 'not a code']);
   });
   it('say why there are no new cards', () => {
-    expect([noneLeft(20), noneLeft(0)]).toEqual(['More new cards tomorrow', 'New cards a day: None']);
+    expect([noneLeft(20), noneLeft(0)]).toEqual(['More new cards tomorrow', 'New cards per day: None']);
   });
   it('explain errors that have a reason', () => {
     speak('en', TEXTS);
-    expect(trouble({ code: 'storage_full' }, 'no')).toContain('no room');
+    expect(trouble({ code: 'storage_full' }, 'no')).toContain('storage full');
     expect(trouble(new Error('x'), 'no')).toBe('no');
-    expect(trouble({ code: 'rate_limited' }, 'no')).toBe('That was a lot at once. Wait a minute.');
+    expect(trouble({ code: 'rate_limited' }, 'no')).toBe('Too many requests. Wait a minute.');
   });
 });

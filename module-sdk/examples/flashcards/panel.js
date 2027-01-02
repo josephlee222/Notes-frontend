@@ -23,7 +23,7 @@ import { list, noneLeft, relative, trouble } from './words.js';
 const root = document.getElementById('root');
 // (hold: drawing makes new buttons.)
 const drawSoon = oncePerFrame(() => draw(), { hold: true });
-const unsaved = () => (store.problem ? trouble(store.problem, t("Your answers aren't saved yet. Trying again…")) : '');
+const unsaved = () => (store.problem ? trouble(store.problem, t('Not saved yet. Retrying…')) : '');
 const store = createStore({
   notes,
   storage,
@@ -83,7 +83,7 @@ async function write(fn) {
     await store.write(deck, fn);
     return true;
   } catch (e) {
-    ui.toast(trouble(e, t("Couldn't add the card. Try again.")));
+    ui.toast(trouble(e, t("Couldn't add card. Try again.")));
     return false;
   } finally {
     saving = null;
@@ -113,7 +113,7 @@ async function begin() {
     study = startStudy(root, { session, store, onExit: leave, ending: () => ({ next: store.counts(mine).next }) });
     study.unsaved(unsaved());
   } catch (e) {
-    ui.toast(trouble(e, t("Couldn't open the cards. Try again.")));
+    ui.toast(trouble(e, t("Couldn't open cards. Try again.")));
   } finally {
     opening = false;
   }
@@ -139,7 +139,7 @@ function draw() {
   if (study) return;
   place(root, [notice.el, ...Object.values(parts)]);
   if (!deck) {
-    place(parts.top, load?.error ? [el('p', { class: 'muted' }, trouble(load.error, t("Couldn't read this note. Trying again…")))] : [0, 1, 2].map(() => el('div', { class: 'skeleton row' })));
+    place(parts.top, load?.error ? [el('p', { class: 'muted' }, trouble(load.error, t("Couldn't read note. Retrying…")))] : [0, 1, 2].map(() => el('div', { class: 'skeleton row' })));
     for (const p of [parts.form, parts.offer, parts.head, parts.cards]) place(p, []);
     return;
   }
@@ -166,8 +166,8 @@ function drawDeck() {
   place(parts.offer, [canWrite() && offer(pairsIn(deck))]);
   place(parts.head, [
     some
-      ? el('header', { class: 'cards-head' }, el('h2', null, tn(deck.cards.length, '{n} card', '{n} cards')), button(t('How to study this deck'), { icon: SETTINGS, round: true, 'data-key': 'settings', onclick: () => deckSettings(store, deck) }))
-      : !canWrite() && el('p', { class: 'muted' }, t('This note has no cards.')),
+      ? el('header', { class: 'cards-head' }, el('h2', null, tn(deck.cards.length, '{n} card', '{n} cards')), button(t('Deck settings'), { icon: SETTINGS, round: true, 'data-key': 'settings', onclick: () => deckSettings(store, deck) }))
+      : !canWrite() && el('p', { class: 'muted' }, t('No cards')),
   ]);
   place(parts.cards, [some && cards.node]);
   cards.draw();
@@ -188,9 +188,9 @@ function offer(pairs) {
   return el(
     'section',
     { class: `offer${parts.offer.firstChild ? '' : ' in'}` }, // (moves in when it first appears)
-    el('p', null, tn(pairs.length, 'This note has a pair that can be a card:', 'This note has {n} pairs that can be cards:')),
+    el('p', null, tn(pairs.length, '{n} possible card found', '{n} possible cards found')),
     el('p', { class: 'muted' }, pairs.slice(0, 3).map((p) => `${p.front} · ${p.back}`).map((line) => el('span', null, line)), pairs.length > 3 && el('span', null, '…')),
-    button(tn(pairs.length, 'Make {n} card', 'Make {n} cards'), { class: 'tonal', disabled: !!saving, 'data-key': 'offer', onclick: () => write((content) => addCards(content, pairs)) }),
+    button(tn(pairs.length, 'Create {n} card', 'Create {n} cards'), { class: 'tonal', disabled: !!saving, 'data-key': 'offer', onclick: () => write((content) => addCards(content, pairs)) }),
   );
 }
 
@@ -208,7 +208,7 @@ function makeForm() {
     'form',
     {
       class: 'add-card',
-      'aria-label': t('Add a card'),
+      'aria-label': t('Add card'),
       novalidate: true,
       onsubmit: async (e) => {
         e.preventDefault();

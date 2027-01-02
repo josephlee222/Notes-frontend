@@ -69,7 +69,7 @@ export function LabelMenu({ anchor, path, onClose, onEdit, colorsOnly }) {
           <ListItemIcon>
             <PushPinOutlined fontSize="small" />
           </ListItemIcon>
-          {pinned ? t('Unpin from sidebar') : t('Pin to sidebar')}
+          {pinned ? t('Unpin label') : t('Pin label')}
         </MenuItem>
       )}
       <Typography variant="caption" color="textSecondary" sx={{ px: 2, pt: 1, display: 'block' }}>
@@ -326,7 +326,7 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
       {tree.size > FIND_FROM && (
         <Box sx={{ mx: 1, mb: 0.5, px: 1.5, minHeight: 40, borderRadius: '20px', border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1, '&:focus-within': { borderColor: 'primary.main' } }}>
           <SearchRounded sx={{ fontSize: 20, color: 'text.secondary' }} />
-          <InputBase value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a label')} sx={{ flex: 1, fontSize: '0.875rem' }} inputProps={{ 'aria-label': t('Find a label') }} onKeyDown={(e) => isEscape(e) && setQ('')} />
+          <InputBase value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search labels')} sx={{ flex: 1, fontSize: '0.875rem' }} inputProps={{ 'aria-label': t('Search labels') }} onKeyDown={(e) => isEscape(e) && setQ('')} />
           {q && (
             <IconButton size="small" aria-label={t('Clear')} onClick={() => setQ('')} sx={{ minWidth: 32, minHeight: 32 }}>
               <Close sx={{ fontSize: 18 }} />
@@ -339,7 +339,7 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
           matches.map((n) => row(n, { depth: 0, onToggle: null, label: n.path.split('/').join(' › ') }))
         ) : (
           <Typography variant="body2" color="textSecondary" sx={{ px: 2.5, py: 1 }}>
-            {t('No label matches "{query}".', { query: q.trim() })}
+            {t('No matching labels')}
           </Typography>
         )
       ) : (
@@ -364,7 +364,7 @@ export default function LabelsSection({ onGo, onEdit, reserve = 720, inPanel = f
           <ListItemIcon>
             <AddRounded />
           </ListItemIcon>
-          <ListItemText primary={t('Create a label')} />
+          <ListItemText primary={t('Create label')} />
         </ListItemButton>
       )}
       <LabelMenu anchor={menu?.el} path={menu?.path} onClose={() => setMenu(null)} onEdit={onEdit} />

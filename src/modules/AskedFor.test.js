@@ -64,7 +64,7 @@ it('keeps what is being written when the connection is gone for a moment', async
     field.dispatchEvent(new Event('input', { bubbles: true }));
   });
   await show(false);
-  expect([names(), button('Try it').disabled]).toEqual([['Water'], true]);
+  expect([names(), button('Preview').disabled]).toEqual([['Water'], true]);
   await show(true);
-  expect([document.querySelector('[role=dialog] textarea') === field, field.value, button('Try it').disabled]).toEqual([true, 'Not before March', false]);
+  expect([document.querySelector('[role=dialog] textarea') === field, field.value, button('Preview').disabled]).toEqual([true, 'Not before March', false]);
 });

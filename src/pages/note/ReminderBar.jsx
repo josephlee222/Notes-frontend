@@ -183,7 +183,7 @@ export default function ReminderBar({ note, rang, setRang, latest, paper }) {
                   setPicking(true);
                 }}
               >
-                {t('Pick a time…')}
+                {t('Custom time…')}
               </MenuItem>
             </Menu>
           </Box>

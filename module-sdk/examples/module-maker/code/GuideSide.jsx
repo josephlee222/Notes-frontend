@@ -35,7 +35,7 @@ export function GuideSide({ at, onGo, onClose, over }) {
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flex: 'none', pl: 2.5, pr: 1, minHeight: 52 }}>
         <Typography component="h2" variant="subtitle2" sx={{ flex: 1, fontWeight: 600 }}>{t('Guide')}</Typography>
-        <ToolButton label={t('Full size')} icon={OpenInFullRounded} onClick={() => setView({ guide: at })} />
+        <ToolButton label={t('Full screen')} icon={OpenInFullRounded} onClick={() => setView({ guide: at })} />
         <ToolButton label={t('Close')} icon={CloseRounded} onClick={onClose} />
       </Box>
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>

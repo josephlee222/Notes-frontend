@@ -80,20 +80,20 @@ export function About({ info, children }) {
     <>
       <Renames info={info} sx={{ mt: 2 }} />
       <Typography variant="body2" component="h3" sx={heading}>
-        {info.permissions.length ? t('It may') : t('It asks for nothing')}
+        {info.permissions.length ? t('Permissions') : t('No permissions needed')}
       </Typography>
       {info.permissions.length > 0 && <Permissions names={info.permissions} before={(p) => was && !was.permissions.includes(p) && t('New since {version}', { version: was.version })} />}
       {optional.length > 0 && (
         <>
           <Typography variant="body2" component="h3" sx={heading}>
-            {t('May ask later')}
+            {t('Optional permissions')}
           </Typography>
           <Chips words={optional.map(permissionShort)} />
         </>
       )}
       {children}
       <Typography variant="body2" component="h3" sx={heading}>
-        {t('Where it shows')}
+        {t('Placement')}
       </Typography>
       {/* (A page that is called what the module is needs no name here.) */}
       <Chips words={info.slots.map((s) => slotText(s.type === 'page' && s.title === info.name ? { ...s, title: '' } : s))} />

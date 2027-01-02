@@ -19,16 +19,16 @@ describe('what is wrong', () => {
     const { wrong, problems, notes } = await of(bad);
     const line = filesIn(bad).files['main.js'].split('\n').findIndex((one) => one.includes('cheerd')) + 1;
     expect(wrong).toBe(`These things are wrong in your last answer:
-- module.json, "unused": “unused” can't be “matrix”
-- main.json, "${notes.find(({ text }) => /compass/.test(text)).where}": No kind of part “compass”
-- main.json, "weekChart": Numbers: There is no data called “weeks”
-- main.js, line ${line}, \`data.cheerd = true;\`: There is no data called “cheerd”
+- module.json, "unused": Invalid data type for “unused”: “matrix”
+- main.json, "${notes.find(({ text }) => /compass/.test(text)).where}": Unknown component “compass”
+- main.json, "weekChart": Numbers: Variable “weeks” not found
+- main.js, line ${line}, \`data.cheerd = true;\`: Variable “cheerd” not found
 Put them right. Answer only with the files that change, each of them whole, in one code block as before, with === end === at the end. To delete a file: === delete NAME.js ===`);
     expect(problems.map(({ level }) => level)).toEqual([...problems.map(({ level }) => level)].sort((a, b) => ['error', 'warning', 'hint'].indexOf(a) - ['error', 'warning', 'hint'].indexOf(b)));
     // (The file that it wrote is called panel.js, whatever it is here.)
     const panel = { 'module.json': '{"name":"x","places":{"panel":["panel"]}}', 'panel.json': '{"parts":[{"type":"button","name":"go","text":"Go"}]}', 'panel.js': "\n\nwhen.opens(() => part('gone').hide());" };
     const { wrong: beside } = await resultOf(panel, { icons: ICONS });
-    expect(beside).toContain("- panel.json, \"go\": Nothing happens when it is pressed\n- panel.js, line 3, `when.opens(() => part('gone').hide());`: There is no part called “gone”\n");
+    expect(beside).toContain("- panel.json, \"go\": No action set\n- panel.js, line 3, `when.opens(() => part('gone').hide());`: Component “gone” not found\n");
   });
   it('is the file in which it was cut off', () => {
     const { cut } = filesIn(WATER.slice(0, WATER.indexOf('=== settings.json ===') + 90));
@@ -41,6 +41,6 @@ Put them right. Answer only with the files that change, each of them whole, in o
     // (What can't be read stays code, and says why.)
     const broken = await of(WATER.replace('data.cheered = true;', 'data.cheered = ;'));
     expect(broken.project.logic.main.use).toBe('code');
-    expect(broken.left[0].why).toMatch(/^Fix the mistake in line \d+ first/);
+    expect(broken.left[0].why).toMatch(/^Line \d+: syntax error/);
   });
 });

@@ -9,5 +9,5 @@ export default defineModule({
   Icon: AttachFileRounded,
   category: 'content',
   // What notes show while the module is off (Settings › Features).
-  offText: msg('Files in notes show as plain links'),
+  offText: msg('Files show as plain links'),
 });

@@ -46,7 +46,7 @@ const PAGE = 200; // as many as one call takes
  * Change how cards are organised (notes.updateMany). local() shows it at once and revert() takes it back; text and undo
  * make the message afterwards. Resolves with whether it was saved.
  */
-async function organise(ids, fields, { local, revert, text, undo, landed, failed = t("Couldn't save that. Try again.") }) {
+async function organise(ids, fields, { local, revert, text, undo, landed, failed = t("Couldn't save. Try again.") }) {
   touched();
   local?.();
   wait(ids);
@@ -65,7 +65,7 @@ async function organise(ids, fields, { local, revert, text, undo, landed, failed
     done(ids, saved);
     render();
     if (lost) {
-      snack(t('Some cards changed somewhere else. The board is up to date now.'));
+      snack(t('Board refreshed: some cards changed elsewhere'));
       refresh();
     }
     return !lost;
@@ -105,9 +105,9 @@ export function moveCards(ids, column, at, { undoable = false, landed } = {}) {
     },
     revert: () => takeBack(board, was, added),
     landed,
-    text: undoable && (ids.length === 1 ? t('Moved to {column}', { column: column.name }) : tn(ids.length, 'Moved {n} card to {column}', 'Moved {n} cards to {column}', { column: column.name })),
+    text: undoable && (ids.length === 1 ? t('Moved to {column}', { column: column.name }) : tn(ids.length, '{n} card moved to {column}', '{n} cards moved to {column}', { column: column.name })),
     undo: undoable && (() => undo(board, was, (now) => restoreLabels([board], was.map((p) => p.card), now))),
-    failed: t("Couldn't move the card. Try again."),
+    failed: t("Couldn't move card. Try again."),
   });
   keepOrder();
   return moved;
@@ -153,11 +153,11 @@ function leave(ids, fields, back, text) {
 }
 const oneOrMany = (ids, one, some) => (ids.length === 1 ? one(titleOf(state.cards.get(ids[0]))) : some(ids.length));
 export const archive = (ids) =>
-  leave(ids, { archived: true }, () => ({ archived: false }), oneOrMany(ids, (title) => t('Archived “{title}”', { title }), (n) => tn(n, 'Archived {n} card', 'Archived {n} cards')));
+  leave(ids, { archived: true }, () => ({ archived: false }), oneOrMany(ids, (title) => t('“{title}” archived', { title }), (n) => tn(n, '{n} card archived', '{n} cards archived')));
 export function takeOff(ids) {
   const { board } = state;
   const cards = ids.map((id) => state.cards.get(id));
-  return leave(ids, moveLabels(board, cards, null), (now) => restoreLabels([board], cards, now), oneOrMany(ids, (title) => t('Took “{title}” off the board', { title }), (n) => tn(n, 'Took {n} card off the board', 'Took {n} cards off the board')));
+  return leave(ids, moveLabels(board, cards, null), (now) => restoreLabels([board], cards, now), oneOrMany(ids, (title) => t('“{title}” removed from board', { title }), (n) => tn(n, '{n} card removed from board', '{n} cards removed from board')));
 }
 export function toBoard(id, board, column) {
   const card = state.cards.get(id);
@@ -175,7 +175,7 @@ export function setColor(id, color) {
 export function setDate(id, reminder_at) {
   const { reminder_at: was } = state.cards.get(id);
   const undo = () => organise([id], { reminder_at: was }, { local: () => patch(id, { reminder_at: was }), revert: () => patch(id, { reminder_at }) });
-  return organise([id], { reminder_at }, { local: () => patch(id, { reminder_at }), revert: () => patch(id, { reminder_at: was }), text: reminder_at ? t('Reminder set: {date}', { date: momentText(reminder_at) }) : t('Date removed'), undo });
+  return organise([id], { reminder_at }, { local: () => patch(id, { reminder_at }), revert: () => patch(id, { reminder_at: was }), text: reminder_at ? t('Reminder set: {date}', { date: momentText(reminder_at) }) : t('Reminder removed'), undo });
 }
 
 /** Change a card's own text: shown at once, saved with save(). Resolves with the note, or null. */
@@ -202,7 +202,7 @@ async function write(id, local, revert, save, failed) {
 export function rename(id, title) {
   const { title: was } = state.cards.get(id);
   if (title === (was || '').trim()) return render();
-  return write(id, () => patch(id, { title }), () => patch(id, { title: was }), () => notes.update(id, { title }), t("Couldn't rename the card. Try again."));
+  return write(id, () => patch(id, { title }), () => patch(id, { title: was }), () => notes.update(id, { title }), t("Couldn't rename card. Try again."));
 }
 
 /** Fetch the text of a card whose checklist is open. */
@@ -246,7 +246,7 @@ function changeText(id, edit, tasks) {
       patch(id, { base: known(n).base });
       return n;
     },
-    t("Couldn't change the checklist. Try again."),
+    t("Couldn't change checklist. Try again."),
   );
   return mine.saved;
 }
@@ -300,7 +300,7 @@ async function send(id) {
   } catch (e) {
     // It stays on the board, to try again.
     patchDraft(id, { saving: 0, failed: true });
-    said = snack(problem(e, t("Couldn't add the card. Try again.")), { action: { label: t('Try again'), run: sendAgain } });
+    said = snack(problem(e, t("Couldn't add card. Try again.")), { action: { label: t('Try again'), run: sendAgain } });
   }
   if (!unsent().length) said?.();
 }
@@ -333,7 +333,7 @@ export async function openNote(id) {
   const ask = [id, ...left.map((c) => c.id)].join();
   if (!left.length || asked === ask) return ui.openNote(id); // (asked twice, it opens)
   asked = ask;
-  said = snack(t('“{title}” isn’t saved yet.', { title: titleOf(left[0]) }), { action: { label: t('Open the note anyway'), run: () => ui.openNote(id) } });
+  said = snack(t("“{title}” isn't saved yet.", { title: titleOf(left[0]) }), { action: { label: t('Open anyway'), run: () => ui.openNote(id) } });
 }
 
 /** Notes to offer while a new card is typed: ones that match and aren't on the board. */
@@ -384,7 +384,7 @@ async function changeBoard(edit, { then, back, revert, landed } = {}) {
     revert?.();
     show(was);
     render();
-    snack(problem(e, t("Couldn't save that. Try again.")));
+    snack(problem(e, t("Couldn't save. Try again.")));
     refresh();
     return false;
   }
@@ -435,7 +435,7 @@ export async function deleteColumn(column, target) {
   if (draft()) {
     sendAgain();
     await saved();
-    if (draft()) return snack(t('“{title}” isn’t saved yet.', { title: titleOf(state.cards.get(draft())) }));
+    if (draft()) return snack(t("“{title}” isn't saved yet.", { title: titleOf(state.cards.get(draft())) }));
   }
   if (!state.lists[column.id]) return; // another board shows by now
   const ids = state.lists[column.id].filter((id) => canEdit(state.cards.get(id)));
@@ -459,7 +459,7 @@ export function sortColumn(column, by) {
     put([...was.filter((id) => now.includes(id)), ...now.filter((id) => !was.includes(id))]);
   };
   put(sorted(was, state.cards, by, compareText));
-  snack(t('Sorted “{column}”', { column: column.name }), { undo });
+  snack(t('“{column}” sorted', { column: column.name }), { undo });
 }
 
 export function fold(column, on) {
@@ -477,7 +477,7 @@ async function bring(board) {
     state.boards = await enqueue(() => changeBoards((all) => [...all, board]));
     openBoard(state.boards.find((b) => b.id === board.id));
   } catch (e) {
-    snack(problem(e, t("Couldn't make the board. Try again.")));
+    snack(problem(e, t("Couldn't create board. Try again.")));
   }
 }
 export function renameBoard(name) {
@@ -489,9 +489,9 @@ export async function deleteBoard(gone) {
   try {
     state.boards = await enqueue(() => changeBoards((all) => (all.length > 1 ? all.filter((b) => b.id !== gone.id) : null)));
   } catch (e) {
-    snack(problem(e, t("Couldn't delete the board. Try again.")));
+    snack(problem(e, t("Couldn't delete board. Try again.")));
     return;
   }
   openBoard(state.boards[0]);
-  snack(t('Deleted the board “{name}”. Its notes are still there.', { name: gone.name }), { undo: () => bring(gone) });
+  snack(t('Board “{name}” deleted. Notes are kept.', { name: gone.name }), { undo: () => bring(gone) });
 }

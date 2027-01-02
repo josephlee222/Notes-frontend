@@ -19,7 +19,7 @@ describe('other names', () => {
     expect(Object.keys(ICONS).filter((name) => icons.has(name))).toEqual([]);
   });
   it('are found however they are written', () => {
-    expect(['textField', 'Text Field', 'text-field', 'INPUT', 'Month calendar', 'pie chart', 'piechart', 'nothing'].map((name) => partNamed(name)?.type)).toEqual(['textField', 'textField', 'textField', 'textField', 'calendar', 'chart', 'chart', undefined]);
+    expect(['textField', 'Text Field', 'text-field', 'INPUT', 'Calendar', 'Month calendar', 'Free area', 'pie chart', 'piechart', 'nothing'].map((name) => partNamed(name)?.type)).toEqual(['textField', 'textField', 'textField', 'textField', 'calendar', 'calendar', 'area', 'chart', 'chart', undefined]);
     expect(['Number', 'int', 'boolean', 'records', 'objects', 'x'].map(dataKind)).toEqual(['number', 'number', 'yesno', 'records', 'records', undefined]);
     expect(['open', 'session', 'note', 'x'].map(keepNamed)).toEqual(['open', 'open', 'block', undefined]);
     expect(['page', 'note_action', 'codeblock', 'sidebar', 'x'].map(placeNamed)).toEqual(['page', 'action', 'block', 'panel', undefined]);

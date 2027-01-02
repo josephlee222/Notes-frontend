@@ -7,14 +7,14 @@ Start again = 最初から = 重新开始 = 重新開始; Start over = 最初か
 Choose = 選択 = 选择 = 選擇; Next = 次へ = 下一个 = 下一個; Previous = 前へ = 上一个 = 上一個; New = 新規 = 新建 = 新增; Add new = 新規追加 = 新建 = 新增; Submit = 送信 = 提交 = 提交
 Show more = もっと見る = 显示更多 = 顯示更多; Show less = 表示を減らす = 收起 = 顯示較少; Show all = すべて表示 = 显示全部 = 顯示全部; Help = ヘルプ = 帮助 = 說明; About = 概要 = 关于 = 關於
 Home = ホーム = 首页 = 首頁; Info = 情報 = 信息 = 資訊; Information = 情報 = 信息 = 資訊; Import = インポート = 导入 = 匯入; Upload = アップロード = 上传 = 上傳; Print = 印刷 = 打印 = 列印
-Warning = 警告 = 警告 = 警告; Error = エラー = 错误 = 錯誤; Success = 成功 = 成功 = 成功; History = 履歴 = 历史记录 = 歷史記錄; Options = オプション = 选项 = 選項; Actions = 操作 = 操作 = 動作
+Warning = 警告 = 警告 = 警告; Error = エラー = 错误 = 錯誤; Problems = 問題 = 问题 = 問題; Success = 成功 = 成功 = 成功; History = 履歴 = 历史记录 = 歷史記錄; Options = オプション = 选项 = 選項; Actions = 操作 = 操作 = 動作
 Later = あとで = 稍后 = 稍後; Remove all = すべて削除 = 全部移除 = 全部移除; Delete all = すべて削除 = 全部删除 = 全部刪除; Move to top = 一番上へ移動 = 移至顶部 = 移至頂端; Full screen = 全画面 = 全屏 = 全螢幕
 
 Hello = こんにちは = 你好 = 你好; Hi = こんにちは = 你好 = 你好; Available = 利用可能 = 可用 = 可用; Welcome = ようこそ = 欢迎 = 歡迎; Thanks = ありがとう = 谢谢 = 謝謝; Thank you = ありがとうございます = 谢谢 = 謝謝
 Good morning = おはようございます = 早上好 = 早安; Good afternoon = こんにちは = 下午好 = 午安; Good evening = こんばんは = 晚上好 = 晚安; Good night = おやすみなさい = 晚安 = 晚安
 Well done = よくできました = 做得好 = 做得好; Good job = よくできました = 做得好 = 做得好; Great = 素晴らしい = 太棒了 = 太棒了; Congratulations = おめでとうございます = 恭喜 = 恭喜; Goal reached = 目標達成 = 目标达成 = 目標達成; All done = すべて完了 = 全部完成 = 全部完成
 Are you sure? = よろしいですか? = 确定吗？ = 確定嗎？; Nothing here yet = まだ何もありません = 这里还没有内容 = 這裡還沒有內容; Nothing yet = まだ何もありません = 还没有内容 = 還沒有內容; No results = 結果はありません = 没有结果 = 沒有結果
-Nothing found = 見つかりませんでした = 没有找到 = 找不到結果; Not found = 見つかりません = 未找到 = 找不到; No notes = ノートはありません = 没有笔记 = 沒有筆記; No entries yet = 記録はまだありません = 还没有记录 = 還沒有記錄
+Nothing found = 見つかりませんでした = 没有找到 = 找不到結果; Not found = 見つかりません = 未找到 = 找不到; No notes yet = ノートはまだありません = 还没有笔记 = 尚無筆記; No tasks yet = タスクはまだありません = 还没有任务 = 尚無任務; Nothing on this day = この日は何もありません = 这天没有内容 = 這天沒有任何項目; No entries yet = 記録はまだありません = 还没有记录 = 還沒有記錄
 No items = 項目はありません = 没有项目 = 沒有項目; No items yet = 項目はまだありません = 还没有项目 = 還沒有項目; Add one = 1つ追加 = 添加一个 = 新增一個; Discard changes? = 変更を破棄しますか? = 要放弃更改吗？ = 要捨棄變更嗎？
 Deleted = 削除しました = 已删除 = 已刪除; Added = 追加しました = 已添加 = 已新增; Updated = 更新しました = 已更新 = 已更新; Removed = 削除しました = 已移除 = 已移除; Changed = 変更しました = 已更改 = 已變更; Sent = 送信しました = 已发送 = 已傳送
 Something went wrong = 問題が発生しました = 出了点问题 = 發生問題; Saving = 保存中 = 正在保存 = 儲存中; Tap to edit = タップして編集 = 点按即可编辑 = 輕觸即可編輯; Write something = 何か書いてください = 写点什么 = 寫點什麼; Optional = 任意 = 可选 = 選填; Required = 必須 = 必填 = 必填
@@ -59,6 +59,7 @@ Game = ゲーム = 游戏 = 遊戲; Games = ゲーム = 游戏 = 遊戲; New gam
 
 Profile = プロフィール = 个人资料 = 個人資料; Notifications = 通知 = 通知 = 通知; Sound = サウンド = 声音 = 音效; Volume = 音量 = 音量 = 音量; Background = 背景 = 背景 = 背景; Dark mode = ダークモード = 深色模式 = 深色模式; Light mode = ライトモード = 浅色模式 = 淺色模式; Appearance = 外観 = 外观 = 外觀; Font size = 文字サイズ = 字体大小 = 字型大小; Feedback = フィードバック = 反馈 = 意見回饋; Version = バージョン = 版本 = 版本; Permissions = 権限 = 权限 = 權限; Privacy = プライバシー = 隐私 = 隱私權; Camera = カメラ = 相机 = 相機; Microphone = マイク = 麦克风 = 麥克風; Device = デバイス = 设备 = 裝置; Online = オンライン = 在线 = 連線; Learn more = 詳細 = 了解更多 = 瞭解更多; Main screen = メイン画面 = 主屏幕 = 主畫面; Language name = 言語名 = 语言名称 = 語言名稱
 
+Add a task = タスクを追加 = 添加任务 = 新增任務; Add a comment = コメントを追加 = 添加评论 = 新增留言
 {n} item = {n}件 = {n} 项 = {n} 項; {n} items = {n}件 = {n} 项 = {n} 項; {n} day = {n}日 = {n} 天 = {n} 天; {n} week = {n}週間 = {n} 周 = {n} 週; {n} weeks = {n}週間 = {n} 周 = {n} 週; {n} month = {n}か月 = {n} 个月 = {n} 個月; {n} months = {n}か月 = {n} 个月 = {n} 個月; {n} year = {n}年 = {n} 年 = {n} 年
 {n} hour = {n}時間 = {n} 小时 = {n} 小時; {n} hours = {n}時間 = {n} 小时 = {n} 小時; {n} h = {n}時間 = {n} 小时 = {n} 小時; {n} minute = {n}分 = {n} 分钟 = {n} 分鐘; {n} minutes = {n}分 = {n} 分钟 = {n} 分鐘; {n} min = {n}分 = {n} 分钟 = {n} 分鐘; {n} second = {n}秒 = {n} 秒 = {n} 秒; {n} seconds = {n}秒 = {n} 秒 = {n} 秒; {n} s = {n}秒 = {n} 秒 = {n} 秒
 {n} time = {n}回 = {n} 次 = {n} 次; {n} times = {n}回 = {n} 次 = {n} 次; {n} person = {n}人 = {n} 人 = {n} 人; {n} people = {n}人 = {n} 人 = {n} 人; {n} page = {n}ページ = {n} 页 = {n} 頁; {n} pages = {n}ページ = {n} 页 = {n} 頁; {n} point = {n}ポイント = {n} 分 = {n} 分; {n} points = {n}ポイント = {n} 分 = {n} 分; {n} glass = {n}杯 = {n} 杯 = {n} 杯; {n} glasses = {n}杯 = {n} 杯 = {n} 杯

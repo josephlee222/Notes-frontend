@@ -66,9 +66,9 @@ describe('feature settings helpers', () => {
   });
 
   it('sums up what is off', () => {
-    expect(featuresSummary(all())).toBe('Everything is on');
-    expect(featuresSummary(all({ graph: { enabled: false } }))).toBe('Graph turned off');
+    expect(featuresSummary(all())).toBe('All on');
+    expect(featuresSummary(all({ graph: { enabled: false } }))).toBe('Off: Graph');
     const three = all({ graph: { enabled: false }, tasks: { enabled: false }, templates: { enabled: false } });
-    expect(featuresSummary(three)).toBe('Graph, Tasks and 1 more turned off');
+    expect(featuresSummary(three)).toBe('Off: Graph, Tasks and 1 more');
   });
 });

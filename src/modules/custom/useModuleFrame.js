@@ -100,7 +100,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
     // (As long as the message is there. A press on it goes on at once, while the browser still counts it.)
     const pressAgain = () =>
       new Promise((resolve) => {
-        latest.current.toast(t('Your picture is ready'), { label: t('Save'), onClick: () => resolve(true) });
+        latest.current.toast(t('Image ready'), { label: t('Save'), onClick: () => resolve(true) });
         setTimeout(resolve, 10_000);
       });
     const b = connectModule({
@@ -126,7 +126,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
       upload: (file) =>
         sendInTurn(async () => {
           const small = await shrinkPhoto(file);
-          if (small.size > MAX_UPLOAD_MB * 1024 * 1024) throw new ApiError(t('Files can be up to {size} MB', { size: MAX_UPLOAD_MB }), 413, { code: 'too_big' });
+          if (small.size > MAX_UPLOAD_MB * 1024 * 1024) throw new ApiError(t('Maximum file size: {size} MB', { size: MAX_UPLOAD_MB }), 413, { code: 'too_big' });
           return its.upload(id, small).catch(removed);
         }),
       ui: {

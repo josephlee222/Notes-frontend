@@ -25,8 +25,8 @@ it('goes on where it was after the page was thrown away', async () => {
   expect(server.calls).toEqual(['get describe']); // (nothing is sent while somebody writes)
   talk.asked();
   await vi.waitFor(() => expect(kept()).toMatchObject({ of: null, wish: 'A water tracker', had: null }));
-  talk.set({ text: 'The answer' });
-  talk.came(had, 'The answer');
+  talk.set({ text: 'Response' });
+  talk.came(had, 'Response');
   await vi.waitFor(() => expect(kept().had).toEqual(had));
 
   const later = await (await opened()).begin();

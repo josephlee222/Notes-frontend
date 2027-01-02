@@ -153,14 +153,14 @@ export function contentsOf(id, at) {
   const all = [];
   if (id === 'data') {
     for (const { value } of dataChoices(project)) all.push({ kind: 'block', ...dataBlock(value) });
-    all.push({ kind: 'button', text: t('New data…'), does: 'newData' });
+    all.push({ kind: 'button', text: t('New variable…'), does: 'newData' });
   }
   for (const { type, heading, ...rest } of category.blocks) {
     if (type === 'data' || !fitsIn(type, at, rest)) continue;
     if (heading) all.push(label(t(heading)));
     if (type === 'run' || type === 'result') {
       const some = functionsAt(at).filter((fn) => type === 'run' || fn.gives);
-      if (type === 'run' && some.length) all.push(label(t('Your own blocks')));
+      if (type === 'run' && some.length) all.push(label(t('My blocks')));
       all.push(...some.map((fn) => block(type, at, { fields: { NAME: fn.name }, extraState: { inputs: fn.inputs } })));
       continue;
     }

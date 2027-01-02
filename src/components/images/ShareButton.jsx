@@ -25,8 +25,8 @@ export default function ShareButton({ src, name, ...button }) {
       await navigator.share({ files: [file.current] });
     } catch (e) {
       // Browsers open the sheet only just after a press, and the download may have taken longer.
-      if (e.name === 'NotAllowedError') toast(t('Your picture is ready. Press Share again.'));
-      else if (e.name !== 'AbortError') toast(file.current ? t("Couldn't share this picture.") : t("Couldn't load this picture."));
+      if (e.name === 'NotAllowedError') toast(t('Image ready. Press Share again.'));
+      else if (e.name !== 'AbortError') toast(file.current ? t("Couldn't share image") : t("Couldn't load image"));
     } finally {
       setBusy(false);
     }

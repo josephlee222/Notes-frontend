@@ -114,7 +114,7 @@ export default function ModuleWebhook({ open, onClose, module }) {
               )}
             </Box>
           </Box>
-          <Part title={t('Sends to')}>
+          <Part title={t('Endpoint URL')}>
             <Typography sx={{ ...MONO, overflowWrap: 'anywhere' }}>{data.url}</Typography>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
               {data.events.map((e) => (
@@ -123,8 +123,8 @@ export default function ModuleWebhook({ open, onClose, module }) {
             </Box>
             <Typography variant="caption" color="textSecondary" component="p" sx={{ mt: 1 }}>
               {sentences(
-                t(data.include === 'note' ? 'Each message holds the whole note.' : 'Each message says which note, not what is in it.'),
-                t('Only for people who have {name} on and agreed to this.', { name: module?.name || '' }),
+                t(data.include === 'note' ? 'Messages contain the full note.' : 'Messages contain the note ID, not the content.'),
+                t('Only for users who turned on {name} and allowed this.', { name: module?.name || '' }),
               )}
             </Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mt: 1.5 }}>
@@ -135,11 +135,11 @@ export default function ModuleWebhook({ open, onClose, module }) {
                 onClick={() => run('test', async () => (setTest(null), setTest(await Api.testWebhook(module.id))))}
                 sx={{ borderRadius: '99px' }}
               >
-                {t('Send a test')}
+                {t('Send test')}
               </Button>
               {test && (
                 <Typography role="status" variant="body2" color={test.ok ? 'textPrimary' : 'error'} sx={{ flex: '1 1 160px', overflowWrap: 'anywhere', ...fadeIn }}>
-                  {test.ok ? t('Received') : serverText(test.error)}
+                  {test.ok ? t('Delivered') : serverText(test.error)}
                 </Typography>
               )}
             </Box>
@@ -172,7 +172,7 @@ export default function ModuleWebhook({ open, onClose, module }) {
               }}
             />
             <Typography variant="caption" color="textSecondary" component="p" sx={{ mt: 1 }}>
-              {t('Put this on the server that receives the messages, so it can tell they come from here. Messages follow the Standard Webhooks format.')}
+              {t('Use this on the receiving server to verify messages (Standard Webhooks format).')}
             </Typography>
             <Button size="small" disabled={!!busy} onClick={() => setRenewing(true)} sx={{ mt: 0.5, ml: -0.5 }}>
               {t('Replace secret')}
@@ -181,9 +181,9 @@ export default function ModuleWebhook({ open, onClose, module }) {
         </Stack>
       )}
       <Dialog open={renewing} onClose={() => setRenewing(false)} maxWidth="xs">
-        <DialogTitle>{t('Replace the secret?')}</DialogTitle>
+        <DialogTitle>{t('Replace secret?')}</DialogTitle>
         <DialogContent>
-          <Typography color="textSecondary">{t('The old one stops working at once. The receiving server turns messages away until it has the new one; they are tried again for about 9 hours.')}</Typography>
+          <Typography color="textSecondary">{t('The old secret stops working immediately. Messages are retried for about 9 hours until the receiving server has the new one.')}</Typography>
         </DialogContent>
         <DialogActions>
           <Button color="inherit" onClick={() => setRenewing(false)}>

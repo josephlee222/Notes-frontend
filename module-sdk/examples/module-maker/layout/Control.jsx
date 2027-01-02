@@ -81,7 +81,7 @@ export function Control({ prop, part }) {
           mode="text"
           around={name}
           long={prop.long}
-          untouched={!!prop.start && (value === prop.start || (language() === project.language && value === t(prop.start)))}
+          untouched={!!prop.start && (value === prop.start || prop.was?.includes(value) || (language() === project.language && value === t(prop.start)))}
           onFocus={typing.start}
           onChange={(text) => change((p) => typing.keep(p, setProps(p, name, { [key]: text }), value ?? '', text), { merge: `text ${key} ${name}` })}
         />
@@ -89,7 +89,7 @@ export function Control({ prop, part }) {
     );
   const { repeats } = kindOf(part.type);
   const isList = repeats && key === 'items';
-  if (MODES[kind]) return <SumInput {...{ label, help, project, value }} mode={MODES[kind]} around={name} ofNew={isList ? 'records' : 'list'} items={repeats && key === 'only' ? part.props.items || '' : undefined} onChange={(text) => (isList ? change((p) => giveList(p, name, text), { merge: `sum ${key} ${name}` }) : set(text, 'sum'))} placeholder={kind === 'list' ? t('A list') : undefined} />;
+  if (MODES[kind]) return <SumInput {...{ label, help, project, value }} mode={MODES[kind]} around={name} ofNew={isList ? 'records' : 'list'} items={repeats && key === 'only' ? part.props.items || '' : undefined} onChange={(text) => (isList ? change((p) => giveList(p, name, text), { merge: `sum ${key} ${name}` }) : set(text, 'sum'))} placeholder={kind === 'list' ? t('List') : undefined} />;
   if (kind === 'label') return <SumInput {...{ label, help, project, value }} mode="text" around={name} onChange={(text) => set(text, 'label')} placeholder={t('All notes')} />;
   if (kind === 'choice') {
     const now = value ?? prop.start;
@@ -136,14 +136,14 @@ export function Control({ prop, part }) {
     const all = Object.entries(fieldsOf(project, part.props[prop.in]) || {});
     if (!all.length) return null;
     const fields = all.filter(([field, { kind: k }]) => !prop.of || prop.of.includes(k) || field === value);
-    return <PickInput {...{ label, help }} value={value ?? NONE} onChange={(to) => set(to)} options={withGone([{ value: NONE, label: t('None'), icon: RemoveRounded, note: fields.length ? undefined : t('It has no fields that fit') }, ...fields.map(([field, { kind: k }]) => ({ value: field, label: field, icon: iconOfData(k) }))], value)} />;
+    return <PickInput {...{ label, help }} value={value ?? NONE} onChange={(to) => set(to)} options={withGone([{ value: NONE, label: t('None'), icon: RemoveRounded, note: fields.length ? undefined : t('No matching fields') }, ...fields.map(([field, { kind: k }]) => ({ value: field, label: field, icon: iconOfData(k) }))], value)} />;
   }
   if (kind === 'data') return <DataInput {...{ label, help, value, of: prop.of }} around={name} onChange={(to) => set(to)} />;
   return null;
 }
 
 /** What is chosen, but isn't there any more, is shown with its name and that. */
-const withGone = (options, value) => (!value || options.some((o) => o.value === value) ? options : [...options, { value, label: value, icon: LinkOffRounded, note: t("Isn't there any more") }]);
+const withGone = (options, value) => (!value || options.some((o) => o.value === value) ? options : [...options, { value, label: value, icon: LinkOffRounded, note: t('Not found') }]);
 
 /** A name of data of these kinds: it is shown in the part and changed there. */
 function DataInput({ label, help, value, of, around, onChange }) {
@@ -151,8 +151,8 @@ function DataInput({ label, help, value, of, around, onChange }) {
   const { project } = open;
   const fits = namesAt(project, { around }).filter((n) => of.includes(n.kind) && n.from !== 'item');
   const options = [
-    { value: NONE, label: t('Nowhere'), icon: RemoveRounded, note: fits.length ? undefined : t('There is no data for this yet') },
-    ...fits.map((n) => ({ value: n.name, label: n.name, icon: iconOfData(n.kind), note: n.from === 'path' ? t('of the thing in the list') : n.from === 'given' ? t('of the thing that was opened') : undefined })),
+    { value: NONE, label: t('None'), icon: RemoveRounded, note: fits.length ? undefined : t('No matching variables') },
+    ...fits.map((n) => ({ value: n.name, label: n.name, icon: iconOfData(n.kind), note: n.from === 'path' ? t('List item field') : n.from === 'given' ? t('Opened item field') : undefined })),
   ];
   const pick = async (to) => {
     if (to !== NEW) return onChange(to);
@@ -160,7 +160,7 @@ function DataInput({ label, help, value, of, around, onChange }) {
     if (name) onChange(name);
     return undefined;
   };
-  return <PickInput {...{ label, help }} value={value ?? NONE} onChange={pick} options={[...withGone(options, value), { value: NEW, label: t('New data…'), icon: AddRounded, note: commas(of.map((kind) => t(KINDS.find((k) => k.kind === kind)?.name))) }]} />;
+  return <PickInput {...{ label, help }} value={value ?? NONE} onChange={pick} options={[...withGone(options, value), { value: NEW, label: t('New variable…'), icon: AddRounded, note: commas(of.map((kind) => t(KINDS.find((k) => k.kind === kind)?.name))) }]} />;
 }
 
 /** One of the screens in the same place. onChange(name, project): project is another one when the screen is new. */
@@ -178,7 +178,7 @@ export function ScreenInput({ label, help, value, onChange }) {
   return (
     <PickInput
       {...{ label, help }}
-      end={project.screens[value] && <Link component="button" type="button" variant="caption" underline="hover" onClick={() => setView({ screen: value, part: null })} sx={{ fontWeight: 600, py: 0.5, ...fingerRoom }}>{t('Go there')}</Link>}
+      end={project.screens[value] && <Link component="button" type="button" variant="caption" underline="hover" onClick={() => setView({ screen: value, part: null })} sx={{ fontWeight: 600, py: 0.5, ...fingerRoom }}>{t('Go to screen')}</Link>}
       value={value ?? NONE}
       onChange={pick}
       options={withGone([{ value: NONE, label: t('None'), icon: RemoveRounded }, ...others.map((name) => ({ value: name, label: screenTitle(project, name) }))], value).concat({ value: NEW, label: t('New screen…'), icon: AddRounded })}

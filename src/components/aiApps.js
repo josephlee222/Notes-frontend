@@ -3,10 +3,10 @@ import { dateOnly, shorten } from '../format';
 import { commas, msg, t, tn } from '../i18n';
 
 export const SCOPE_TEXT = {
-  'notes:read': msg('Read your notes'),
+  'notes:read': msg('Read notes'),
   'notes:write': msg('Create and edit notes'),
-  'notes:trash': msg('Move notes to the trash'),
-  'notes:share': msg('Share notes with people'),
+  'notes:trash': msg('Move notes to trash'),
+  'notes:share': msg('Share notes'),
 };
 
 export function ago(iso) {
@@ -21,7 +21,7 @@ export function ago(iso) {
 /** An app's name for a title: apps pick their own, up to 120 letters long. */
 export const shortName = (name) => shorten(name, 60);
 
-export const usedText = (iso) => (iso ? t('used {when}', { when: ago(iso) }) : t('used never'));
+export const usedText = (iso) => (iso ? t('last used {when}', { when: ago(iso) }) : t('never used'));
 
 // By what is allowed besides reading, which always is.
 const CAN = {
@@ -39,7 +39,7 @@ export const scopeSummary = (scopes) => t(CAN[['write', 'trash', 'share'].filter
 
 /** Which notes an app may see. The server sends no labels at all ([]) for a limit it can't read any more. */
 export function limitText(limit) {
-  if (!limit) return t('All your notes');
-  if (!limit.length) return t('Sees no notes until you choose its labels again');
+  if (!limit) return t('All notes');
+  if (!limit.length) return t('No note access: choose labels again');
   return t('Only {labels}', { labels: commas(limit.map((l) => l.split('/').join(' › '))) });
 }

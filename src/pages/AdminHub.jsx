@@ -50,7 +50,7 @@ export default function AdminHub() {
             <Tabs value={tab} onChange={(_, v) => setParams(v === 'dashboard' ? {} : { tab: v }, { replace: true })} variant="scrollable" scrollButtons={false} sx={TABS_SX}>
               <Tab value="dashboard" label={t('Dashboard')} />
               <Tab value="users" label={t('Users')} />
-              <Tab value="features" label={<Label name={t('Features')} count={asks} words={t('{name}, {n} waiting', { name: t('Features'), n: num(asks) })} color="accent" />} />
+              <Tab value="features" label={<Label name={t('Features')} count={asks} words={t('{name}, {n} pending', { name: t('Features'), n: num(asks) })} color="accent" />} />
               <Tab value="marketplace" label={<Label name={t('Marketplace', { ctx: 'place' })} count={reported} words={t('{name}, {n} reported', { name: t('Marketplace', { ctx: 'place' }), n: num(reported) })} color="error" />} />
             </Tabs>
           </AppBar>

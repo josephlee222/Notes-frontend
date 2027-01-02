@@ -254,8 +254,8 @@ function Viewer({ in: open, from, onClose, onEnter, onExited, ref, ...modal }) {
         </Box>
         {many &&
           [
-            [-1, t('Previous picture'), ChevronLeft],
-            [1, t('Next picture'), ChevronRight],
+            [-1, t('Previous image'), ChevronLeft],
+            [1, t('Next image'), ChevronRight],
           ].map(([by, label, Icon]) => {
             const none = !pictures[at + by];
             return (

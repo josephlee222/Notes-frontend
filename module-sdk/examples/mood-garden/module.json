@@ -6,13 +6,13 @@
     "zh-Hans": "心情花园",
     "zh-Hant": "心情花園"
   },
-  "version": "1.1.0",
+  "version": "1.1.1",
   "hostApi": 2,
-  "summary": "Say how your day was with one tap, and something grows for it in a garden you can look back on",
+  "summary": "Daily mood tracker that grows a garden",
   "summary_localized": {
-    "ja": "1回のタップでその日の気分を記録すると植物が育ち、あとで振り返れる庭になります",
-    "zh-Hans": "点一下记录今天的心情，花园里就会长出一株植物，日后可以回顾",
-    "zh-Hant": "點一下記錄今天的心情，花園裡就會長出一株植物，日後可以回顧"
+    "ja": "毎日の気分を記録すると、庭に植物が増えます",
+    "zh-Hans": "每天记录心情，为花园增添植物",
+    "zh-Hant": "每天記錄心情，為花園增添植物"
   },
   "icon": "icon.svg",
   "entry": "index.html",

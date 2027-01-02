@@ -153,7 +153,7 @@ storage or sign-in.
 - `../GalleryShare.jsx` (lazy): the window before something goes into a module's gallery (`gallery.share` in the SDK, with the `gallery` permission): what it is called and who
   will see it. Only this window and that for reporting (`components/ReportTemplate.jsx`, the one of the template marketplace) send such things to the
   server (`../gallery.js`); what a module may call itself (`gallery.list`, `get`, `take`, and `remove` after a press) goes through the bridge. `gallery.js` there checks what the module wants to share.
-  A page opened at `/m/<id>?gallery=<item>` gets `{ gallery: '<item>' }` as its context, to show that one. Admins come there from Admin › Marketplace › From modules (`pages/admin/GalleryAdmin.jsx`, with the calls in
+  A page opened at `/m/<id>?gallery=<item>` gets `{ gallery: '<item>' }` as its context, to show that one. Admins come there from Admin › Marketplace › Module gallery (`pages/admin/GalleryAdmin.jsx`, with the calls in
   `../galleryAdmin.js`), where they hide, show again and delete what people shared in all modules, as they do with templates (`pages/admin/Moderation.jsx` is the list of both).
   It asks for anything only when a module has a gallery. Removing a module deletes its gallery, and the question before says so.
 - `../PermissionQuestion.jsx` (lazy): the window for what a module can do without (`permissions.ask` in the SDK, `optionalPermissions` in `module.json`).
@@ -182,8 +182,8 @@ storage or sign-in.
   sent as `host.theme`, changes of the block's code or the open note as `host.context`, what the person allowed or took back as `host.granted`. `ui.openNote` and `ui.navigate`
   work only shortly after the person did something, inside a note only after a click or key in the module itself.
 
-Settings › Features lists custom modules under "Added by your admin", with what each is allowed to do, a switch for each thing it can do
-without, Take back, and how much it saved for this person with a way to delete it. Admin › Features › Activity (`ModuleActivity.jsx`, words in `activity.js`) shows the calls a module made:
+Settings › Features lists custom modules under "Custom modules", with what each is allowed to do, a switch for each thing it can do
+without, Revoke access, and how much it saved for this person with a way to delete it. Admin › Features › Activity (`ModuleActivity.jsx`, words in `activity.js`) shows the calls a module made:
 the last 7 days in numbers and the newest 200. Webhook (`ModuleWebhook.jsx`), for modules that have one: where changes
 are sent, whether they arrive, a test message and the signing secret. The module side (SDK, pack script, Kanban example,
 a webhook receiver) is in `/module-sdk`.
@@ -192,7 +192,7 @@ a webhook receiver) is in `/module-sdk`.
 
 ### Trying a module first
 
-An admin can try a module before it is installed: from "Asked for" in Admin › Features, and from the window for a package that a page made.
+An admin can try a module before it is installed: from "Install requests" in Admin › Features, and from the window for a package that a page made.
 `src/trying/` has all of it, and the app gets that only when somebody opens it.
 
 - `TryModule.jsx`: the window. The server unpacks the zip (`POST /api/admin/module-tries`) at an address that nobody else knows, for some
@@ -207,9 +207,9 @@ Somebody who is no admin can ask for a module that a page made. The zip and a fe
 (`app/modules/custom/asked.py` in the backend), and an admin installs it or declines it. `packageAsks.js` has the calls, the
 shapes, and what is said about a package that was asked for before.
 
-- `PackageOffer.jsx` has the field for the words and "Ask the admin" (`AskStep.jsx`), and the module hears `asked: true`.
+- `PackageOffer.jsx` has the field for the message and "Request install" (`AskStep.jsx`), and the module hears `asked: true`.
 - `user.asked`, from sign-in and `/api/auth/me`, holds what this person asked for and what came of it. `YouAskedFor.jsx` shows it at
-  the top of Settings › Features, with a way to take it back. `askedNews.js` says it once in a toast when an admin answered; the server
+  the top of Settings › Features, with a way to withdraw it. `askedNews.js` says it once in a toast when an admin answered; the server
   keeps what was seen, so it is said on one device only.
 - `user.asks_waiting`, for admins: how many wait. It is the badge on Admin in the menu and on the Features tab.
 - `AskedFor.jsx` is the list at the top of Admin › Features, and `AskQuestions.jsx` has its two questions: to install, with everything the

@@ -64,13 +64,13 @@ function withNames(w, block, code, { uses, makes }) {
   return out;
 }
 const clean = (code) => String(code ?? '').replaceAll('\0', '').replace(/\r\n?/g, '\n').trim();
-const wrong = (w, block, error) => w.problem(block, t("This code can't be read: {error}", { error: String(error?.message || '').replace(/ \(\d+:\d+\)$/, '') }));
+const wrong = (w, block, error) => w.problem(block, t('Syntax error: {error}', { error: String(error?.message || '').replace(/ \(\d+:\d+\)$/, '') }));
 
 /** await, where it can be. */
 function waiting(w, block, { waits }) {
   if (!waits || !w.handler) return true;
   if (w.handler.sync) {
-    w.problem(block, t("This can't wait in here. Keep it under a name above."));
+    w.problem(block, t("Can't wait for this value here. Store it in a local variable first."));
     return false;
   }
   return (w.handler.waits = true);
@@ -80,7 +80,7 @@ function waiting(w, block, { waits }) {
 function called(w, block) {
   const name = w.own(w.field(block, 'NAME'), 'myBlock');
   const is = w.known.functions.get(name);
-  if (!is) return void w.problem(block, w.field(block, 'NAME') ? t('There is no block “{name}” any more.', { name: w.field(block, 'NAME') }) : t('Choose your own block. “to do” makes one.'));
+  if (!is) return void w.problem(block, w.field(block, 'NAME') ? t('Function “{name}” not found', { name: w.field(block, 'NAME') }) : t('No function selected'));
   const given = is.inputs.map((_, i) => w.value(block, `ARG${i}`).code);
   const code = `${w.calls(name)}(${given.join(', ')})`;
   return is.async ? w.wait(block, code) : value(code);
@@ -93,11 +93,11 @@ export const CODE = {
   },
   result(w, block) {
     const is = w.known.functions.get(w.own(w.field(block, 'NAME'), 'myBlock'));
-    if (is && !is.gives) w.problem(block, t('“{name}” gives nothing back. Put “give back” into it.', { name: w.field(block, 'NAME') }), 'warning');
+    if (is && !is.gives) w.problem(block, t('“{name}” has no “return” block', { name: w.field(block, 'NAME') }), 'warning');
     return called(w, block) || value('null');
   },
   give_back(w, block) {
-    if (!w.handler?.isFunction) w.problem(block, t('Only in a block of your own, under “to do”.'), 'warning');
+    if (!w.handler?.isFunction) w.problem(block, t('Only works in a function'), 'warning');
     if (w.handler) w.handler.gives = true;
     return `return ${w.value(block, 'VALUE').code};`;
   },
@@ -106,7 +106,7 @@ export const CODE = {
     if (!code) return null;
     try {
       const tree = parse(code, AS);
-      if (tree.body.some((node) => /^(?:Import|Export)/.test(node.type))) return void w.problem(block, t('No import or export needed here.'));
+      if (tree.body.some((node) => /^(?:Import|Export)/.test(node.type))) return void w.problem(block, t('“import” and “export” not allowed'));
       const found = look(tree);
       if (!waiting(w, block, found)) return null;
       for (const name of found.makes) {

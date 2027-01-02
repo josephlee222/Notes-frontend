@@ -153,8 +153,8 @@ export default function ModuleBlock({ renderer, code, open = false, onOpen, labe
           </Box>
         )}
       </Morph>
-      {ask && <Note text={t('{name} can draw this block.', { name: info.name })} action={t('Allow')} onAction={() => setAsking(true)} />}
-      {run && state.phase === 'failed' && <Note text={t("{name} couldn't draw this block.", { name: info.name })} action={t('Try again')} onAction={retry} />}
+      {ask && <Note text={t('{name} can display this block.', { name: info.name })} action={t('Allow')} onAction={() => setAsking(true)} />}
+      {run && state.phase === 'failed' && <Note text={t("{name} couldn't display this block.", { name: info.name })} action={t('Try again')} onAction={retry} />}
       {ask && (
         <Dialog open={asking} onClose={() => setAsking(false)} fullWidth maxWidth="xs">
           <Consent id={id} info={info} onCancel={() => setAsking(false)} onDone={() => setAsking(false)} />
@@ -223,7 +223,7 @@ function useDraftKept(draft, change) {
           () => toast.current(t("Couldn't copy")),
         );
       const shown = text.length > 200 ? `${text.slice(0, 200)}…` : text;
-      toast.current(t("What you typed in the block couldn't be saved: {text}", { text: shown }), { label: t('Copy'), onClick: copy, stays: 20000 });
+      toast.current(t("Couldn't save your text: {text}", { text: shown }), { label: t('Copy'), onClick: copy, stays: 20000 });
     },
     [draft, change, toast],
   );

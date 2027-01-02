@@ -59,10 +59,10 @@ describe('what ran, in words', () => {
     const line = (text) => code.split('\n').findIndex((one) => one.includes(text)) + 1;
     const where = (text, kind) => at(run, `main.js:${line(text)} ${kind}`);
     trace.take([[where('pressed', 'start'), 1], [where('glasses +=', 'do'), 1, N(8)], [where('goal)', 'if'), 1, YES], [where('goal)', 'do'), 1]], [], run);
-    expect(told()).toEqual([['“Add a glass” was pressed', 'change glasses by 1 = 8', 'if glasses ≥ goal Yes', 'show message “Done”']]);
+    expect(told()).toEqual([['“Add a glass” pressed', 'change glasses by 1 = 8', 'if glasses ≥ goal Yes', 'show message “Done”']]);
     expect(trace.state.events[0].steps.map((step) => step.category)).toEqual(['data', 'logic', 'messages']);
     trace.take([[where('opens', 'start'), 1], [where('draft', 'do'), 1, { kind: 'text', v: 'Hi' }]], [], run);
-    expect(told().at(-1)).toEqual(['The screen “Main screen” opened', 'set draft to “Hi” = “Hi”']);
+    expect(told().at(-1)).toEqual(['Screen “Main screen” opened', 'set draft to “Hi” = “Hi”']);
   });
   it('is the line in code, with the turns of a loop', () => {
     const run = runOf(inCode);
@@ -71,7 +71,7 @@ describe('what ran, in words', () => {
     // (What comes after an await is told later, and here a timer ran meanwhile.)
     trace.take([[at(run, 'main.js:10 start'), 1], [at(run, 'main.js:11 do'), 1, N(5)], [at(run, 'main.js:6 loop'), 1], [at(run, 'main.js:6 turn'), 2], [at(run, 'main.js:7 do'), 2, N(1)]], [], run);
     expect(told()).toEqual([
-      ['“Add a glass” was pressed', 'data.glasses += 1; = 4', 'await later();', 'return 4; = 4', 'for (const book of data.books) { 2×', 'data.goal = 1; = 1'],
+      ['“Add a glass” pressed', 'data.glasses += 1; = 4', 'await later();', 'return 4; = 4', 'for (const book of data.books) { 2×', 'data.goal = 1; = 1'],
       ['Every 5 seconds', 'data.glasses += 1; = 5'],
     ]);
   });
@@ -85,9 +85,9 @@ describe('what ran, in words', () => {
     const run = runOf(inCode);
     const both = [[at(run, 'main.js:3 start'), 1], [at(run, 'main.js:4 do'), 1, N(4)], [at(run, 'main.js:13 start'), 1], [at(run, 'main.js:14 do'), 1, N(3)]];
     trace.take(both, [], run);
-    expect(told()).toEqual([['“Add a glass” was pressed', 'data.glasses += 1; = 4', 'data.goal = 3; = 3']]);
+    expect(told()).toEqual([['“Add a glass” pressed', 'data.glasses += 1; = 4', 'data.goal = 3; = 3']]);
     trace.take(both, [], run);
-    expect(told()).toEqual([['“Add a glass” was pressed ×2', 'data.glasses += 1; = 4', 'data.goal = 3; = 3']]);
+    expect(told()).toEqual([['“Add a glass” pressed ×2', 'data.glasses += 1; = 4', 'data.goal = 3; = 3']]);
   });
   it('knows a function that nothing of ours has called', () => {
     const run = runOf(inCode);
@@ -109,7 +109,7 @@ describe('what ran, in words', () => {
     press('save', 'card');
     trace.take([], [{ parts: ['about'], isBar: true }, { parts: ['search'], isBar: true }], run);
     trace.take([], [{ parts: ['title'], enter: true }], run);
-    expect(trace.state.events.map(({ text, hint }) => [text, hint])).toEqual([['“Save” was pressed', 'save'], ['“About” was pressed', 'about'], ['Enter in “A new book”', 'title']]);
+    expect(trace.state.events.map(({ text, hint }) => [text, hint])).toEqual([['“Save” pressed', 'save'], ['“About” pressed', 'about'], ['Enter in “A new book”', 'title']]);
   });
   it('keeps the last 40, and a line where it started again', () => {
     const run = runOf(inCode);
@@ -189,14 +189,14 @@ it('says nothing of a block that takes several steps but that it ran', () => {
   const p = setLogic(water(), 'main', { use: 'blocks', blocks: savedAs(under(b('when_pressed', { PART: 'remove' }), b('remove_thing', { THING: b('name', { USE: 'item' }), DATA: 'books' }))) });
   const run = runOf(p);
   trace.take(run.sites.map((site, i) => [i, 1, ...(site.kind === 'start' ? [] : [N(0)])]), [], run);
-  expect(told()).toEqual([['“Delete” was pressed', expect.stringMatching(/^remove item from books/)]]);
+  expect(told()).toEqual([['“Delete” pressed', expect.stringMatching(/^remove item from books/)]]);
   if (run.sites.length > 2) expect(told()[0][1]).toBe('remove item from books');
 });
 it('tells blocks with the same id in two screens apart', () => {
   const run = runOf(setLogic(inBlocks, 'book', inBlocks.logic.main));
   const n = at(run, `book.js:${run.sites.find((site) => site.path === 'book.js' && site.kind === 'do').line} do`);
   trace.take([[run.sites[n].root, 1], [n, 1, N(4)]], [], run);
-  expect(told()).toEqual([['“Add a glass” was pressed', 'change glasses by 1 = 4']]);
+  expect(told()).toEqual([['“Add a glass” pressed', 'change glasses by 1 = 4']]);
 });
 it('gets along with a file of its own', () => {
   const p = setFile(inCode, 'sums.js', 'export function add(a) {\n  return a + 1;\n}');

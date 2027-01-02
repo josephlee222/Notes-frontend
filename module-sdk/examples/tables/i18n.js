@@ -19,28 +19,28 @@ export const composes = () => [language(), ...(navigator.languages || [])].some(
 export function troubleText({ code, about: what }) {
   switch (code) {
     case 'syntax':
-      return what ? t('“{what}” doesn’t fit here', { what }) : t('The formula isn’t finished');
+      return what ? t('Unexpected “{what}”', { what }) : t('Incomplete formula');
     case 'name':
-      return t('There is nothing called “{what}”', { what });
+      return t('“{what}” not found', { what });
     case 'function':
-      return t('There is no function called “{what}”', { what });
+      return t('Function “{what}” not found', { what });
     case 'gone':
-      return t('It uses a cell that is gone');
+      return t('Referenced cell deleted');
     case 'self':
-      return t('It uses its own result');
+      return t('Circular reference');
     case 'zero':
-      return t('It divides by zero');
+      return t('Division by zero');
     case 'number':
-      return t('“{what}” isn’t a number', { what });
+      return t("“{what}” isn't a number", { what });
     case 'above':
-      return what ? t('Say what to do with the column, like sum({what})', { what }) : t('Say what to do with the cells, like sum(B2:B5)');
+      return what ? t('Column needs a function, e.g. sum({what})', { what }) : t('Range needs a function, e.g. sum(B2:B5)');
     case 'arguments':
-      return t('Something is missing between the brackets');
+      return t('Missing or invalid argument');
     case 'units': {
       const [a, b] = what.split('\n');
-      return a && b ? t('“{a}” and “{b}” don’t go together', { a, b }) : t('To a date you can only add days, weeks, months and years');
+      return a && b ? t('Incompatible units: {a}, {b}', { a, b }) : t('Only days, weeks, months or years can be added to dates');
     }
     default:
-      return t('This is too much to work out');
+      return t('Formula too complex');
   }
 }

@@ -76,12 +76,12 @@ export function startText({ kind, start, fields }) {
     case 'yesno':
       return start ? t('Yes') : t('No');
     case 'date':
-      return dateOf(start) ? dateText(start) : t('No day');
+      return dateOf(start) ? dateText(start) : t('No date');
     case 'list':
       if (!list.length) return t('empty');
       return isNumbers(list) ? tn(list.length, '{n} number', '{n} numbers') : tn(list.length, '{n} text', '{n} texts');
     case 'records':
-      return list.length ? tn(list.length, '{n} thing', '{n} things') : Object.keys(fields || {}).length ? t('empty') : t('No fields yet');
+      return list.length ? tn(list.length, '{n} record', '{n} records') : Object.keys(fields || {}).length ? t('empty') : t('No fields');
     default:
       return '';
   }

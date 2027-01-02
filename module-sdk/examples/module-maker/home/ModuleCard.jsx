@@ -57,7 +57,7 @@ export function ModuleCard({ project, asked, onDelete }) {
           <Tile color={project.color} icon={project.icon} />
           <Box sx={{ minWidth: 0 }}>
             <Typography component="div" variant="subtitle1" title={name} sx={{ fontWeight: 600, lineHeight: 1.35, ...oneLine }}>{name}</Typography>
-            <Typography id={`${id}-about`} component="div" variant="body2" color="textSecondary" sx={oneLine}>{summaryOf(project) || t('No description yet')}</Typography>
+            <Typography id={`${id}-about`} component="div" variant="body2" color="textSecondary" sx={oneLine}>{summaryOf(project) || t('No description')}</Typography>
           </Box>
         </Box>
         <Box id={`${id}-more`} sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.75, rowGap: 1 }}>
@@ -65,11 +65,11 @@ export function ModuleCard({ project, asked, onDelete }) {
           {project.shared && <Tag>{t('Shared')}</Tag>}
           {project.places?.map((id) => placeOf(id) && <Tag key={id}>{t(placeOf(id).name)}</Tag>)}
           <Typography variant="caption" color="textSecondary" sx={{ ml: 'auto', pl: 1 }}>
-            {project.packed ? project.version : t('Not packed yet')} · {momentText(project.at)}
+            {project.packed ? project.version : t('Not exported')} · {momentText(project.at)}
           </Typography>
         </Box>
       </ButtonBase>
-      <IconButton aria-label={t('More about {name}', { name })} aria-haspopup="menu" onClick={menu} sx={{ position: 'absolute', top: 18, right: 8, width: 44, height: 44 }}>
+      <IconButton aria-label={t('Options for {name}', { name })} aria-haspopup="menu" onClick={menu} sx={{ position: 'absolute', top: 18, right: 8, width: 44, height: 44 }}>
         <MoreVertRounded />
       </IconButton>
     </Box>

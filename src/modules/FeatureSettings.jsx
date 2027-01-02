@@ -66,7 +66,7 @@ export default function FeatureSettings({ online }) {
     const error = await setModule(id, on).then(() => null, (e) => e);
     row.left--;
     row.failed ||= !!error;
-    if (error) toast(sentences(on ? t('{name} is still off.', { name }) : t('{name} is still on.', { name }), error.message));
+    if (error) toast(sentences(on ? t("Couldn't turn on {name}.", { name }) : t("Couldn't turn off {name}.", { name }), error.message));
     else if (!row.failed) {
       const done = !on
         ? t('{name} turned off', { name })
@@ -90,9 +90,9 @@ export default function FeatureSettings({ online }) {
   const takeBack = async (m) => {
     try {
       await change(null, () => Api.moduleConsent(m.id, false));
-      toast(t('Access taken back. {name} will ask again when you open it.', { name: m.custom.name }));
+      toast(t('Access revoked. {name} asks again when opened.', { name: m.custom.name }));
     } catch (e) {
-      toast(e.message || t("Couldn't change that. Try again."));
+      toast(e.message || t("Couldn't change permissions. Try again."));
     }
   };
 
@@ -102,7 +102,7 @@ export default function FeatureSettings({ online }) {
     try {
       await change({ id: m.id, granted: on ? [...granted, permission] : granted }, () => Api.moduleConsent(m.id, on, { optional: [permission] }));
     } catch (e) {
-      toast(e.code === 'consent_changed' ? t('{name} has been updated', { name: m.custom.name }) : e.message || t("Couldn't change that. Try again."));
+      toast(e.code === 'consent_changed' ? t('{name} updated', { name: m.custom.name }) : e.message || t("Couldn't change permissions. Try again."));
     }
   };
 
@@ -110,16 +110,16 @@ export default function FeatureSettings({ online }) {
     closeClearing();
     try {
       await change(null, () => Api.deleteModuleData(m.id));
-      toast(t('Deleted what {name} saved', { name: m.custom.name }));
+      toast(t('{name} data deleted', { name: m.custom.name }));
     } catch (e) {
-      toast(e.message || t("Couldn't delete that. Try again."));
+      toast(e.message || t("Couldn't delete data. Try again."));
     }
   };
 
   if (!all.length) {
     return (
       <Typography color="textSecondary" sx={{ pt: 1 }}>
-        {online ? t('This server has no features to switch.') : t('Connect to the internet to see your features.')}
+        {online ? t('No features available') : t('Internet connection required')}
       </Typography>
     );
   }
@@ -127,12 +127,12 @@ export default function FeatureSettings({ online }) {
     <>
       <Typography variant="body2" color="textSecondary" sx={{ pt: 1, pb: 1 }}>
         {t(
-          "Turn off what you don't use. It disappears from the menu, the note menu and AI apps. Your notes stay as they are, so turning a feature back on brings everything back.",
+          'Turning off a feature hides it in the app and in AI apps. No data is deleted.',
         )}
       </Typography>
       {!online && (
         <Typography variant="caption" color="textSecondary" sx={{ display: 'block', fontWeight: 600 }}>
-          {t('Connect to the internet to change these.')}
+          {t('Internet connection required')}
         </Typography>
       )}
       {online && asked > 0 && (
@@ -194,7 +194,7 @@ export default function FeatureSettings({ online }) {
         ])}
         {custom.length > 0 && (
           <ListSubheader component="h3" disableSticky sx={{ m: 0, px: 3, pt: 1, lineHeight: '40px', bgcolor: 'transparent', color: 'primary.main', fontWeight: 600 }}>
-            {t('Added by your admin')}
+            {t('Custom modules')}
           </ListSubheader>
         )}
         {custom.map((m) => (
@@ -209,8 +209,8 @@ export default function FeatureSettings({ online }) {
               <DialogContentText>
                 {tn(
                   confirm.deps.length,
-                  '{others} needs {name}, so it turns off too. Nothing is deleted.',
-                  '{others} need {name}, so they turn off too. Nothing is deleted.',
+                  '{others} needs {name} and turns off too. No data is deleted.',
+                  '{others} need {name} and turn off too. No data is deleted.',
                   { others: names(confirm.deps), name: nameOf(confirm.id) },
                 )}
               </DialogContentText>
@@ -234,10 +234,10 @@ export default function FeatureSettings({ online }) {
       <Dialog open={!!clearing?.open} onClose={closeClearing} maxWidth="xs">
         {clearing && (
           <>
-            <DialogTitle>{t('Delete what {name} saved?', { name: clearing.m.custom.name })}</DialogTitle>
+            <DialogTitle>{t('Delete {name} data?', { name: clearing.m.custom.name })}</DialogTitle>
             <DialogContent>
               <DialogContentText>
-                {t('Its settings and data for you ({size}) are deleted for good, and it starts fresh the next time you open it. Your notes stay as they are.', {
+                {t('Your settings and data in this module ({size}) will be permanently deleted. Your notes are kept.', {
                   size: formatBytes(clearing.m.custom.saved),
                 })}
               </DialogContentText>
@@ -309,13 +309,13 @@ function CustomRow({ m, online, onFlip, onTakeBack, onLet, onClear }) {
               <Typography component="span" variant="caption" sx={LINE}>
                 {t('Allowed: {list}', { list: commas(granted.map(permissionShort)) })}
                 <RowAction disabled={!online} onClick={onTakeBack}>
-                  {t('Take back')}
+                  {t('Revoke access')}
                 </RowAction>
               </Typography>
             )}
             {info.saved > 0 && (
               <Typography component="span" variant="caption" sx={LINE}>
-                {t('Saved for you: {size}', { size: formatBytes(info.saved) })}
+                {t('Stored data: {size}', { size: formatBytes(info.saved) })}
                 <RowAction disabled={!online} onClick={onClear}>
                   {t('Delete')}
                 </RowAction>

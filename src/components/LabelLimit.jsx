@@ -12,13 +12,13 @@ const shown = (label) => label.split('/').join(' › ');
 
 function helpText({ problem, unused, text }) {
   if (problem === 'none') return t('Add a label, or choose All notes.');
-  if (problem === 'many') return t('Choose at most {n} labels.', { n: num(LIMIT_MAX) });
+  if (problem === 'many') return t('Maximum {n} labels', { n: num(LIMIT_MAX) });
   return labelNote(text) || (
     <>
-      {t('It only sees notes with these labels, including labels nested under them.')}
+      {t('Includes nested labels')}
       {unused.length > 0 && (
         <Box component="span" sx={{ display: 'block', color: 'text.primary', overflowWrap: 'anywhere' }}>
-          {t('Not on any note yet: {labels}', { labels: commas(unused.map(shown)) })}
+          {t('Unused labels: {labels}', { labels: commas(unused.map(shown)) })}
         </Box>
       )}
     </>
@@ -50,9 +50,9 @@ export default function LabelLimit({ limit, disabled }) {
   useResetOn([limit.labels], () => setOpen(false));
   return (
     <Box>
-      <RadioGroup aria-label={t('Notes it can see')} value={limit.only ? 'some' : 'all'} onChange={(e) => limit.choose(e.target.value === 'some')}>
+      <RadioGroup aria-label={t('Note access')} value={limit.only ? 'some' : 'all'} onChange={(e) => limit.choose(e.target.value === 'some')}>
         <FormControlLabel value="all" control={<Radio />} disabled={disabled} label={t('All notes')} />
-        <FormControlLabel value="some" control={<Radio />} disabled={disabled} label={t('Only notes with these labels')} />
+        <FormControlLabel value="some" control={<Radio />} disabled={disabled} label={t('Selected labels')} />
       </RadioGroup>
       <Collapse in={limit.only}>
         <Autocomplete
@@ -82,7 +82,7 @@ export default function LabelLimit({ limit, disabled }) {
               slotProps={{ ...params.slotProps, htmlInput: { ...params.slotProps?.htmlInput, maxLength: LABEL_MAX } }}
               inputRef={limit.field}
               label={t('Labels')}
-              placeholder={limit.labels.length ? '' : t('Type or pick a label')}
+              placeholder={limit.labels.length ? '' : t('Enter or select label')}
               error={!!limit.problem}
               helperText={helpText(limit)}
               onBlur={onBlur}

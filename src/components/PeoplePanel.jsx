@@ -26,7 +26,7 @@ import { useLatest } from '../useLatest';
 import { useLoad } from '../useReset';
 import { uploaded } from './uploaded';
 
-const reason = (e) => (e.status === 0 && !e.code ? t('Sharing with people needs an internet connection.') : e.message);
+const reason = (e) => (e.status === 0 && !e.code ? t('Internet connection required') : e.message);
 
 // The People part of the Share dialog: add someone by username, see who has access, leave. onCount(n): how many have.
 export default function PeoplePanel({ open, note, onCount, onLeft }) {
@@ -62,7 +62,7 @@ export default function PeoplePanel({ open, note, onCount, onLeft }) {
       setUsername('');
       reload();
     } catch (err) {
-      setError(err.code === 'no_user' ? t('No user called "{name}"', { name }) : reason(err));
+      setError(err.code === 'no_user' ? t('User “{name}” not found', { name }) : reason(err));
     } finally {
       setAdding(false);
     }
@@ -85,7 +85,7 @@ export default function PeoplePanel({ open, note, onCount, onLeft }) {
       {error && <Alert severity="warning">{error}</Alert>}
       {isOwner && (
         <Stack spacing={1.5} component="form" onSubmit={add}>
-          <TextField label={t('Username')} placeholder={t('Their username')} value={username} onChange={(e) => setUsername(e.target.value)} fullWidth autoComplete="off" autoCapitalize="none" />
+          <TextField label={t('Username')} value={username} onChange={(e) => setUsername(e.target.value)} fullWidth autoComplete="off" autoCapitalize="none" />
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <Select size="small" value={permission} onChange={(e) => setPermission(e.target.value)} inputProps={{ 'aria-label': t('Permission') }} sx={{ flex: 1 }}>
               <MenuItem value="edit">{t('Can edit')}</MenuItem>
@@ -100,8 +100,8 @@ export default function PeoplePanel({ open, note, onCount, onLeft }) {
       {!isOwner && (
         <Typography variant="body2">
           {note.permission === 'view'
-            ? t('Owned by {name}. You can view this note.', { name: note.owner_name || '?' })
-            : t('Owned by {name}. You can edit this note.', { name: note.owner_name || '?' })}
+            ? t('Owner: {name} · You can view', { name: note.owner_name || '?' })
+            : t('Owner: {name} · You can edit', { name: note.owner_name || '?' })}
         </Typography>
       )}
       {!list && !error && (
@@ -128,13 +128,13 @@ export default function PeoplePanel({ open, note, onCount, onLeft }) {
             <ListItemText
               sx={{ overflowWrap: 'anywhere' }}
               primary={c.user_id === user.id ? t('{name} (you)', { name: c.display_name || c.username }) : c.display_name || c.username}
-              secondary={`@${c.username} · ${c.permission === 'view' ? t('can view') : t('can edit')}`}
+              secondary={`@${c.username} · ${c.permission === 'view' ? t('Can view') : t('Can edit')}`}
             />
           </ListItem>
         ))}
         {list && list.length === 0 && (
           <Typography variant="body2" color="textSecondary">
-            {t('Only you can see this note. Add someone by their username.')}
+            {t('Not shared with any users')}
           </Typography>
         )}
       </List>

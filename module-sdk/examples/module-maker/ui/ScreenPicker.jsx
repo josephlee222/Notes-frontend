@@ -42,15 +42,15 @@ function items({ project, change, view, setView }, { shared, pick }) {
       ? { label: t('New screen'), icon: AddRounded, menu: places.map((p) => ({ label: t(p.name), onPick: () => add(p.id) })) }
       : { label: t('New screen'), icon: AddRounded, onPick: () => add(places[0].id) },
     {
-      label: t('Title of this screen'),
+      label: t('Rename screen'),
       icon: EditOutlined,
       onPick: async () => {
-        const title = await ask({ title: t('Title of this screen'), ok: t('Save'), label: t('Title'), value: project.screens[screen].title });
+        const title = await ask({ title: t('Rename screen'), ok: t('Save'), label: t('Title'), value: project.screens[screen].title });
         if (title != null) change((p) => setScreen(p, screen, { title }));
       },
     },
     {
-      label: t('Copy this screen'),
+      label: t('Duplicate screen'),
       icon: ContentCopyOutlined,
       onPick: () => {
         const made = copyScreen(project, screen);
@@ -60,15 +60,15 @@ function items({ project, change, view, setView }, { shared, pick }) {
       },
     },
     !(isFirst && project.places[place].screens.length === 1) && {
-      label: t('Delete this screen'),
+      label: t('Delete screen'),
       icon: DeleteOutlineRounded,
       danger: true,
       onPick: async () => {
         const title = screenTitle(project, screen);
-        if (!(await confirm({ title: t('Delete “{title}”?', { title }), text: t('Its parts and what they do go with it.'), ok: t('Delete'), danger: true }))) return;
+        if (!(await confirm({ title: t('Delete “{title}”?', { title }), text: t('Its components and logic are also deleted.'), ok: t('Delete'), danger: true }))) return;
         change((p) => removeScreen(p, screen));
         setView({ screen: project.places[place].screens.find((s) => s !== screen), part: null });
-        snack(t('“{title}” was deleted', { title }));
+        snack(t('“{title}” deleted', { title }));
       },
     },
   ];

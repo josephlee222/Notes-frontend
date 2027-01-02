@@ -47,9 +47,9 @@ export function PhoneWords({ open, texts, progress, suggestions, filled, act, kn
   const more = () => [
     show('all', t('All'), total),
     show('missing', t('Missing'), missing.length),
-    (wrong.length > 0 || filter === 'check') && show('check', t('To check'), wrong.length),
+    (wrong.length > 0 || filter === 'check') && show('check', t('Issues'), wrong.length),
     { divider: true },
-    { label: t('Long words test'), icon: WidthFullOutlined, onPick: tryLong },
+    { label: t('Long text test'), icon: WidthFullOutlined, onPick: tryLong },
     { label: t('Copy for translation'), icon: ContentCopyOutlined, menu: copyItems(open, progress) },
     { label: t('Languages'), icon: LanguageOutlined, onPick: () => chooseLanguages(open) },
   ];
@@ -75,7 +75,7 @@ export function PhoneWords({ open, texts, progress, suggestions, filled, act, kn
       <Progress title={t('{done} of {total}', { done: num(done), total: num(total) })} done={done} total={total} sx={{ mt: 0.5, mb: 1.5 }} />
       <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, mb: 1.5 }}>
         <Button startIcon={<ContentCopyOutlined />} onClick={() => copyAsk(open, [language], !missing.length)} sx={{ ...TONAL, px: 1.5 }}>{missing.length ? t('Copy missing') : t('Copy all')}</Button>
-        <Button variant="outlined" startIcon={<ContentPasteOutlined />} onClick={() => pasteAnswer(open)} sx={{ px: 1.5 }}>{t('Paste answer')}</Button>
+        <Button variant="outlined" startIcon={<ContentPasteOutlined />} onClick={() => pasteAnswer(open)} sx={{ px: 1.5 }}>{t('Paste response')}</Button>
         {common.length > 0 && <Button variant="outlined" startIcon={<AutoFixHighOutlined />} onClick={() => fillIn(common)} sx={{ gridColumn: '1 / -1' }}>{tn(common.length, 'Fill {n} common word', 'Fill {n} common words')}</Button>}
       </Box>
       {shown.length ? (

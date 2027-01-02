@@ -111,7 +111,7 @@ export default function PackageOffer({ open, from, file, name, onClose }) {
           await switchModule(info.id, true);
           isOn = true;
         } catch (e) {
-          setProblem(sentences(t('{name} is still off.', { name: info.name }), e.message));
+          setProblem(sentences(t("Couldn't turn on {name}.", { name: info.name }), e.message));
         }
       }
     } catch (e) {
@@ -151,20 +151,20 @@ export default function PackageOffer({ open, from, file, name, onClose }) {
   };
 
   const question = info?.code && admin ? questionWords({ ...info, installed: info.installed.version }) : null;
-  const state = question ? question[1] : admin ? t('Checked. Ready to install.') : t('Checked.');
+  const state = question ? question[1] : admin ? t('Ready to install') : t('Package checked');
   const title =
-    phase === 'wrong' ? (cause?.code === 'bad_package' ? t("This file can't be installed") : t("The server couldn't check it")) : installed ? t('{name} {version} is installed', { name: info.name, version: installed }) : asked ? t('Asked for {name} {version}', { name: info.name, version: asked }) : info?.name || name;
+    phase === 'wrong' ? (cause?.code === 'bad_package' ? t("This file can't be installed") : t("Couldn't check package")) : installed ? t('{name} {version} installed', { name: info.name, version: installed }) : asked ? t('{name} {version} requested', { name: info.name, version: asked }) : info?.name || name;
   const about = () => {
     if (phase === 'wrong') return name;
-    if (!info) return t('The server is checking it…');
-    if (asked) return t('The answer shows in Settings › Features.');
-    if (done && on && !mine?.enabled) return pageSlot(info) ? t("It's in the menu now.") : t("It's switched on for you.");
+    if (!info) return t('Checking package…');
+    if (asked) return t('View the request in Settings › Features.');
+    if (done && on && !mine?.enabled) return pageSlot(info) ? t('Added to the menu.') : t('Turned on for you.');
     if (done && !on && offForAll) return t('Choose who can use it in Admin › Features.');
     const was = info.installed?.version;
     return `${was && was !== info.version ? t('Version {from} to {to}', { from: was, to: info.version }) : t('Version {version}', { version: info.version })} · ${formatBytes(file.size)}`;
   };
   // What a screen reader is told as it happens. (What is there as the window opens is read with its title.)
-  const news = { checking: t('The server is checking it…'), wrong: error, ready: problem || (saved ? t('Saved') : state), working: admin ? t('Installing…') : t('Sending…'), installed: sentences(`${title}.`, problem || about()), asked: sentences(`${title}.`, about()) }[phase];
+  const news = { checking: t('Checking package…'), wrong: error, ready: problem || (saved ? t('Saved') : state), working: admin ? t('Installing…') : t('Sending…'), installed: sentences(`${title}.`, problem || about()), asked: sentences(`${title}.`, about()) }[phase];
 
   const closeButton = !asked && (
     <Button key="close" onClick={close} disabled={working} ref={done && !(on && hasPage) ? main : undefined}>
@@ -179,7 +179,7 @@ export default function PackageOffer({ open, from, file, name, onClose }) {
         words={[
           <>
             <DownloadRounded />
-            {t('Save zip')}
+            {t('Save package')}
           </>,
           <>
             <CheckRounded className={justSaved ? 'anim-pop-in' : undefined} />
@@ -308,7 +308,7 @@ export default function PackageOffer({ open, from, file, name, onClose }) {
               )}
               {admin && (
                 <Button size="small" startIcon={<PlayArrowRounded />} onClick={() => setTrying(true)} disabled={working} sx={{ mt: 0.5, mb: -1, ml: -0.5, px: 1.5, minHeight: 44 }}>
-                  {t('Try it')}
+                  {t('Preview')}
                 </Button>
               )}
               {stands?.text && <Standing id={`${id}-stands`} stands={stands} busy={working} onTakeBack={takeBack} />}

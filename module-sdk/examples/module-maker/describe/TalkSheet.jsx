@@ -47,10 +47,10 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
     top.current?.scrollIntoView({ block: 'start' });
     if (document.activeElement === document.body) top.current?.focus({ preventScroll: true }); // (what was pressed is gone)
   }, [view]);
-  const name = { ask: title, answer: t('The answer'), try: t('Try it') }[view];
+  const name = { ask: title, answer: t('Response'), try: t('Preview') }[view];
 
   function copy(text, said, then) {
-    if (!copyText(text)) return void snack(t("Couldn't copy it. Try again."));
+    if (!copyText(text)) return void snack(t("Couldn't copy. Try again."));
     then();
     return void snack(said);
   }
@@ -58,7 +58,7 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
     if (!canAsk) return;
     if (requests.failed) {
       requests.again();
-      snack(t("Couldn't load this. Try again."));
+      snack(t("Couldn't load. Try again."));
     }
     if (!requests.value) return;
     const { text, sent, isLong } = requestOf(requests.value, state);
@@ -75,16 +75,16 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
     (wide ? field : top).current?.focus({ preventScroll: true }); // (the button rests while it is read. On a phone the keyboard stays down)
   }
   const clear = () => snack(t('Cleared'), { undo: talk.end() });
-  const steps = [first, t('Paste it into an AI app, such as Claude.'), t('Paste the whole answer here.')];
-  const again = project && (answer.rest ? { name: t('Ask for the rest'), text: answer.rest } : answer.wrong ? { name: t('Copy what is wrong'), text: answer.wrong } : null);
+  const steps = [first, t('Paste it into an AI app, e.g. Claude.'), t('Paste the full response here.')];
+  const again = project && (answer.rest ? { name: t('Copy follow-up prompt'), text: answer.rest } : answer.wrong ? { name: t('Copy issues'), text: answer.wrong } : null);
 
   const look = (wide || view === 'try') && project && <Suspense fallback={null}><Look key={project.name} project={project} /></Suspense>; // (of another one the last good one is no help)
 
   const buttons = {
     ask: [
       wide && <Button key="cancel" color="inherit" onClick={() => close()}>{t('Cancel')}</Button>,
-      <Button key="have" variant={wide ? 'outlined' : 'text'} onClick={() => talk.set({ step: 'answer' })}>{t('I have the answer')}</Button>,
-      <Button key="copy" variant="contained" startIcon={<ContentCopyOutlined />} disabled={!canAsk} loading={canAsk && !requests.value && !requests.failed} onClick={copyRequest}>{t('Copy the request')}</Button>,
+      <Button key="have" variant={wide ? 'outlined' : 'text'} onClick={() => talk.set({ step: 'answer' })}>{t('Paste response')}</Button>,
+      <Button key="copy" variant="contained" startIcon={<ContentCopyOutlined />} disabled={!canAsk} loading={canAsk && !requests.value && !requests.failed} onClick={copyRequest}>{t('Copy prompt')}</Button>,
     ],
     answer: [
       wide && <Button key="back" color="inherit" onClick={() => talk.set({ step: 'ask' })}>{t('Back')}</Button>,
@@ -129,15 +129,15 @@ export function TalkSheet({ open, close, talk, title, first, children, canAsk, r
               value={state.text}
               onChange={(e) => talk.set({ text: e.target.value })}
               onKeyDown={(e) => isDone(e) && (e.preventDefault(), end())}
-              placeholder={t('Paste it here')}
-              slotProps={{ input: { 'aria-label': t('The answer'), spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off' } }}
+              placeholder={t('Paste response')}
+              slotProps={{ input: { 'aria-label': t('Response'), spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off' } }}
               sx={{ borderRadius: '12px', fontFamily: 'var(--mono)', fontSize: { xs: '1rem', sm: '0.8125rem' }, lineHeight: 1.5, bgcolor: 'background.default', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' } }}
             />
             {state.text.trim() || answer || reading.failed ? <State of={reading} isChange={!!base} /> : <Steps steps={steps.slice(1)} sx={{ mt: 2 }} />}
             {project && (
               <>
                 {shows(answer)}
-                {!wide && <Button fullWidth variant="outlined" startIcon={<PlayArrowOutlined />} onClick={() => setTrying(true)} sx={{ mt: 2, minHeight: 48 }}>{t('Try it')}</Button>}
+                {!wide && <Button fullWidth variant="outlined" startIcon={<PlayArrowOutlined />} onClick={() => setTrying(true)} sx={{ mt: 2, minHeight: 48 }}>{t('Preview')}</Button>}
                 <Told told={answer.told} />
               </>
             )}

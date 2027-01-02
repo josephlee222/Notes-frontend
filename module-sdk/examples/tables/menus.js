@@ -28,10 +28,10 @@ const totals = () => [
   { value: '', label: t('No total') },
   { value: 'sum', label: t('Sum') },
   { value: 'average', label: t('Average') },
-  { value: 'min', label: t('Smallest') },
-  { value: 'max', label: t('Largest') },
-  { value: 'median', label: t('Middle value') },
-  { value: 'count', label: t('How many') },
+  { value: 'min', label: t('Minimum') },
+  { value: 'max', label: t('Maximum') },
+  { value: 'median', label: t('Median') },
+  { value: 'count', label: t('Count') },
 ];
 
 /**
@@ -39,7 +39,7 @@ const totals = () => [
  * on: { sort(way), rename(), formula(), total(name), move(by), add(at), remove() }
  */
 export function columnMenu(anchor, col, on) {
-  const own = col.total && !totals().some(({ value }) => value === col.total) ? [{ value: col.total, label: t('A formula of its own') }] : [];
+  const own = col.total && !totals().some(({ value }) => value === col.total) ? [{ value: col.total, label: t('Custom formula') }] : [];
   const [up, down] = {
     number: [t('Smallest first'), t('Largest first')],
     date: [t('Earliest first'), t('Latest first')],
@@ -52,7 +52,7 @@ export function columnMenu(anchor, col, on) {
         pick(up, UP, () => on.sort(col.sorted === 'up' ? '' : 'up'), { disabled: !col.sorts, 'aria-pressed': String(col.sorted === 'up') }),
         pick(down, DOWN, () => on.sort(col.sorted === 'down' ? '' : 'down'), { disabled: !col.sorts, 'aria-pressed': String(col.sorted === 'down') }),
       ),
-      pair(pick(t('Rename'), RENAME, on.rename), pick(col.formula ? t('Change formula') : t('Add a formula'), CALCULATE, on.formula)),
+      pair(pick(t('Rename'), RENAME, on.rename), pick(col.formula ? t('Change formula') : t('Add formula'), CALCULATE, on.formula)),
       el(
         'div',
         { class: 'row' },
@@ -78,7 +78,7 @@ export function rowMenu(anchor, row, on) {
     [
       !row.foot && pair(pick(t('Add above'), ADD, () => on.add(0)), pick(t('Add below'), ADD, () => on.add(1))),
       !row.sorted && pair(pick(t('Move up'), UP, () => on.move(-1), { disabled: row.first }), pick(t('Move down'), DOWN, () => on.move(1), { disabled: row.last })),
-      !row.foot && pick(t('Make a copy'), COPY, on.copy),
+      !row.foot && pick(t('Duplicate'), COPY, on.copy),
       pick(t('Delete row'), DELETE, on.remove, { class: 'danger' }),
     ],
     { label: row.label },

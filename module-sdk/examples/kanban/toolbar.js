@@ -19,7 +19,7 @@ export function makeToolbar() {
   if (bar.here) return [chips];
   const name = el('span', { class: 'label' });
   const boards = el('button', { type: 'button', class: 'button boards', 'aria-haspopup': 'menu', onclick: () => openMenu(boards, boardItems(), { label: t('Boards') }) }, icon(BOARD), name, icon(DOWN));
-  const input = el('input', { type: 'search', placeholder: t('Search this board'), 'aria-label': t('Search this board'), autocomplete: 'off', enterkeyhint: 'search', oninput: () => setText(input.value) });
+  const input = el('input', { type: 'search', placeholder: t('Search board'), 'aria-label': t('Search board'), autocomplete: 'off', enterkeyhint: 'search', oninput: () => setText(input.value) });
   input.addEventListener('keydown', (e) => {
     if (!isEscape(e)) return;
     if (input.value) setText('');
@@ -44,7 +44,7 @@ export function updateToolbar() {
       title: name,
       menu: boardItems(),
       menuLabel: t('Boards'),
-      search: { value: filter.text, placeholder: t('Search this board'), onInput: setText },
+      search: { value: filter.text, placeholder: t('Search board'), onInput: setText },
       actions: [{ id: 'filter', icon: FILTER, label: t('Filter'), badge: n, on: !!n, menu: filterItems() }],
     });
   } else {
@@ -60,10 +60,10 @@ export function updateToolbar() {
   const ids = Object.values(lists).flat();
   const on = [];
   if (isFiltering() && loaded) on.push(el('span', { role: 'status' }, tn(ids.length, '{shown} of {n} card', '{shown} of {n} cards', { shown: ids.filter((id) => cards.has(id) && isShown(id)).length })));
-  const chip = (label, onclick) => el('button', { type: 'button', class: 'chip', 'aria-label': t('Remove the filter “{name}”', { name: label }), onclick }, label, icon(CLOSE));
+  const chip = (label, onclick) => el('button', { type: 'button', class: 'chip', 'aria-label': t('Remove filter “{name}”', { name: label }), onclick }, label, icon(CLOSE));
   if (filter.date) on.push(chip(dates()[filter.date], () => setDate(filter.date)));
   on.push(...labelsOnBoard().filter((l) => filter.labels.has(l.key)).map((l) => chip(l.name, () => toggleLabel(l.key))));
-  if (hidden) on.push(el('span', null, tn(hidden, '{n} more card isn’t shown. Archive finished ones to see it.', '{n} more cards aren’t shown. Archive finished ones to see them.')));
+  if (hidden) on.push(el('span', null, tn(hidden, '{n} card not shown. Archive finished cards to show more.', '{n} cards not shown. Archive finished cards to show more.')));
   refill(chips, on.map((n) => n.textContent).join('\n'), () => on);
   chips.hidden = !on.length;
 }

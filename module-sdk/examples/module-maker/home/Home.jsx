@@ -57,18 +57,18 @@ export function Home() {
     <Page width={1168} sx={{ pt: { xs: 1.5, sm: 3 } }}>
       <TopBar
         title={t('Module maker')}
-        search={many ? { value: query, placeholder: t('Search your modules'), onInput: setQuery } : undefined}
+        search={many ? { value: query, placeholder: t('Search modules'), onInput: setQuery } : undefined}
         actions={[
           { id: 'guide', icon: MenuBookOutlined, label: t('Guide'), onPress: () => openPage('guide') },
-          { id: 'open', icon: FileOpenOutlined, label: t('Open a module zip'), onPress: () => openFile() },
+          { id: 'open', icon: FileOpenOutlined, label: t('Import module'), onPress: () => openFile() },
         ]}
       />
       {!words.length && (
         <Box component="section" aria-labelledby="start" sx={{ mb: { xs: 3.5, sm: 4.5 } }}>
-          <SectionName id="start">{t('Start something new')}</SectionName>
+          <SectionName id="start">{t('New module')}</SectionName>
           <WideCards>
             <DescribeCard />
-            {canShare && <WideCard icon={GroupsOutlined} title={t('From others here')} text={t('Modules and parts to start from')} onClick={() => openPage('gallery')} />}
+            {canShare && <WideCard icon={GroupsOutlined} title={t('Gallery')} text={t('Shared modules and components')} onClick={() => openPage('gallery')} />}
           </WideCards>
           <Start />
         </Box>
@@ -83,7 +83,7 @@ export function Home() {
               ))}
             </Box>
           ) : words.length ? (
-            <Empty icon={SearchOffOutlined} title={t('No module for “{words}”', { words: query.trim() })} action={<Button onClick={() => setQuery('')}>{t('Show all')}</Button>} />
+            <Empty icon={SearchOffOutlined} title={t('No results for “{words}”', { words: query.trim() })} action={<Button onClick={() => setQuery('')}>{t('Show all')}</Button>} />
           ) : (
             <Nothing />
           )}
@@ -102,11 +102,11 @@ const Nothing = () => (
     <Box aria-hidden sx={{ width: 72, height: 72, borderRadius: '24px', display: 'grid', placeItems: 'center', bgcolor: 'action.hover', color: 'text.secondary' }}>
       <ExtensionOutlined sx={{ fontSize: 36 }} />
     </Box>
-    <Typography variant="h6" component="p" sx={{ fontWeight: 600, mt: 2 }}>{t('Nothing here yet')}</Typography>
-    <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, maxWidth: 400 }}>{t('Choose something above to start.')}</Typography>
+    <Typography variant="h6" component="p" sx={{ fontWeight: 600, mt: 2 }}>{t('No modules')}</Typography>
+    <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5, maxWidth: 400 }}>{t('Create one above.')}</Typography>
     <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 1, mt: 2.5 }}>
-      <Button variant="outlined" startIcon={<MenuBookOutlined />} onClick={() => openPage('guide')}>{t('Read the guide')}</Button>
-      <Button startIcon={<FileOpenOutlined />} onClick={() => openFile()}>{t('Open a module zip')}</Button>
+      <Button variant="outlined" startIcon={<MenuBookOutlined />} onClick={() => openPage('guide')}>{t('Open guide')}</Button>
+      <Button startIcon={<FileOpenOutlined />} onClick={() => openFile()}>{t('Import module')}</Button>
     </Box>
   </Box>
 );
@@ -115,7 +115,7 @@ const DropHere = () => (
   <Box sx={{ position: 'fixed', inset: 12, zIndex: 'modal', borderRadius: '24px', border: '3px dashed', borderColor: 'primary.main', bgcolor: 'background.default', opacity: 0.96, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
     <Box sx={{ textAlign: 'center' }}>
       <FileOpenOutlined sx={{ fontSize: 56, color: 'primary.main' }} />
-      <Typography variant="h6" component="p" sx={{ fontWeight: 600, mt: 1 }}>{t('Drop it to open it')}</Typography>
+      <Typography variant="h6" component="p" sx={{ fontWeight: 600, mt: 1 }}>{t('Drop to import')}</Typography>
     </Box>
   </Box>
 );

@@ -85,8 +85,8 @@ function RenameField({ node, uses, checking, onSave, onCancel, onDelete, onGone 
   const note =
     labelNote(value) ||
     sentences(
-      uses && named(uses.notebooks.map((n) => n.label)) && t('The public notebook moves along and keeps its address.'),
-      uses && uses.apps.some((a) => named(a.labels)) && t('AI apps limited to this label keep seeing its notes.'),
+      uses && named(uses.notebooks.map((n) => n.label)) && t('The public notebook keeps its address.'),
+      uses && uses.apps.some((a) => named(a.labels)) && t('AI apps limited to this label keep their access.'),
     );
   const noteId = useId();
   const noteRef = useRef(null);
@@ -200,7 +200,7 @@ function Row({ node, field, focused, checking, open, onToggle, onEdit, onMenu, d
       <Box
         className="drag-handle"
         draggable={!field}
-        title={t('Drag onto another label to nest it')}
+        title={t('Drag onto another label to nest')}
         onDragStart={(e) => {
           e.dataTransfer.effectAllowed = 'move';
           e.dataTransfer.setData('application/x-notes-label', node.path); // (not as text: a field would take that)
@@ -230,7 +230,7 @@ function Row({ node, field, focused, checking, open, onToggle, onEdit, onMenu, d
               </Typography>
             )}
           </ButtonBase>
-          <IconButton aria-label={t('More for {name}', { name: node.path })} aria-haspopup="menu" onClick={(e) => onMenu(node, e.currentTarget)} sx={{ color: 'text.secondary' }}>
+          <IconButton aria-label={t('Options for {name}', { name: node.path })} aria-haspopup="menu" onClick={(e) => onMenu(node, e.currentTarget)} sx={{ color: 'text.secondary' }}>
             {checking ? <Waiting /> : <MoreVert />}
           </IconButton>
         </>
@@ -265,7 +265,7 @@ function RowMenu({ at, onClose, onEdit, onMove, onDelete, onColors }) {
     <>
       <Menu anchorEl={at?.el} open={!!at && !at.colors} onClose={onClose} slotProps={{ list: { dense: true, 'aria-label': node ? t('Options for {label}', { label: shownLabel(node.path) }) : undefined } }}>
         {item(EditOutlined, t('Rename'), (n) => onEdit(n.key))}
-        {item(pinned ? PushPin : PushPinOutlined, pinned ? t('Unpin from sidebar') : t('Pin to sidebar'), (n) => togglePin(n.path))}
+        {item(pinned ? PushPin : PushPinOutlined, pinned ? t('Unpin label') : t('Pin label'), (n) => togglePin(n.path))}
         {item(PaletteOutlined, t('Colour'), () => onColors(at))}
         {item(DriveFileMoveOutlined, t('Move to…'), onMove)}
         <Divider />
@@ -289,13 +289,13 @@ function MoveDialog({ node, rows, onClose, onMove }) {
   };
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{t('Move "{name}"', { name: node.leaf })}</DialogTitle>
+      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{t('Move “{name}”', { name: node.leaf })}</DialogTitle>
       <DialogContent sx={{ px: 1.5, pb: 0 }}>
-        {targets.length > 8 && <TextField size="small" fullWidth placeholder={t('Find a label')} value={q} onChange={(e) => setQ(e.target.value)} sx={{ mb: 1, px: 1 }} slotProps={{ htmlInput: { 'aria-label': t('Find a label') } }} />}
+        {targets.length > 8 && <TextField size="small" fullWidth placeholder={t('Search labels')} value={q} onChange={(e) => setQ(e.target.value)} sx={{ mb: 1, px: 1 }} slotProps={{ htmlInput: { 'aria-label': t('Search labels') } }} />}
         <List component="div" dense>
           {node.depth > 0 && (
             <ListItemButton onClick={() => go(null)} sx={{ borderRadius: '12px' }}>
-              <ListItemText primary={t('Top level')} secondary={t('Not nested in another label')} />
+              <ListItemText primary={t('Top level')} secondary={t('No parent label')} />
             </ListItemButton>
           )}
           {shown.map((r) => (
@@ -365,7 +365,7 @@ function EditLabels({ changes, say }) {
     reveal(path || node.path, close(node) && focused);
   };
   const moveInto = (node, parent, focused) =>
-    move(node, parent ? `${parent.path}/${node.leaf}` : node.leaf, parent ? t('Moved into {label}', { label: shownLabel(parent.path) }) : t('Moved to the top level'), focused);
+    move(node, parent ? `${parent.path}/${node.leaf}` : node.leaf, parent ? t('Moved into {label}', { label: shownLabel(parent.path) }) : t('Moved to top level'), focused);
   const drag = useLabelDrag((node, key) => moveInto(node, tree.byKey.get(key)));
   const toTop = !!drag.held && takes(drag.held, '');
   const remove = async (node) => {
@@ -380,7 +380,7 @@ function EditLabels({ changes, say }) {
     if (!had) setLabelPrefs({ extra: addLabel(getLabelPrefs().extra, path) });
     setName('');
     reveal(path);
-    say(had ? t('You already have the label {label}', { label: shownLabel(had.path) }) : t('Created {label}', { label: shownLabel(path) }));
+    say(had ? t('Label {label} already exists', { label: shownLabel(had.path) }) : t('{label} created', { label: shownLabel(path) }));
   };
 
   return (
@@ -393,7 +393,7 @@ function EditLabels({ changes, say }) {
             className="anim-fade-in"
             sx={{ position: 'absolute', zIndex: 1, inset: '0 16px 8px', borderRadius: '24px', border: '2px dashed', borderColor: drag.over === '' ? 'primary.main' : 'divider', bgcolor: drag.over === '' ? 'primaryContainer.main' : 'transparent', color: drag.over === '' ? 'primaryContainer.contrastText' : 'text.secondary', display: 'flex', alignItems: 'center', justifyContent: 'center', px: 2, textAlign: 'center', typography: 'body2' }}
           >
-            {t('Drop here to move to the top level')}
+            {t('Drop here to move to top level')}
           </Box>
         )}
         <Box
@@ -419,7 +419,7 @@ function EditLabels({ changes, say }) {
           )}
         </Box>
         <Typography id={noteId} aria-live="polite" variant="caption" color="textSecondary" sx={{ visibility: toTop ? 'hidden' : 'visible', display: 'block', px: 1.5, pt: 0.75 }}>
-          {labelNote(name) || t('Type "/" to nest, for example Work/Projects.')}
+          {labelNote(name) || t('Use “/” to nest, e.g. Work/Projects')}
         </Typography>
       </Box>
       <Box component="ul" ref={list} sx={{ m: 0, px: 1 }}>
@@ -451,7 +451,7 @@ function EditLabels({ changes, say }) {
         ))}
         {!rows.length && (
           <Typography component="li" color="textSecondary" sx={{ px: 2, py: 3, textAlign: 'center', listStyle: 'none' }}>
-            {t('No labels yet. Type a name above to create one.')}
+            {t('No labels. Type a name to create one.')}
           </Typography>
         )}
       </Box>
@@ -521,7 +521,7 @@ export default function EditLabelsDialog({ open, onClose }) {
         others={
           !phone && (
             <Typography variant="caption" color="textSecondary" component="p" sx={{ px: 1.5 }}>
-              {t('Tap a name to rename it. Drag a label onto another to nest it.')}
+              {t('Tap to rename. Drag onto another label to nest.')}
             </Typography>
           )
         }

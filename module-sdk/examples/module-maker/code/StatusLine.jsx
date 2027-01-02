@@ -56,7 +56,7 @@ function Problem({ view, status, touch }) {
         {!now.empty && (
           <>
             <CheckCircleOutlineRounded sx={{ fontSize: 18 }} />
-            <Typography variant="caption" noWrap sx={{ fontSize: '0.8125rem' }}>{t('Nothing wrong found')}</Typography>
+            <Typography variant="caption" noWrap sx={{ fontSize: '0.8125rem' }}>{t('No issues')}</Typography>
           </>
         )}
       </Box>
@@ -81,7 +81,7 @@ function Problem({ view, status, touch }) {
         </Button>
       )}
       {others > 0 && (
-        <ButtonBase aria-label={t('The next one')} onClick={() => goTo(view, next)} sx={{ flex: 'none', minHeight: touch ? 40 : 28, px: 1, borderRadius: '10px', bgcolor: 'action.hover', fontSize: '0.75rem', fontWeight: 600, color: 'text.secondary' }}>
+        <ButtonBase aria-label={t('Next issue')} onClick={() => goTo(view, next)} sx={{ flex: 'none', minHeight: touch ? 40 : 28, px: 1, borderRadius: '10px', bgcolor: 'action.hover', fontSize: '0.75rem', fontWeight: 600, color: 'text.secondary' }}>
           {tn(others, '{n} more', '{n} more')}
         </ButtonBase>
       )}
@@ -94,7 +94,7 @@ function Place({ status }) {
   return (
     <Tooltip title={t('Line {line}, column {column}', { line, column })}>
       <Typography variant="caption" color="textSecondary" sx={{ flex: 'none', fontSize: '0.8125rem', px: 1, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-        {chosen ? tn(chosen, '{n} letter', '{n} letters') : `${line}:${column}`}
+        {chosen ? tn(chosen, '{n} character', '{n} characters') : `${line}:${column}`}
       </Typography>
     </Tooltip>
   );
@@ -122,7 +122,7 @@ export function StatusLine({ view, world, status, name, readOnly, isCode, guide,
         </Button>
       )}
       <Tool label={t('Find')} title={t('Find ({keys})', { keys: mac ? '⌘F' : 'Ctrl+F' })} icon={SearchRounded} onClick={() => openSearchPanel(view)} />
-      <Tool label={t('Guide beside the code')} icon={MenuBookOutlined} aria-pressed={guide} onClick={onGuide} sx={guide ? { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' } : undefined} />
+      <Tool label={t('Guide panel')} icon={MenuBookOutlined} aria-pressed={guide} onClick={onGuide} sx={guide ? { bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' } : undefined} />
     </Box>
   );
 }
@@ -137,13 +137,13 @@ export function SignRow({ view, world }) {
   };
   const key = { minWidth: 42, height: 44, px: 1, flex: 'none', borderRadius: '10px', fontFamily: 'var(--mono)', fontSize: '1rem', whiteSpace: 'nowrap' };
   return (
-    <Box role="toolbar" aria-label={t('Signs')} sx={{ display: 'flex', alignItems: 'center', flex: 'none', borderTop: 1, borderColor: 'divider', bgcolor: 'background.default' }}>
-      <IconButton {...stay} aria-label={t('What is this?')} onClick={run((v) => whatIsThis(v, world) || world.nothing())} sx={{ width: 48, height: 44, borderRadius: '10px', flex: 'none' }}>
+    <Box role="toolbar" aria-label={t('Symbols')} sx={{ display: 'flex', alignItems: 'center', flex: 'none', borderTop: 1, borderColor: 'divider', bgcolor: 'background.default' }}>
+      <IconButton {...stay} aria-label={t('Help')} onClick={run((v) => whatIsThis(v, world) || world.nothing())} sx={{ width: 48, height: 44, borderRadius: '10px', flex: 'none' }}>
         <HelpOutlineRounded sx={{ fontSize: 22 }} />
       </IconButton>
       <Box sx={{ display: 'flex', flex: 1, minWidth: 0, overflowX: 'auto', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' }, borderLeft: 1, borderColor: 'divider' }}>
-        <ButtonBase {...stay} aria-label={t('Further in')} onClick={run(indentMore)} sx={key}><FormatIndentIncreaseRounded sx={{ fontSize: 22 }} /></ButtonBase>
-        <ButtonBase {...stay} aria-label={t('Further out')} onClick={run(indentLess)} sx={key}><FormatIndentDecreaseRounded sx={{ fontSize: 22 }} /></ButtonBase>
+        <ButtonBase {...stay} aria-label={t('Indent')} onClick={run(indentMore)} sx={key}><FormatIndentIncreaseRounded sx={{ fontSize: 22 }} /></ButtonBase>
+        <ButtonBase {...stay} aria-label={t('Outdent')} onClick={run(indentLess)} sx={key}><FormatIndentDecreaseRounded sx={{ fontSize: 22 }} /></ButtonBase>
         {SIGNS.map(([sign, text = sign, back]) => (
           <ButtonBase key={sign} {...stay} onClick={run((v) => typeIn(v, text, back))} sx={key}>{sign}</ButtonBase>
         ))}

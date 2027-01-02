@@ -27,7 +27,7 @@ export function Empty({ icon, title, action, children }) {
 }
 
 /** Something that went wrong, with a button to try again. */
-export function Failed({ error, onRetry, title = t("Couldn't load this. Try again.") }) {
+export function Failed({ error, onRetry, title = t("Couldn't load. Try again.") }) {
   const [busy, setBusy] = useState(false);
   const again = async () => {
     setBusy(true);
@@ -62,7 +62,7 @@ export class Safe extends Component {
   render() {
     const { onError, children } = this.props;
     if (!this.state.error) return children;
-    return onError ? null : <Failed error={this.state.error} title={t('Something went wrong')} onRetry={() => this.setState({ error: null })} />;
+    return onError ? null : <Failed error={this.state.error} title={t('Unexpected error')} onRetry={() => this.setState({ error: null })} />;
   }
 }
 

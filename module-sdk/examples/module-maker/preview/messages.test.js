@@ -21,6 +21,6 @@ async function says(project) {
 
 it('speaks of console.log() only to who writes code', async () => {
   const project = newProject();
-  expect(await says(project)).toBe('Mistakes show here.');
+  expect(await says(project)).toBe('Errors appear here.');
   expect(await says(setLogic(project, 'main', { use: 'code', text: 'let n = 1;' }))).toContain('console.log()');
 });

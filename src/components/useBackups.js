@@ -55,7 +55,7 @@ export function useBackups(enabled) {
         setError('');
       },
       fail: (e) => setError(e.message),
-      done: (run) => say.current(t(run.status === 'success' ? 'Backup finished' : "The backup didn't work")),
+      done: (run) => say.current(t(run.status === 'success' ? 'Backup finished' : 'Backup failed')),
     });
     watcher.current.look();
     return watcher.current.stop;

@@ -65,7 +65,7 @@ export default function GalleryShare({ open, from, module, item, onClose }) {
     try {
       const shared = await Gallery.share(from, { ...item, id: before, title, description });
       // (The server knows what was shared under the same key before, and the module may not.)
-      toast(shared.hidden ? t("An admin hid this. Others can't see it.") : t('Shared', { ctx: 'gallery' }));
+      toast(shared.hidden ? t('Hidden by admin. Not visible to others.') : t('Shared', { ctx: 'gallery' }));
       onClose(shared);
     } catch (e) {
       if (e.code === 'gone') setBefore(undefined); // (From here on it is shared as something new.)
@@ -91,10 +91,10 @@ export default function GalleryShare({ open, from, module, item, onClose }) {
           <LabelledField label={t('Title')} value={title} onChange={setTitle} maxLength={TITLE_MAX} readOnly={busy} onKeyDown={onEnter(() => true)} />
           <LabelledField label={t('Description')} value={description} onChange={setDescription} maxLength={DESCRIPTION_MAX} readOnly={busy} onKeyDown={onEnter((e) => e.ctrlKey || e.metaKey)} multiline minRows={2} maxRows={6} sx={{ mt: 2 }} />
           <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2.5, display: 'grid', gap: 1.5 }}>
-            {before && isHidden ? <Say Icon={VisibilityOffOutlined}>{t("An admin hid this. Others can't see it.")}</Say> : <Say Icon={GroupsOutlined}>{t('Everyone with {module} can see and copy it.', { module })}</Say>}
+            {before && isHidden ? <Say Icon={VisibilityOffOutlined}>{t('Hidden by admin. Not visible to others.')}</Say> : <Say Icon={GroupsOutlined}>{t('All {module} users can see and copy this.', { module })}</Say>}
             <Say Icon={PersonOutlined}>{t('Your name is shown: {name}.', { name: user?.display_name || user?.username })}</Say>
-            <Say Icon={VisibilityOutlined}>{t('Everything in it is shared, pictures too.')}</Say>
-            {before && <Say Icon={HistoryRounded}>{t('Existing copies stay as they are.')}</Say>}
+            <Say Icon={VisibilityOutlined}>{t('All content is shared, including images.')}</Say>
+            {before && <Say Icon={HistoryRounded}>{t("Existing copies aren't affected.")}</Say>}
             {others.length > 0 && (
               <Say Icon={TranslateRounded}>
                 {t('Other languages')}

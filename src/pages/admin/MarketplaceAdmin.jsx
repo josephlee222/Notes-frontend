@@ -34,12 +34,12 @@ export default function MarketplaceAdmin({ galleries, onChange }) {
           look: { onClick: () => setLook({ open: true, tpl }) },
         })}
         words={{
-          offline: t('The marketplace needs an internet connection.'),
-          hidden: t('Hidden from the marketplace'),
-          back: t('Back in the marketplace'),
-          removed: t('Removed from the marketplace'),
-          forGood: sentences(t("This can't be undone."), t('Existing copies stay as they are.')),
-          noneHidden: t('Nothing is hidden'),
+          offline: t('Internet connection required'),
+          hidden: t('Hidden from marketplace'),
+          back: t('Restored to marketplace'),
+          removed: t('Removed from marketplace'),
+          forGood: sentences(t("This can't be undone."), t("Existing copies aren't affected.")),
+          noneHidden: t('No hidden templates'),
         }}
         onChange={onChange}
       />

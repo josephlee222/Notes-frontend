@@ -43,13 +43,13 @@ export default function LockSettings({ online }) {
     if (!now) return false;
     setUser(now);
     stopEditing();
-    toast(t('Your PIN or passphrase was changed on another device'));
+    toast(t('PIN or passphrase changed on another device'));
     return true;
   };
 
   const synced = async () => {
     await sync();
-    if (getSyncState().status !== 'synced') throw new Error(t("Your notes couldn't be synced. Try again when you're online."));
+    if (getSyncState().status !== 'synced') throw new Error(t("Couldn't sync notes. Try again when online."));
   };
   // Unlocks every note (none, if one of them can't be), then removes the PIN. The notes go to the server first, and it
   // says if it has any that are still locked: without the PIN they could never be opened again.
@@ -104,11 +104,11 @@ export default function LockSettings({ online }) {
       <Typography variant="body2" color="textSecondary">
         {sentences(
           !pinSet
-            ? t('Locked notes are encrypted on your device with a key protected by your PIN or passphrase, so the server only stores them scrambled.')
+            ? t('Locked notes are encrypted on your device with your PIN or passphrase. The server stores only encrypted text.')
             : passphrase
-              ? t('Locked notes are encrypted on your device with a key protected by your passphrase, so the server only stores them scrambled.')
-              : t('Locked notes are encrypted on your device with a key protected by your PIN, so the server only stores them scrambled.'),
-          t("If you forget it, locked notes can't be recovered. Pictures and files in locked notes are not encrypted."),
+              ? t('Locked notes are encrypted on your device with your passphrase. The server stores only encrypted text.')
+              : t('Locked notes are encrypted on your device with your PIN. The server stores only encrypted text.'),
+          t("If you forget it, locked notes can't be recovered. Images and files in locked notes are not encrypted."),
         )}
       </Typography>
       {editing ? (
@@ -132,7 +132,7 @@ export default function LockSettings({ online }) {
               onClick={() => (pinSet ? ask((current) => setEditing({ current }), false) : setEditing({}))}
               disabled={!online || removing}
             >
-              {!pinSet ? t('Set a PIN or passphrase') : passphrase ? t('Change passphrase') : t('Change PIN')}
+              {!pinSet ? t('Set PIN or passphrase') : passphrase ? t('Change passphrase') : t('Change PIN')}
             </Button>
             {pinSet && (
               <Button
@@ -148,7 +148,7 @@ export default function LockSettings({ online }) {
                 color="inherit"
                 onClick={() => {
                   relock();
-                  toast(t('Locked notes are locked again'));
+                  toast(t('Notes locked'));
                 }}
               >
                 {t('Lock now')}
@@ -157,7 +157,7 @@ export default function LockSettings({ online }) {
           </Stack>
           {!online && (
             <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 1.5 }}>
-              {t('Connect to the internet to set a PIN or passphrase')}
+              {t('Internet connection required')}
             </Typography>
           )}
         </Box>
@@ -176,9 +176,9 @@ export default function LockSettings({ online }) {
                   try {
                     await enableBiometric(user);
                     setBio(true);
-                    toast(t('Fingerprint unlock is on for this device'));
+                    toast(t('Fingerprint or face unlock turned on'));
                   } catch (err) {
-                    toast(err.message || t('Could not set up fingerprint unlock'));
+                    toast(err.message || t("Couldn't set up fingerprint or face unlock"));
                   }
                 } else {
                   await disableBiometric();
@@ -187,12 +187,12 @@ export default function LockSettings({ online }) {
               }}
             />
           }
-          label={t('Unlock with fingerprint or face on this device')}
+          label={t('Fingerprint or face unlock on this device')}
         />
       )}
       <Dialog open={!!gate?.open} onClose={closeGate} aria-labelledby={GATE_TITLE}>
         <LockGate
-          title={passphrase ? t('Enter your passphrase') : t('Enter your PIN')}
+          title={passphrase ? t('Enter passphrase') : t('Enter PIN')}
           bio={gate?.bio}
           onUnlock={(secret) => {
             closeGate();
@@ -239,11 +239,11 @@ export function SetPinDialog({ open, onClose, onDone, onExists }) {
       if (now) setUser(now);
       if (now?.lock) {
         reset();
-        toast(t('You already have a PIN or passphrase, set on another device'));
+        toast(t('PIN or passphrase already set on another device'));
         onExists?.();
         return;
       }
-      setError(navigator.onLine ? e.message : t('Connect to the internet to set a PIN or passphrase'));
+      setError(navigator.onLine ? e.message : t('Internet connection required'));
     } finally {
       setBusy(false);
     }
@@ -258,11 +258,11 @@ export function SetPinDialog({ open, onClose, onDone, onExists }) {
       fullWidth
       maxWidth="xs"
     >
-      <DialogTitle>{t('Choose how to unlock locked notes')}</DialogTitle>
+      <DialogTitle>{t('Set PIN or passphrase')}</DialogTitle>
       <DialogContent>
         <Stack spacing={1.5} sx={{ pt: 0.5 }}>
           <Typography variant="body2" color="textSecondary">
-            {t("Locked notes are encrypted with a key protected by what you choose here. If you forget it, locked notes can't be recovered.")}
+            {t("Locked notes are encrypted with your PIN or passphrase. If you forget it, they can't be recovered.")}
           </Typography>
           <LockSecretFields kind={kind} setKind={setKind} secret={pin} setSecret={setPinVal} confirm={confirm} setConfirm={setConfirm} error={error} clearError={() => setError('')} onEnter={save} autoFocus />
         </Stack>

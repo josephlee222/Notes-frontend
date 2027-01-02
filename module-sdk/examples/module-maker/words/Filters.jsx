@@ -57,8 +57,8 @@ export function Filters({ filter, onFilter, query, onQuery, all, missing, wrong,
     <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, minHeight: 40 }}>
       {chip('all', t('All'), all)}
       {chip('missing', t('Missing'), missing)}
-      {(wrong > 0 || filter === 'check') && chip('check', t('To check'), wrong)}
-      <ToggleChip on={long} icon={WidthFullOutlined} onClick={onLong}>{t('Long words test')}</ToggleChip>
+      {(wrong > 0 || filter === 'check') && chip('check', t('Issues'), wrong)}
+      <ToggleChip on={long} icon={WidthFullOutlined} onClick={onLong}>{t('Long text test')}</ToggleChip>
       <Box ref={searched} sx={{ display: 'flex', flex: '1 1 40px', justifyContent: 'flex-end', minWidth: open ? 140 : 40 }}>
         {open ? <SearchField value={query} onChange={(value, left) => (value == null ? close(left) : onQuery(value))} sx={{ flex: '0 1 240px', minWidth: 0 }} /> : <ToolButton label={t('Search')} icon={SearchRounded} onClick={() => setSearching(true)} />}
       </Box>

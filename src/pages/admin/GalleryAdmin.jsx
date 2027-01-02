@@ -26,7 +26,7 @@ export default function GalleryAdmin({ onChange }) {
   return (
     <Box sx={{ mt: 5 }}>
       <Moderation
-        title={t('From modules')}
+        title={t('Module gallery')}
         which={['reported', 'hidden', 'all']}
         search={t('Search')}
         load={load}
@@ -36,10 +36,10 @@ export default function GalleryAdmin({ onChange }) {
         words={{
           offline: t("You're offline"),
           hidden: t('Hidden', { ctx: 'gallery' }),
-          back: t('Shown again'),
+          back: t('Restored to gallery'),
           removed: t('Deleted', { ctx: 'gallery' }),
-          forGood: sentences(t("This can't be undone."), t('Existing copies stay as they are.')),
-          noneHidden: t('Nothing is hidden', { ctx: 'gallery' }),
+          forGood: sentences(t("This can't be undone."), t("Existing copies aren't affected.")),
+          noneHidden: t('No hidden items', { ctx: 'gallery' }),
         }}
         onChange={onChange}
       />

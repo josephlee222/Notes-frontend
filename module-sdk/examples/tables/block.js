@@ -135,7 +135,7 @@ function draw({ theirs = false } = {}) {
   if (!field.calculates && root.classList.contains('formula')) table.hold(false);
   root.classList.toggle('formula', field.calculates);
   more.hidden = !fold;
-  if (fold) label(more, tn(order.length, 'Show the row', 'Show all {n} rows'));
+  if (fold) label(more, tn(order.length, 'Show row', 'Show all {n} rows'));
   const { activeElement: focused } = document;
   drawBar(show);
   if (show.table && views.parentNode !== bar) bar.append(views);
@@ -164,8 +164,8 @@ function drawNothing() {
     addRow();
   };
   const had = root.contains(document.activeElement);
-  const text = sheet.big ? t('This table is too big to draw here. Its code has all of it.') : t('There is nothing in this table yet.');
-  place(root, [el('div', { class: 'nothing' }, el('p', null, text), !sheet.big && editable() && button(t('Start a table'), { icon: ADD, class: 'tonal', onclick: begin }))]);
+  const text = sheet.big ? t('Table too large to display. See its code.') : t('Empty table');
+  place(root, [el('div', { class: 'nothing' }, el('p', null, text), !sheet.big && editable() && button(t('Create table'), { icon: ADD, class: 'tonal', onclick: begin }))]);
   // (Someone who took everything back can still bring it back again.)
   if (had) root.querySelector('.nothing button')?.focus({ preventScroll: true });
   return undefined;
@@ -203,8 +203,8 @@ function label(b, text, says = text) {
 }
 function drawBar(show) {
   const can = editable();
-  label(rowButton, t('Row'), t('Add a row'));
-  label(columnButton, t('Column'), t('Add a column'));
+  label(rowButton, t('Row'), t('Add row'));
+  label(columnButton, t('Column'), t('Add column'));
   label(undoButton, t('Undo'));
   label(tableButton, t('Table'));
   label(chartButton, t('Chart'));
@@ -283,10 +283,10 @@ const changes = changesTo({
     said = null;
     draw();
     // (What was typed goes back where it was, if that is still there.)
-    if (change.back && !typing && editable() && change.back()) say(t('Couldn’t save that. What you typed is still here.'));
-    else if (change.way && code === 'gone') say(t('This was changed again since then, so it stays as it is.'));
-    else if (change.typed) say(t('Couldn’t save “{text}”.', { text: change.typed.slice(0, 100) }));
-    else say(code === 'gone' ? t('Someone else took that out of the table meanwhile.') : t('Couldn’t change the table. Try again.'));
+    if (change.back && !typing && editable() && change.back()) say(t("Couldn't save. Your text is kept."));
+    else if (change.way && code === 'gone') say(t("Couldn't undo or redo: content has changed"));
+    else if (change.typed) say(t("Couldn't save “{text}”", { text: change.typed.slice(0, 100) }));
+    else say(code === 'gone' ? t('Already deleted by another user') : t("Couldn't change table. Try again."));
     keep();
   },
 });
@@ -303,7 +303,7 @@ function clashed() {
   // (Formulas follow by themselves when rows come and go.)
   if (!now || now.text === mine.text || (sheets.formulaOf(now.text) && sheets.formulaOf(mine.text))) return;
   mine = null;
-  say(t('Someone else changed this cell at the same moment. It says “{text}” now.', { text: now.text.slice(0, 100) }));
+  say(t('Cell also changed by another user. Current value: “{text}”', { text: now.text.slice(0, 100) }));
 }
 
 /** Change the block's text: shown at once, made again on the newest text when that changed meanwhile. */
@@ -381,8 +381,8 @@ function type({ r, c }, { over = false, finger = false, value } = {}) {
     hint: cell?.formula &&
       !cell.own && {
         shown: cell.text,
-        text: `${cell.error ? `${troubleText(cell.error)}. ` : ''}${t('The whole column works this out: = {formula}', { formula: col.formula })}`,
-        action: t('Change the formula'),
+        text: `${cell.error ? `${troubleText(cell.error)}. ` : ''}${t('Column formula: = {formula}', { formula: col.formula })}`,
+        action: t('Change formula'),
         onAction: () => {
           finish(false);
           typeFormula(c);
@@ -398,7 +398,7 @@ function typeName(c, { value, pick } = {}) {
   closePopover({ focus: false });
   table.select({ r: -1, c }, { quiet: true });
   const text = base.head.cells[c]?.text || '';
-  field.open({ text, value, head: true, right: grid.cols[c].kind === 'number', pick: pick?.(value ?? text), label: t('Name of the column. After an = comes its formula.') });
+  field.open({ text, value, head: true, right: grid.cols[c].kind === 'number', pick: pick?.(value ?? text), label: t('Column name, or name = formula') });
   draw();
 }
 /** Type a column's formula, after its name. */
@@ -502,7 +502,7 @@ function addColumn(at) {
 function fits(edit) {
   const next = edit(changes.text());
   const all = next == null || (next.length <= LONGEST && !sheets.parse(next).big);
-  if (!all) say(t('This is too much for one table.'));
+  if (!all) say(t('Table size limit exceeded'));
   return all;
 }
 /** Put texts in these lines, from a column on. New rows come after the last one. bottom: the last line that is selected; from:
@@ -575,7 +575,7 @@ function sort(c) {
 }
 const setting = (key, value) => change((code) => sheets.setSetting(code, key, value));
 
-const goneNow = () => say(t('Someone else took that out of the table meanwhile.'));
+const goneNow = () => say(t('Already deleted by another user'));
 function openColumn(c, anchor) {
   const col = sheets.colAt(base, c);
   const by = sortedBy();

@@ -81,8 +81,8 @@ export class Choice extends Field {
     const choices = choicesFor(block, arg);
     const icons = arg.pick === 'data' || arg.pick === 'field';
     const items = choices.map(({ heading, value, label, hint, kind }) => (heading ? { heading } : { label, hint, ...(icons && { icon: iconOfData(kind) }), checked: value === this.value_, onPick: () => this.choose(value) }));
-    if (this.value_ && !choices.some((c) => c.value === this.value_)) items.unshift({ label: this.getText(), hint: t("isn't there any more"), checked: true, onPick: () => {} });
-    if (arg.pick === 'data') items.push(items.length && { divider: true }, { label: t('New data…'), onPick: () => world.newData(arg.of).then((name) => name && this.choose(name)) });
+    if (this.value_ && !choices.some((c) => c.value === this.value_)) items.unshift({ label: this.getText(), hint: t('not found'), checked: true, onPick: () => {} });
+    if (arg.pick === 'data') items.push(items.length && { divider: true }, { label: t('New variable…'), onPick: () => world.newData(arg.of).then((name) => name && this.choose(name)) });
     if (!items.length) items.push({ label: nothing(arg.pick), disabled: true });
     opens(() => openMenu(this.borderRect_ || block.pathObject.svgPath, items, { label: t('Choose') }), e);
   }
@@ -94,7 +94,7 @@ export class Choice extends Field {
     });
   }
 }
-const nothing = (pick) => ({ part: t('No part of this screen can do this'), function: t('You have no blocks of your own yet'), field: t('It has no fields that fit'), look: t('It has only one look') })[pick] || t('There is nothing to choose');
+const nothing = (pick) => ({ part: t('No matching components'), function: t('No functions'), field: t('No matching fields'), look: t('No styles') })[pick] || t('No options');
 
 const CLOCK = /^([01]?\d|2[0-3]):[0-5]\d$/;
 /** Something written. arg.write: number, text, words (with data in them), sum, name, code or day. */
@@ -180,7 +180,7 @@ export class Line extends FieldTextInput {
   }
   /** What is written here, for who can't see it. */
   says() {
-    return { number: t('Number'), words: t('Words'), sum: t('Sum'), name: t('Name'), code: t('Code'), day: t('Day') }[this.arg.write] || (this.arg.time ? t('Time') : t('Text'));
+    return { number: t('Number'), words: t('Text'), sum: t('Formula'), name: t('Name'), code: t('Code'), day: t('Date') }[this.arg.write] || (this.arg.time ? t('Time') : t('Text'));
   }
   onFinishEditing_(value) {
     const was = this.valueWhenEditorWasOpened_;
@@ -201,7 +201,7 @@ function putButton(field, input) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'put';
-  button.textContent = `{ } ${t('Put data in')}`;
+  button.textContent = `{ } ${t('Insert variable')}`;
   button.onpointerdown = (e) => e.preventDefault(); // (the cursor stays where it is)
   button.onclick = () => {
     const { value, selectionStart: from, selectionEnd: to } = input;
@@ -215,7 +215,7 @@ function putButton(field, input) {
     };
     const items = Object.entries(worldAt(field.getSourceBlock()).project.data).map(([name, { kind }]) => ({ label: name, icon: iconOfData(kind), onPick: () => put(name) }));
     Blockly.WidgetDiv.hide();
-    openMenu(field.clickTarget_, items.length ? items : [{ label: t('There is no data yet'), disabled: true }], { label: t('Put data in') });
+    openMenu(field.clickTarget_, items.length ? items : [{ label: t('No variables'), disabled: true }], { label: t('Insert variable') });
   };
   return button;
 }

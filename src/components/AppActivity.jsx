@@ -48,7 +48,7 @@ export default function AppActivity({ grant }) {
   const byId = useMemo(() => new Map([notes, trash, templates].flatMap((list) => (list || []).map((n) => [n.id, n]))), [notes, trash, templates]);
   if (error) return <Typography variant="body2" color="textSecondary">{error}</Typography>;
   if (!rows) return <Skeleton variant="rounded" height={80} sx={{ mt: 1 }} />;
-  if (!rows.length) return <Typography variant="body2" color="textSecondary">{t('Nothing yet.')}</Typography>;
+  if (!rows.length) return <Typography variant="body2" color="textSecondary">{t('No activity')}</Typography>;
   return (
     <List dense sx={{ mx: -3 }}>
       {rows.map((r) => (

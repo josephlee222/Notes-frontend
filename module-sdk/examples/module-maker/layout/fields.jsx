@@ -33,7 +33,7 @@ export function IconInput({ label, help, value, onChange, needed }) {
     <Labelled label={<span id={`${id}-name`}>{label}</span>} help={help}>
       <ButtonBase id={id} aria-labelledby={`${id}-name ${id}`} aria-haspopup="dialog" onClick={pick} sx={press}>
         {value?.d ? <Icon of={value.d} sx={{ fontSize: 20 }} /> : <AddReactionOutlined sx={{ fontSize: 20, color: 'text.secondary' }} />}
-        <Box component="span" sx={{ ...cut, color: value?.d ? undefined : 'text.secondary' }}>{value?.d ? (value.name ? iconName(value.name) : t('Own icon')) : t('None')}</Box>
+        <Box component="span" sx={{ ...cut, color: value?.d ? undefined : 'text.secondary' }}>{value?.d ? (value.name ? iconName(value.name) : t('Custom icon')) : t('None')}</Box>
         <KeyboardArrowDownRounded sx={{ fontSize: 20, color: 'text.secondary', mr: -0.5 }} />
       </ButtonBase>
     </Labelled>
@@ -209,8 +209,8 @@ export function PictureInput({ label, help, value, onChange, around }) {
   if (address)
     return (
       <Box>
-        <SumInput label={label} help={help} mode="text" project={project} around={around} value={value} onChange={(text) => onChange(text || undefined, 'write')} placeholder="https://" note={t('An address, or data with one: {example}', { example: '{picture}' })} />
-        <Button size="small" startIcon={<ImageOutlined />} onClick={pick} sx={{ mt: 0.5, ml: -0.5, px: 1.5, minHeight: 36 }}>{t('Choose a picture')}</Button>
+        <SumInput label={label} help={help} mode="text" project={project} around={around} value={value} onChange={(text) => onChange(text || undefined, 'write')} placeholder="https://" note={t('URL or variable, e.g. {example}', { example: '{picture}' })} />
+        <Button size="small" startIcon={<ImageOutlined />} onClick={pick} sx={{ mt: 0.5, ml: -0.5, px: 1.5, minHeight: 36 }}>{t('Choose image')}</Button>
       </Box>
     );
   return (
@@ -221,12 +221,12 @@ export function PictureInput({ label, help, value, onChange, around }) {
             <Box sx={{ width: 40, height: 40, borderRadius: '8px', bgcolor: 'action.hover', display: 'grid', placeItems: 'center', overflow: 'hidden', flex: 'none' }}>
               {own ? <Box component="img" src={own} alt="" sx={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <ImageOutlined sx={{ fontSize: 20, color: 'text.secondary' }} />}
             </Box>
-            <Box component="span" sx={{ ...cut, color: own ? undefined : 'text.secondary' }}>{own ? value.slice(9) : value ? t("This picture isn't there any more") : t('Choose a picture')}</Box>
+            <Box component="span" sx={{ ...cut, color: own ? undefined : 'text.secondary' }}>{own ? value.slice(9) : value ? t('Image not found') : t('Choose image')}</Box>
           </ButtonBase>
-          {value && <IconButton size="small" aria-label={t('No picture')} onClick={() => onChange(undefined, 'pick')} sx={{ alignSelf: 'center', mr: 0.25 }}><CloseRounded sx={{ fontSize: 18 }} /></IconButton>}
+          {value && <IconButton size="small" aria-label={t('Remove image')} onClick={() => onChange(undefined, 'pick')} sx={{ alignSelf: 'center', mr: 0.25 }}><CloseRounded sx={{ fontSize: 18 }} /></IconButton>}
         </Box>
       </Labelled>
-      <Button size="small" startIcon={<LinkRounded />} onClick={() => setAddress(true)} sx={{ mt: 0.5, ml: -0.5, px: 1.5, minHeight: 36 }}>{t('From an address or the data')}</Button>
+      <Button size="small" startIcon={<LinkRounded />} onClick={() => setAddress(true)} sx={{ mt: 0.5, ml: -0.5, px: 1.5, minHeight: 36 }}>{t('Use URL or variable')}</Button>
     </Box>
   );
 }

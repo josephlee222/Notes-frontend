@@ -95,7 +95,7 @@ function WikiLink({ title, onOpen, children }) {
     <a
       href="#"
       className={`wiki-link${exists ? '' : ' wiki-missing'}`}
-      title={exists ? t('Open "{title}"', { title }) : t('Create "{title}"', { title })}
+      title={exists ? t('Open “{title}”', { title }) : t('Create “{title}”', { title })}
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();

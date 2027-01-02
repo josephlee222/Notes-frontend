@@ -27,14 +27,14 @@ export function Languages() {
   return (
     <>
       <PickInput
-        label={t('Written in')}
-        help={t('The language you write in. No text changes.')}
+        label={t('Source language')}
+        help={t("Existing text isn't translated.")}
         value={project.language}
         onChange={(language) => change((p) => writtenIn(p, language))}
         options={LANGUAGES.map((l) => ({ value: l, label: languageName(l) }))}
         sx={{ maxWidth: 320, mb: 2 }}
       />
-      <Lines aria-label={t('Translated into')}>
+      <Lines aria-label={t('Target languages')}>
         {LANGUAGES.filter((l) => l !== project.language).map((l) => {
           const own = progress[l];
           const share = own ? (own.total ? own.done / own.total : 1) : 0;
@@ -53,7 +53,7 @@ export function Languages() {
         })}
       </Lines>
       <Button size="small" endIcon={<ArrowForwardRounded />} onClick={() => setView({ tab: 'words' })} sx={{ mt: 1, ml: -0.5 }}>
-        {t('Translate the words')}
+        {t('Edit translations')}
       </Button>
     </>
   );

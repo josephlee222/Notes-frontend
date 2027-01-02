@@ -5,7 +5,7 @@ import { defineModule } from '../defineModule';
 export default defineModule({
   id: 'comments',
   name: msg('Comments'),
-  summary: msg('Talk about a note with the people it is shared with'),
+  summary: msg('Discuss notes with collaborators'),
   Icon: ChatBubbleOutlineRounded,
   category: 'together',
 });

@@ -29,7 +29,7 @@ export default function TemplateStarter({ onPick }) {
   return (
     <>
       <Typography variant="caption" color="textSecondary" sx={{ display: 'block' }}>
-        {t('Start from a template')}
+        {t('Start from template')}
       </Typography>
       {/* Scrolls sideways; the right edge fades so it's clear there are more. */}
       <Stack

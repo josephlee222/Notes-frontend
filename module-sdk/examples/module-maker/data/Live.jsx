@@ -32,15 +32,15 @@ export function LiveData({ of: { store, player, place } }) {
   if (!names.length)
     return (
       <Box sx={{ px: 2, pt: 1 }}>
-        <Typography variant="body2" color="textSecondary">{t('No data yet.')}</Typography>
-        <Button size="small" startIcon={<AddRounded />} onClick={() => editData(open)} sx={{ mt: 0.5, ml: -0.5 }}>{t('Add data')}</Button>
+        <Typography variant="body2" color="textSecondary">{t('No variables')}</Typography>
+        <Button size="small" startIcon={<AddRounded />} onClick={() => editData(open)} sx={{ mt: 0.5, ml: -0.5 }}>{t('Create variable')}</Button>
       </Box>
     );
   const readOnly = place === 'block' && !player.context.editable;
   return (
     <Box ref={list}>
-      {!runs && player.phase !== 'starting' && <Typography role="status" variant="body2" color="textSecondary" sx={{ px: 2, py: 0.5 }}>{t('Not running.')}</Typography>}
-      <Box component="ul" aria-label={t('Data')} sx={{ listStyle: 'none', m: 0, p: 0, opacity: runs ? 1 : 0.6 }}>
+      {!runs && player.phase !== 'starting' && <Typography role="status" variant="body2" color="textSecondary" sx={{ px: 2, py: 0.5 }}>{t('Not running')}</Typography>}
+      <Box component="ul" aria-label={t('Variables')} sx={{ listStyle: 'none', m: 0, p: 0, opacity: runs ? 1 : 0.6 }}>
         {names.map((name) => (
           <Row
             key={name}
@@ -107,7 +107,7 @@ const Row = memo(function Row({ name, field, runs, readOnly, value, more, turn, 
       )}
       {open && runs && !isSwitch && (
         <Box onKeyDown={(e) => isEscape(e) && (e.stopPropagation(), close())} sx={{ px: 2, pb: 1.5 }}>
-          {readOnly ? <Typography variant="body2" color="textSecondary">{t('The note is read only.')}</Typography> : field.kind === 'records' ? <Things {...{ name, field, value, more, player }} /> : <One {...{ name, field, value, more, turn, player, close }} />}
+          {readOnly ? <Typography variant="body2" color="textSecondary">{t('Read-only note')}</Typography> : field.kind === 'records' ? <Things {...{ name, field, value, more, player }} /> : <One {...{ name, field, value, more, turn, player, close }} />}
         </Box>
       )}
     </Box>
@@ -189,7 +189,7 @@ function Things({ name, field, value, more, player }) {
         </Box>
       )}
       {n > THINGS && <Typography variant="caption" color="textSecondary" component="p" sx={{ mt: 0.5 }}>{tn(n - THINGS, 'and {n} more', 'and {n} more')}</Typography>}
-      {n === 0 && <Typography variant="body2" color="textSecondary">{t('The list is empty.')}</Typography>}
+      {n === 0 && <Typography variant="body2" color="textSecondary">{t('No records')}</Typography>}
       <Box sx={{ display: 'flex', gap: 1.5, mt: 0.5 }}>
         <Button size="small" onClick={change} sx={{ ml: -2.5 }}>{t('Change')}</Button>
         <Afresh {...{ player, name }} />

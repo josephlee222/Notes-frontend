@@ -23,11 +23,11 @@ function nameOf(language) {
 }
 /** What to tell people about something in the answer that isn't right. */
 function why({ why: kind, text, language }) {
-  if (kind === 'nothing') return t('No translations in this. It needs the part from { to }.');
-  if (kind === 'language') return t("{language} isn't a language of this module", { language: nameOf(language) });
-  if (kind === 'unknown') return t('This text is not in the module: “{text}”', { text });
-  if (kind === 'empty') return t('Still without a translation: “{text}”', { text });
-  return t('{…} differs from the original. The table marks it.');
+  if (kind === 'nothing') return t('No translations found. Paste everything from { to }.');
+  if (kind === 'language') return t('Language not in module: {language}', { language: nameOf(language) });
+  if (kind === 'unknown') return t('Text not in module: “{text}”', { text });
+  if (kind === 'empty') return t('Not translated: “{text}”', { text });
+  return t('{…} differs from the original');
 }
 const rank = { nothing: 0, holes: 1, language: 2, unknown: 3, empty: 4 };
 
@@ -43,22 +43,21 @@ export function PasteSheet({ open, close }) {
     change((p) => takeBack(p, text).project);
     const step = editor.project;
     close(true);
-    snack(tn(taken, '{n} translation was taken over', '{n} translations were taken over'), { undo: () => (editor.project === step ? undo() : change((p) => ({ ...p, words }))) });
+    snack(tn(taken, '{n} translation applied', '{n} translations applied'), { undo: () => (editor.project === step ? undo() : change((p) => ({ ...p, words }))) });
   };
   return (
     <Sheet
       open={open}
       onClose={() => close()}
-      title={t('Paste answer')}
+      title={t('Paste response')}
       width={640}
       actions={
         <>
           <Button onClick={() => close()}>{t('Cancel')}</Button>
-          <Button variant="contained" disabled={!taken || read !== text} onClick={take}>{taken ? tn(taken, 'Take {n} translation', 'Take {n} translations') : t('Take')}</Button>
+          <Button variant="contained" disabled={!taken || read !== text} onClick={take}>{taken ? tn(taken, 'Apply {n} translation', 'Apply {n} translations') : t('Apply')}</Button>
         </>
       }
     >
-      <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>{t('Paste the whole answer.')}</Typography>
       <OutlinedInput
         fullWidth
         multiline
@@ -68,7 +67,7 @@ export function PasteSheet({ open, close }) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={'{\n  "ja": {\n    "…": "…"\n  }\n}'}
-        slotProps={{ input: { 'aria-label': t('The answer'), spellCheck: false } }}
+        slotProps={{ input: { 'aria-label': t('Response'), spellCheck: false } }}
         sx={{ borderRadius: '12px', fontFamily: 'var(--mono)', fontSize: '0.8125rem', lineHeight: 1.5, bgcolor: 'background.default', '& .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' } }}
       />
       <Box aria-live="polite" sx={{ mt: 2 }}>
@@ -80,7 +79,7 @@ export function PasteSheet({ open, close }) {
             {project.languages.filter(count).map((l) => <Tag key={l} lang={l}>{languageName(l)} {num(count(l))}</Tag>)}
           </Box>
         )}
-        {read.trim() && !taken && problems.every((p) => p.why !== 'nothing') && <Typography variant="body2" color="textSecondary" sx={{ mb: 1 }}>{t('There is nothing new in this.')}</Typography>}
+        {read.trim() && !taken && problems.every((p) => p.why !== 'nothing') && <Typography variant="body2" color="textSecondary" sx={{ mb: 1 }}>{t('No new translations')}</Typography>}
         {sorted.slice(0, MOST).map((p, i) => (
           <Box key={i} sx={{ display: 'flex', gap: 1, py: 0.5, color: p.why === 'empty' ? 'text.secondary' : 'text.primary' }}>
             <ErrorOutlineRounded sx={{ fontSize: 20, color: p.why === 'empty' ? 'text.secondary' : 'primary.main' }} />
@@ -114,7 +113,7 @@ export function PasteSheet({ open, close }) {
 
 const Steps = () => (
   <Box component="ol" sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gap: 1.25, '& li': { display: 'flex', gap: 1.5, alignItems: 'baseline' }, '& b': { flex: 'none', width: 24, height: 24, lineHeight: '24px', borderRadius: '12px', textAlign: 'center', fontSize: '0.75rem', bgcolor: 'action.hover' } }}>
-    {[t('Copy the texts for translation.'), t('Paste it into an AI app such as Claude, or send it to a translator.'), t('Paste the whole answer here.')].map((step, i) => (
+    {[t('Copy the texts for translation.'), t('Send them to an AI app, e.g. Claude, or a translator.'), t('Paste the full response here.')].map((step, i) => (
       <Typography key={i} component="li" variant="body2" color="textSecondary"><b>{num(i + 1)}</b><span>{step}</span></Typography>
     ))}
   </Box>

@@ -54,7 +54,7 @@ const REPEATABLE = new Set(['GET', 'HEAD', 'PUT', 'DELETE']);
 const UPLOAD_QUIET = 90_000;
 // What a failed request says: the server's own words for what it refuses, or `other` when it gave none. When it broke down,
 // or the proxy in front of it answers instead, its words are for whoever looks after it.
-const problem = (status, data, other) => (status >= 500 ? t('Something went wrong on the server. Try again.') : serverText(data?.error) || other);
+const problem = (status, data, other) => (status >= 500 ? t('Server error. Try again.') : serverText(data?.error) || other);
 const pause = () => new Promise((r) => setTimeout(r, 300 + Math.random() * 400));
 
 export async function api(path, { method = 'GET', body, form, auth = true, cache, retry } = {}) {
@@ -103,7 +103,7 @@ export async function api(path, { method = 'GET', body, form, auth = true, cache
       throw new ApiError(
         mins
           ? tn(mins, 'Too many attempts. Try again in {n} minute.', 'Too many attempts. Try again in {n} minutes.')
-          : serverText(data?.error) || t('Too many attempts. Please wait a few minutes and try again.'),
+          : serverText(data?.error) || t('Too many attempts. Try again in a few minutes.'),
         429,
         data,
       );
@@ -245,7 +245,7 @@ export const Api = {
   upload: (file, kind, onProgress, signal) =>
     new Promise((resolve, reject) => {
       if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
-        reject(new ApiError(t('Files can be up to {size} MB', { size: MAX_UPLOAD_MB }), 413));
+        reject(new ApiError(t('Maximum file size: {size} MB', { size: MAX_UPLOAD_MB }), 413));
         return;
       }
       const form = new FormData();
@@ -280,7 +280,7 @@ export const Api = {
           if (!data?.url) return reject(new ApiError(t("Couldn't reach the server"), 0)); // someone else's answer: a hotel's sign-in page
           rememberSize(data.url, data.width, data.height); // so the new picture holds its space at once
           resolve(data);
-        } else if (xhr.status === 413) reject(new ApiError(data?.error === 'Storage quota exceeded' ? t('Your storage is full') : t('Files can be up to {size} MB', { size: MAX_UPLOAD_MB }), 413));
+        } else if (xhr.status === 413) reject(new ApiError(data?.error === 'Storage quota exceeded' ? t('Storage full') : t('Maximum file size: {size} MB', { size: MAX_UPLOAD_MB }), 413));
         else {
           if (xhr.status === 401 && token) verifySession();
           reject(new ApiError(problem(xhr.status, data, t('Upload failed ({status})', { status: xhr.status })), xhr.status));

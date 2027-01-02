@@ -93,15 +93,15 @@ describe('start values', () => {
     ]);
   });
   it('read well in few words', () => {
-    expect([startText({ kind: 'number', start: 8 }), startText({ kind: 'text', start: 'Small' }), startText({ kind: 'list', start: [1, 2] }), startText({ kind: 'records', start: [{}], fields: { a: {} } })]).toEqual(['8', '“Small”', '2 numbers', '1 thing']);
+    expect([startText({ kind: 'number', start: 8 }), startText({ kind: 'text', start: 'Small' }), startText({ kind: 'list', start: [1, 2] }), startText({ kind: 'records', start: [{}], fields: { a: {} } })]).toEqual(['8', '“Small”', '2 numbers', '1 record']);
   });
 });
 
 describe('saving data', () => {
   it('makes names that sums can use', () => {
     expect(nameOf('Glasses drunk')).toEqual({ name: 'glassesDrunk', wrong: '' });
-    expect(nameOf('goal', ['goal'])).toEqual({ name: 'goal', wrong: 'There is one with this name already' });
-    expect(nameOf('item').wrong).toMatch('something else');
+    expect(nameOf('goal', ['goal'])).toEqual({ name: 'goal', wrong: 'Name already in use' });
+    expect(nameOf('item').wrong).toMatch('Reserved name');
     expect(nameOf('12').wrong).toMatch('letters');
     expect(nameOf('目標')).toEqual({ name: '目標', wrong: '' });
   });

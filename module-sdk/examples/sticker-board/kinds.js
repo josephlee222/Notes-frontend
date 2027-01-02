@@ -90,8 +90,8 @@ const doodle = {
   air: 7,
   flips: true,
   tools: (item) => [
-    { id: 'edit', icon: DRAW, label: t('Draw more'), act: 'draw' },
-    { id: 'edge', icon: EDGE, label: t('White edge'), on: !!item.edge, change: ({ edge, ...rest }) => (edge ? rest : { ...rest, edge: true }) },
+    { id: 'edit', icon: DRAW, label: t('Edit drawing'), act: 'draw' },
+    { id: 'edge', icon: EDGE, label: t('White border'), on: !!item.edge, change: ({ edge, ...rest }) => (edge ? rest : { ...rest, edge: true }) },
   ],
 };
 /** A path drawn further to the right and down. (pathOf() writes "Mx y" and "Cx y x y x y" with one space between.) */
@@ -103,7 +103,7 @@ function moveTo(d, dx, dy) {
 
 /** How a photo is framed: how far it is from the edge of its paper (top, sides, bottom), and what the button is called. */
 export const FRAMES = [
-  { id: 'print', name: 'White edge', around: [9, 9, 9] },
+  { id: 'print', name: 'White border', around: [9, 9, 9] },
   { id: 'instant', name: 'Instant photo', around: [11, 11, 40] },
   { id: 'round', name: 'Round', around: [7, 7, 7] },
   { id: 'bare', name: 'No frame', around: [0, 0, 0] },
@@ -150,7 +150,7 @@ export const STYLES = [
   { id: 'note', name: 'Sticky note', around: [20, 22], least: [132, 118] },
   { id: 'label', name: 'Label', around: [18, 11], least: [44, 0] },
   { id: 'bubble', name: 'Speech bubble', around: [22, 16], least: [70, 0] },
-  { id: 'letters', name: 'Letters', around: [12, 6], least: [30, 0] },
+  { id: 'letters', name: 'Text only', around: [12, 6], least: [30, 0] },
 ];
 const styleOf = (item) => STYLES.find((s) => s.id === item.style) || STYLES[0];
 const TAIL = 16;
@@ -207,7 +207,7 @@ const words = {
     return inBox(this.box(item), p, near);
   },
   flips: false,
-  tools: () => [{ id: 'edit', icon: EDIT, label: t('Change the words'), act: 'write' }],
+  tools: () => [{ id: 'edit', icon: EDIT, label: t('Edit text'), act: 'write' }],
 };
 
 export const KINDS = { sticker, emoji, doodle, photo, words };

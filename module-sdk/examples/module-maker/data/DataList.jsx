@@ -38,24 +38,24 @@ export function DataList({ compact = false, onPick, of, sx }) {
   const more = (e, name) =>
     openMenu(e, [
       { label: t('Edit'), icon: EditOutlined, onPick: () => edit(name) },
-      { label: t('Make a copy'), icon: ContentCopyOutlined, onPick: () => change((p) => addData(p, name, structuredClone(p.data[name])).project) },
+      { label: t('Duplicate'), icon: ContentCopyOutlined, onPick: () => change((p) => addData(p, name, structuredClone(p.data[name])).project) },
       { label: t('Delete'), icon: DeleteOutlineRounded, danger: true, onPick: () => take(name) },
     ]);
   if (!all.length)
     return (
       <Box ref={list} sx={[{ border: '1px dashed', borderColor: 'divider', borderRadius: '16px', p: compact ? 2 : 2.5 }, sx].flat()}>
-        <Typography variant="body2" sx={{ fontWeight: 600 }}>{t('Nothing yet')}</Typography>
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>{t('No variables')}</Typography>
         <Typography variant="body2" color="textSecondary" sx={{ mt: 0.25 }}>
-          {t('What the module remembers, such as a count or a list.')}
+          {t('Variables store values, e.g. a count or a list.')}
         </Typography>
         <Button data-add size="small" variant="outlined" startIcon={<AddRounded />} onClick={add} sx={{ mt: 1.5 }}>
-          {t('Add data')}
+          {t('Create variable')}
         </Button>
       </Box>
     );
   return (
     <Box ref={list} sx={sx}>
-      <Box component="ul" aria-label={t('Data')} sx={{ listStyle: 'none', m: 0, p: 0, ...(!compact && { border: 1, borderColor: 'divider', borderRadius: '16px', bgcolor: 'background.paper', overflow: 'hidden' }) }}>
+      <Box component="ul" aria-label={t('Variables')} sx={{ listStyle: 'none', m: 0, p: 0, ...(!compact && { border: 1, borderColor: 'divider', borderRadius: '16px', bgcolor: 'background.paper', overflow: 'hidden' }) }}>
         {all.map(([name, field]) => (
           <Box component="li" key={name} data-item={name} sx={{ position: 'relative', display: 'flex', alignItems: 'center', ...(!compact && { '& + &': { borderTop: 1, borderColor: 'divider' } }) }}>
             <ButtonBase
@@ -70,14 +70,14 @@ export function DataList({ compact = false, onPick, of, sx }) {
                 </Typography>
               </Box>
             </ButtonBase>
-            <IconButton size="small" aria-label={t('More about {name}', { name })} aria-haspopup="menu" onClick={(e) => more(e, name)} sx={{ position: 'absolute', right: compact ? 2 : 10, color: 'text.secondary' }}>
+            <IconButton size="small" aria-label={t('Options for {name}', { name })} aria-haspopup="menu" onClick={(e) => more(e, name)} sx={{ position: 'absolute', right: compact ? 2 : 10, color: 'text.secondary' }}>
               <MoreVertRounded fontSize="small" />
             </IconButton>
           </Box>
         ))}
       </Box>
       <Button data-add size="small" startIcon={<AddRounded />} onClick={add} sx={{ mt: 1, ml: compact ? 0 : -0.5 }}>
-        {t('Add data')}
+        {t('Create variable')}
       </Button>
     </Box>
   );
@@ -88,8 +88,8 @@ function about(field) {
   const keep = KEEPS.find((k) => k.keep === (field.keep || 'person'));
   return [
     field.kind === 'records' && Object.keys(field.fields || {}).length ? t('{name}: {text}', { name: t(kindNamed(field.kind).name), text: commas(Object.keys(field.fields)) }) : t(kindNamed(field.kind).name),
-    t('At first: {value}', { value: startText(field) }),
-    field.daily && field.keep !== 'open' && field.keep !== 'block' && t('Starts again every day'),
+    t('Default: {value}', { value: startText(field) }),
+    field.daily && field.keep !== 'open' && field.keep !== 'block' && t('Reset daily'),
     keep && keep.keep !== 'person' && t(keep.name),
   ].filter(Boolean).join(' · ');
 }

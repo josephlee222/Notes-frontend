@@ -19,7 +19,7 @@ describe('another name for a column', () => {
     expect(now.data.tasks.start.map(({ state }) => state)).toEqual(['Finished', 'Doing']);
     expect(codeIn(now).match(/'Finished'/g)).toHaveLength(codeIn(week).match(/'Done'/g).length);
     expect(codeIn(now)).not.toContain("'Done'");
-    expect(codeIn(now)).toContain("toast('All done. Well done!')");
+    expect(codeIn(now)).toContain("toast('All tasks completed')");
   });
   it('goes along in sums, in code and in files', () => {
     let p = setFields(newProject(), { data: { tasks: { kind: 'records', start: [], fields: { state: { kind: 'text' } } }, now: { kind: 'text', start: 'Done' } }, words: { ja: { "{count(where(tasks, 'state', 'Done'))} are ready": "{count(where(tasks, 'state', 'Done'))}件" } } });
@@ -39,8 +39,8 @@ describe('another name for a column', () => {
     const now = renamePick(setProps(two, 'board', { columns: ['To do', 'Doing', 'Finished'] }), 'board', 'Done', 'Finished');
     expect(findPart(now, 'stateField').part.props.options).toContain('Finished');
     expect(codeIn(now)).toBe(codeIn(week));
-    const none = put(newProject(), 'choice', 'size', { options: ['Small', 'Big'] });
-    expect(renamePick(none, 'size', 'Large', 'Big')).toBe(none);
+    const none = put(newProject(), 'choice', 'size', { options: ['Small', 'Large'] });
+    expect(renamePick(none, 'size', 'Huge', 'Large')).toBe(none);
   });
   it('goes along wherever code takes it for a value', () => {
     for (const code of ["case 'Done':", "return 'Done'", "() => 'Done'", "x || 'Done'", "x && 'Done'", "all.push('Done')", "all.includes('Done')", "all.indexOf('Done')", "a ? 'Done' : b", "x ?? 'Done'"]) expect(valuesInCode(code, () => 'x')).toBe(code.replace('Done', 'x'));

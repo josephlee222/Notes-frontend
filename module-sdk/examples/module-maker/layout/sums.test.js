@@ -76,9 +76,9 @@ test('what is wrong, in plain words', () => {
   const wrong = (text, mode) => wrongIn(text, { mode, names });
   expect(wrong('')).toBe(null);
   expect(wrong('glasses < goal')).toBe(null);
-  expect(wrong('glasses <')[0]).toBe("It isn't finished yet");
-  expect(wrong('round(glasses')).toEqual(['At the end something is missing: {a}', { a: '“)”' }]);
-  expect(wrong('cups + 1')).toEqual(['There is no data called {a}', { a: '“cups”' }]);
+  expect(wrong('glasses <')[0]).toBe('Incomplete formula');
+  expect(wrong('round(glasses')).toEqual(['Missing {a} at the end', { a: '“)”' }]);
+  expect(wrong('cups + 1')).toEqual(['Variable {a} not found', { a: '“cups”' }]);
   expect(wrong('{glasses} of {cups}', 'text')[1]).toEqual({ a: '“cups”' });
   expect(wrong('50 } and {{ 3', 'text')).toBe(null);
   expect(wrong('item.title')).not.toBe(null);

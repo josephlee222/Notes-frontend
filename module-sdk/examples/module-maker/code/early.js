@@ -19,7 +19,7 @@ function wrap(code, run, bring) {
   // (Lines of a text in `…` are left as they are: spaces would be part of it.)
   const lines = text.includes('`') ? [] : [...text.matchAll(/\n(?=[^\n])/g)].map((m) => ({ from: start + m.index + 1, to: start + m.index + 1, insert: '  ' }));
   const opening = `when.opens(${/\bawait\b/.test(text) ? 'async ' : ''}() => {\n  `;
-  return { label: t('Put it in when.opens()'), changes: [...bring, { from: start, to: start, insert: opening }, ...lines, { from: end, to: end, insert: '\n});' }] };
+  return { label: t('Wrap in when.opens()'), changes: [...bring, { from: start, to: start, insert: opening }, ...lines, { from: end, to: end, insert: '\n});' }] };
 }
 
 /** all, ofKit, say: see check.js. bring: () => the changes that import `when`. data: Map of the data by name. */
@@ -36,6 +36,6 @@ export function tooEarly(tree, { all, ofKit, say, code, bring, data }) {
     const first = parents[1]; // (parents[0] is the file)
     const run = DOES.test(first.type) ? runFrom(tree.body, first) : null;
     told = run ? run.at(-1).end : first.end;
-    say('error', name === 'data' ? parent : node, name === 'go' ? t('No screen is open yet. Put it in when.opens()') : t("The data isn't there yet. Put it in when.opens()"), run && wrap(code, run, bring()));
+    say('error', name === 'data' ? parent : node, name === 'go' ? t('No screen open yet. Use when.opens().') : t('Variables not loaded yet. Use when.opens().'), run && wrap(code, run, bring()));
   }
 }

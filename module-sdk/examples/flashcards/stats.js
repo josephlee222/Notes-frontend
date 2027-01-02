@@ -68,7 +68,7 @@ export function createStats(ctx) {
 
   /** The same numbers for reading: every chart has them. */
   const table = (heads, rows) =>
-    el('details', { class: 'table' }, el('summary', null, t('As a table')), el('div', null, el('table', null, el('thead', null, el('tr', null, heads.map((h) => el('th', { scope: 'col' }, h)))), el('tbody', null, rows.map((r) => el('tr', null, r.map((c, i) => el(i ? 'td' : 'th', { scope: i ? null : 'row' }, c))))))));
+    el('details', { class: 'table' }, el('summary', null, t('Table view')), el('div', null, el('table', null, el('thead', null, el('tr', null, heads.map((h) => el('th', { scope: 'col' }, h)))), el('tbody', null, rows.map((r) => el('tr', null, r.map((c, i) => el(i ? 'td' : 'th', { scope: i ? null : 'row' }, c))))))));
   const box = (title, note, ...rest) => el('section', { class: 'chart' }, el('h2', null, title), note && el('p', { class: 'note' }, note), ...rest);
 
   // ---- The charts ----
@@ -80,8 +80,8 @@ export function createStats(ctx) {
       'ul',
       { class: 'tiles' },
       tile(t('Today'), tn(f.answers, '{n} answer', '{n} answers'), f.seconds > 0 && duration(f.seconds)),
-      tile(t('In a row'), tn(f.row, '{n} day', '{n} days'), f.best > f.row && t('Longest: {n}', { n: num(f.best) })),
-      tile(t('Remembered'), f.remembered == null ? '–' : percent(f.remembered), f.remembered == null ? t('Shown after the first reviews') : t('Last 30 days, aim {share}', { share: percent(store.keep) })),
+      tile(t('Streak'), tn(f.row, '{n} day', '{n} days'), f.best > f.row && t('Longest: {n}', { n: num(f.best) })),
+      tile(t('Retention'), f.remembered == null ? '–' : percent(f.remembered), f.remembered == null ? t('Shown after the first reviews') : t('Last 30 days, target {share}', { share: percent(store.keep) })),
     );
   }
 
@@ -99,7 +99,7 @@ export function createStats(ctx) {
       months.push({ w, name });
     }
     const cells = f.grid.map((d, i) => (d ? el('i', { class: `s${shade(d.answers)}`, 'data-i': String(i) }) : el('b')));
-    const grid = el('div', { class: 'grid', role: 'img', 'aria-label': t('Answers on each day of the last year. The arrow keys go through the days.'), 'data-down': '1', 'data-side': '7' }, cells);
+    const grid = el('div', { class: 'grid', role: 'img', 'aria-label': t('Answers per day over the last year. Use arrow keys to browse days.'), 'data-down': '1', 'data-side': '7' }, cells);
     hinted(grid, () => cells.filter((c) => c.dataset.i), (i) => {
       const d = f.grid[i];
       return [tn(d.answers, '{n} answer', '{n} answers'), list([dayName(d.at), d.fresh && t('{n} new', { n: num(d.fresh) }), d.seconds > 0 && duration(d.seconds)])];
@@ -140,11 +140,11 @@ export function createStats(ctx) {
     const top = Math.max(2, [1, 2, 4, 6, 8, 10].map((x) => x * unit).find((x) => x >= most));
     const dayAt = (i) => dayStart(at, i) + HOUR;
     const bars = days.map((n, i) => el('div', { class: `bar${i ? '' : ' first'}`, 'data-i': String(i) }, el('i', { style: { height: `${(n / top) * 100}%` } })));
-    const plot = el('div', { class: 'plot', role: 'img', 'aria-label': t('Cards to review on each of the next 30 days. The arrow keys go through the days.') }, bars);
-    hinted(plot, () => bars, (i) => [tn(days[i], '{n} card', '{n} cards'), i ? dayName(dayAt(i)) : t('Today, with what is late')]);
+    const plot = el('div', { class: 'plot', role: 'img', 'aria-label': t('Cards to review per day over the next 30 days. Use arrow keys to browse days.') }, bars);
+    hinted(plot, () => bars, (i) => [tn(days[i], '{n} card', '{n} cards'), i ? dayName(dayAt(i)) : t('Today, including overdue')]);
     return box(
-      t('Coming days'),
-      t('{n} cards to review in 30 days', { n: num(total) }),
+      t('Upcoming reviews'),
+      t('{n} cards in the next 30 days', { n: num(total) }),
       el('div', { class: 'columns' }, el('div', { class: 'axis', 'aria-hidden': 'true' }, [top, top / 2, 0].map((n) => el('span', null, num(n)))), el('div', null, plot, el('div', { class: 'ticks', 'aria-hidden': 'true' }, [0, 7, 14, 21, 28].map((i) => el('span', { style: { left: `${((i + 0.5) / AHEAD) * 100}%` } }, i ? dayName(dayAt(i), { day: 'numeric', month: 'short' }) : t('Today')))))),
       table([t('Day'), t('Cards')], days.map((n, i) => [i ? relative(dayAt(i), at) : t('Today'), num(n)])),
     );
@@ -154,7 +154,7 @@ export function createStats(ctx) {
   function known() {
     const s = store.states();
     const kinds = [
-      ['k3', t('Learnt for 3 weeks or more'), s.long],
+      ['k3', t('Learnt for 3+ weeks'), s.long],
       ['k2', t('Learnt'), s.learnt],
       ['k1', t('Learning'), s.learning],
       ['k0', t('New'), s.fresh],
@@ -162,8 +162,8 @@ export function createStats(ctx) {
     const total = kinds.reduce((n, k) => n + k[2], 0);
     if (!total) return null;
     return box(
-      t('Your cards'),
-      list([tn(total, '{n} card', '{n} cards'), s.aside && t('{n} set aside', { n: num(s.aside) })]),
+      t('Card status'),
+      list([tn(total, '{n} card', '{n} cards'), s.aside && t('{n} paused', { n: num(s.aside) })]),
       el('div', { class: 'whole', 'aria-hidden': 'true' }, kinds.filter((k) => k[2]).map(([cls, , n]) => el('i', { class: cls, style: { flex: `${n} 0 0` } }))),
       el('ul', { class: 'legend' }, kinds.map(([cls, label, n]) => el('li', null, el('i', { class: cls }), el('span', null, label), el('strong', null, num(n)), el('span', { class: 'share' }, percent(n / total))))),
     );
@@ -180,7 +180,7 @@ export function createStats(ctx) {
     const some = Object.keys(store.days).length > 0;
     place(node, [
       heading(t('Statistics'), { back }),
-      !some && ctx.loaded && el('div', { class: 'message' }, el('h2', null, t('Nothing studied yet')), el('p', null, t('What you study shows here from the first card on.'))),
+      !some && ctx.loaded && el('div', { class: 'message' }, el('h2', null, t('No study history')), el('p', null, t('Statistics appear after the first card.'))),
       some && tiles(f),
       some && calendar(f),
       coming(at),

@@ -127,7 +127,7 @@ export function ask({ title, ok, value = '', taken = [], clean = (text) => text.
     enterkeyhint: 'done',
     'data-focus': true,
     ...rest,
-    check: (text) => (!clean(text) ? ' ' : clean(text) !== value && taken.some((name) => name !== value && same(name, clean(text))) ? t('There is one with this name already') : check(clean(text))),
+    check: (text) => (!clean(text) ? ' ' : clean(text) !== value && taken.some((name) => name !== value && same(name, clean(text))) ? t('Name already in use') : check(clean(text))),
     onInput: (fine) => enable(fine),
   });
   return dialog({

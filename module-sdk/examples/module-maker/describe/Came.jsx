@@ -15,7 +15,7 @@ function doesText({ things, asCode }) {
 export function Came({ answer }) {
   const { project } = answer;
   const [screens, data] = [project.screens, project.data].map((all) => Object.keys(all).length);
-  const tags = [...Object.keys(project.places).map((id) => t(placeOf(id).name)), screens > 1 && tn(screens, '{n} screen', '{n} screens'), data > 0 && tn(data, '{n} kind of data', '{n} kinds of data'), doesText(answer)].filter(Boolean);
+  const tags = [...Object.keys(project.places).map((id) => t(placeOf(id).name)), screens > 1 && tn(screens, '{n} screen', '{n} screens'), data > 0 && tn(data, '{n} variable', '{n} variables'), doesText(answer)].filter(Boolean);
   return (
     <Box sx={{ mt: 2 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>

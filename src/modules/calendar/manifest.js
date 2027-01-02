@@ -5,7 +5,7 @@ import { defineModule } from '../defineModule';
 export default defineModule({
   id: 'calendar',
   name: msg('Calendar'),
-  summary: msg('Reminders and due tasks laid out by month'),
+  summary: msg('View reminders and due tasks by month'),
   category: 'organise',
   enhances: ['reminders', 'tasks'],
   nav: [{ id: 'calendar', to: '/calendar', label: msg('Calendar'), Icon: CalendarMonthOutlined, group: 'main', order: 40 }],

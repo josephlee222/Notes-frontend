@@ -51,7 +51,7 @@ async function copy(text, toast, what = t('Copied')) {
     await navigator.clipboard.writeText(text);
     toast?.(what);
   } catch {
-    toast?.(t('Copy failed; select the text and copy it'));
+    toast?.(t("Couldn't copy. Copy the text manually."));
   }
 }
 
@@ -118,7 +118,7 @@ function useAi(open, online) {
       }),
     [],
   );
-  return [s, setS, open && !online ? t('Connect to the internet to manage AI apps.') : error];
+  return [s, setS, open && !online ? t('Internet connection required') : error];
 }
 
 // Settings › AI apps: the on/off switch, the server address and how to connect.
@@ -141,14 +141,14 @@ export function AiSetup({ open, online, toast }) {
   return (
     <Stack spacing={2} sx={{ pt: 1 }}>
       <Typography variant="body2" color="textSecondary">
-        {t('Let AI assistants like Claude search, read and write your notes through the Model Context Protocol (MCP). You approve each app and choose what it can do.')}
+        {t('Let AI apps like Claude search, read and write notes via the Model Context Protocol (MCP). You approve each app and its permissions.')}
       </Typography>
       {!s.globally_enabled && <Alert severity="warning">{t('AI app access is turned off on this server by an admin.')}</Alert>}
       {/* In a Box: Stack zeroes its children's margins, which would undo the full-bleed row. */}
       <Box>
         <SwitchRow
           title={t('Allow AI apps')}
-          hint={s.enabled ? t('Connected apps can use your notes') : t('Off: connected apps are blocked')}
+          hint={s.enabled ? t('Connected apps can use your notes') : t('Connected apps are blocked')}
           checked={s.enabled}
           onChange={toggle}
           disabled={busy || !online || !s.globally_enabled}
@@ -157,7 +157,7 @@ export function AiSetup({ open, online, toast }) {
       </Box>
       {!s.enabled && s.globally_enabled && (
         <Typography variant="body2" sx={{ fontWeight: 500 }}>
-          {t('Turn on Allow AI apps first, then connect an app with the steps below.')}
+          {t('Turn on “Allow AI apps”, then follow the steps below.')}
         </Typography>
       )}
       {/* While AI apps are off the steps are dimmed and can't be used. */}
@@ -168,7 +168,7 @@ export function AiSetup({ open, online, toast }) {
         <Typography variant="body2" color="textSecondary" component="ol" sx={{ pl: 2.5, my: 0.5 }}>
           <li>{t('In Claude, open Settings › Connectors and choose Add custom connector.')}</li>
           <li>{t('Paste the server address above and add it.')}</li>
-          <li>{t("Choose Connect. You'll come back here to approve it.")}</li>
+          <li>{t('Choose Connect, then approve it here.')}</li>
         </Typography>
       </Box>
       <Box>
@@ -178,7 +178,7 @@ export function AiSetup({ open, online, toast }) {
         </Typography>
         <CommandBox label={t('Command')} value={`claude mcp add --transport http notes ${url}`} toast={toast} />
         <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
-          {tx('Or use an access token instead of signing in: add <code>--header</code> <code>"Authorization: Bearer ntp_…"</code>.', {
+          {tx('To use an access token instead, add <code>--header</code> <code>"Authorization: Bearer ntp_…"</code>.', {
             code: (c) => <Box component="code" sx={{ whiteSpace: 'nowrap', fontSize: 13 }}>{c}</Box>,
           })}
         </Typography>
@@ -186,7 +186,7 @@ export function AiSetup({ open, online, toast }) {
       </Stack>
       <CardsSetting s={s} setS={setS} online={online} toast={toast} />
       <Typography variant="body2" color="textSecondary">
-        {t("Apps can't read locked notes, delete notes for good or change your account. Every edit an app makes saves a version first, so you can undo it from the note's History.")}
+        {t("Apps can't read locked notes, permanently delete notes or change your account. Every edit saves a version you can restore from Version history.")}
       </Typography>
     </Stack>
   );
@@ -196,7 +196,7 @@ export function AiSetup({ open, online, toast }) {
 export function ConnectedApps({ open, online, onOpen, refresh }) {
   const loaded = useLoad(open && online, () => Api.aiApps().then((r) => r.apps || []), [refresh]);
   const apps = loaded.data || null;
-  const error = open && !online ? t('Connect to the internet to see connected apps.') : loaded.error;
+  const error = open && !online ? t('Internet connection required') : loaded.error;
   if (error) return <Typography color="textSecondary">{error}</Typography>;
   if (!apps) return <Skeleton variant="rounded" height={120} />;
   if (!apps.length)
@@ -205,7 +205,7 @@ export function ConnectedApps({ open, online, onOpen, refresh }) {
         <SmartToyOutlined sx={{ fontSize: 48, color: 'text.disabled' }} />
         <Typography sx={{ fontWeight: 500 }}>{t('No apps connected')}</Typography>
         <Typography variant="body2" color="textSecondary">
-          {t('When you connect an AI app like Claude, it shows up here with what it can do and when it last used your notes.')}
+          {t('Connected AI apps appear here with their permissions and last use.')}
         </Typography>
       </Stack>
     );
@@ -263,7 +263,7 @@ function LimitForm({ grant, labels, toast, onSaved, onClose }) {
     try {
       onSaved((await Api.updateAiGrant(grant.id, { label_limit })).label_limit);
       onClose();
-      toast(label_limit ? t('Limited to those labels') : t('It can see all your notes'));
+      toast(label_limit ? t('Limited to selected labels') : t('Access to all notes allowed'));
     } catch (e) {
       toast(e.message);
       setSaving(false);
@@ -271,7 +271,7 @@ function LimitForm({ grant, labels, toast, onSaved, onClose }) {
   };
   return (
     <>
-      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{t('Notes {name} can see', { name: shortName(grant.name) })}</DialogTitle>
+      <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{t('Note access for {name}', { name: shortName(grant.name) })}</DialogTitle>
       <DialogContent>
         <LabelLimit limit={limit} disabled={saving} />
       </DialogContent>
@@ -306,19 +306,19 @@ export function AppDetail({ grant, online, onDone, toast }) {
         <Typography variant="body2" color="textSecondary">
           {pat ? t('Created {date}', { date: dateTime(grant.created_at) }) : t('Connected {date}', { date: dateTime(grant.created_at) })}
           {' · '}
-          {grant.last_used_at ? t('last used {when}', { when: ago(grant.last_used_at) }) : t('last used never')}
+          {grant.last_used_at ? t('last used {when}', { when: ago(grant.last_used_at) }) : t('never used')}
           {grant.expires_at ? ` · ${t('expires {date}', { date: dateOnly(grant.expires_at) })}` : ''}
           {clientText(grant) ? ` · ${clientText(grant)}` : ''}
         </Typography>
       </Box>
       <Box>
-        <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>{t('It can')}</Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>{t('Permissions')}</Typography>
         {grant.scopes.filter((s) => SCOPE_TEXT[s]).map((s) => (
           <Typography key={s} variant="body2">• {t(SCOPE_TEXT[s])}</Typography>
         ))}
       </Box>
       <Box>
-        <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>{t('Notes it can see')}</Typography>
+        <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>{t('Note access')}</Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
           <Typography variant="body2" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{limitText(limit)}</Typography>
           <Button size="small" onClick={() => setEditLimit(true)} disabled={!online}>{t('Change')}</Button>
@@ -339,7 +339,7 @@ export function AppDetail({ grant, online, onDone, toast }) {
         <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{pat ? t('Revoke “{name}”?', { name: shortName(grant.name) }) : t('Disconnect {name}?', { name: shortName(grant.name) })}</DialogTitle>
         <DialogContent>
           <Typography color="textSecondary">
-            {pat ? t('Anything using this token stops working right away.') : t('It loses access to your notes right away. You can connect it again later.')}
+            {pat ? t('Apps and scripts using this token lose access immediately.') : t('Access to your notes ends immediately. You can reconnect later.')}
           </Typography>
         </DialogContent>
         <DialogActions>
@@ -360,7 +360,7 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
   const [formError, setFormError] = useState('');
   const loaded = useLoad(open && online, () => Api.aiTokens().then((r) => r.tokens || []), [refresh]);
   const tokens = loaded.data || null;
-  const error = open && !online ? t('Connect to the internet to manage access tokens.') : loaded.error;
+  const error = open && !online ? t('Internet connection required') : loaded.error;
   const load = loaded.reload;
   const submit = async (e) => {
     e.preventDefault();
@@ -382,14 +382,14 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
   return (
     <Stack spacing={1.5} sx={{ pt: 1 }}>
       <Typography variant="body2" color="textSecondary">
-        {t("For apps and scripts that can't sign in on their own, such as Claude Code with a fixed header. Treat a token like a password.")}
+        {t("For apps and scripts that can't sign in, e.g. Claude Code with a fixed header. Treat tokens like passwords.")}
       </Typography>
       <Button startIcon={<AddRounded />} variant="contained" onClick={() => setCreate(true)} disabled={!online} sx={{ alignSelf: 'flex-start' }}>
         {t('New token')}
       </Button>
       {error && <Typography color="textSecondary">{error}</Typography>}
       {!tokens && !error && <Skeleton variant="rounded" height={80} />}
-      {tokens && !tokens.length && <Typography color="textSecondary">{t('No access tokens.')}</Typography>}
+      {tokens && !tokens.length && <Typography color="textSecondary">{t('No access tokens')}</Typography>}
       {tokens && tokens.length > 0 && (
         <Box>
         <List component="div" sx={{ mx: -3 }}>
@@ -435,11 +435,11 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
               <MenuItem value={365}>{tn(1, '{n} year', '{n} years')}</MenuItem>
             </TextField>
             <Box>
-              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{t('Notes it can see')}</Typography>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{t('Note access')}</Typography>
               <LabelLimit limit={limit} />
             </Box>
             <Box>
-              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{t('It can')}</Typography>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>{t('Permissions')}</Typography>
               <ScopeSwitches scopes={Object.keys(SCOPE_TEXT)} chosen={form.scopes} onChange={(scopes) => setForm({ ...form, scopes })} />
             </Box>
           </Stack>
@@ -451,7 +451,7 @@ export function AccessTokens({ open, online, onOpen, toast, refresh }) {
       </Dialog>
 
       <Dialog open={!!made} fullWidth maxWidth="xs">
-        <DialogTitle>{t('Copy your token')}</DialogTitle>
+        <DialogTitle>{t('Copy token')}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
             <Alert severity="warning">{t("You won't see this token again. Store it somewhere safe.")}</Alert>

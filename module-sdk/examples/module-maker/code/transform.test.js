@@ -30,10 +30,10 @@ describe('scripts for the preview', () => {
     const { order, errors } = made({ 'page.js': "import './main.js';\nimport './other.js';", 'main.js': "\nimport x from './week.js';", 'other.js': 'let a = ;', 'fine.js': 'let a = 1;', 'web.js': "import 'https://x.example/a.js';\nimport 'react';" });
     expect(order).toEqual(['fine.js']);
     expect(errors.map(({ path, line, text }) => `${path}:${line} ${text}`)).toEqual([
-      'main.js:2 There is no file “week.js” in this module',
-      "other.js:1 “;” isn't expected here",
-      'web.js:1 No code from other websites: “https://x.example/a.js”',
-      "web.js:2 “react” can't be imported, only files such as ./kit.js",
+      'main.js:2 File “week.js” not found',
+      'other.js:1 Unexpected token “;”',
+      "web.js:1 Can't import from websites: “https://x.example/a.js”",
+      "web.js:2 Can't import “react”: only files, e.g. ./kit.js",
     ]);
   });
   it('find circles', () => {
@@ -83,7 +83,7 @@ describe('scripts for the preview', () => {
     expect(pathOf('a/b.js', '../c.js?x')).toBe('c.js');
     expect(pathOf('b.js', 'react')).toBe(null);
     expect([pathOf('b.js', '../c.js'), pathOf('a/b.js', '../../c.js')]).toEqual([null, null]);
-    expect(made({ 'a.js': "import '../b.js';", 'b.js': '' }).errors).toMatchObject([{ path: 'a.js', text: 'There is no file “../b.js” in this module' }]);
+    expect(made({ 'a.js': "import '../b.js';", 'b.js': '' }).errors).toMatchObject([{ path: 'a.js', text: 'File “../b.js” not found' }]);
   });
 });
 

@@ -98,7 +98,7 @@ sortable({
   canDrag: (node) => {
     const card = cardOf(node);
     if (card?.temp || state.renaming === card?.id) return false;
-    if (!canEdit(card)) snack(t('Locked notes stay where they are.'));
+    if (!canEdit(card)) snack(t("Locked notes can't be moved."));
     return canEdit(card);
   },
   onTap: (node) => {
@@ -179,7 +179,7 @@ function moveByKey(card, node, key) {
   if (isFolded(to)) fold(to, false);
   moveCards([card.id], to, at);
   const now = cardNodes.get(card.id);
-  say(t('{title}: {column}, place {n}', { title: titleOf(card), column: to.name, n: [...(now?.parentNode.children || [])].indexOf(now) + 1 }));
+  say(t('{title}: {column}, position {n}', { title: titleOf(card), column: to.name, n: [...(now?.parentNode.children || [])].indexOf(now) + 1 }));
   focusCard(now);
 }
 

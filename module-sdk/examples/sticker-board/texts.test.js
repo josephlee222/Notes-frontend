@@ -20,8 +20,8 @@ describe('the texts', () => {
     for (const id of ['en', ...Object.keys(TEXTS)]) expect(PACKS.flatMap((p) => [p, ...p.stickers]).filter((it) => !it.name[id]).map((it) => it.id)).toEqual([]);
   });
   it('say what an error means, in words of their own where they know better', () => {
-    expect(trouble({ code: 'quota_full' }, 'no')).toBe("The photo wasn't added: your storage is full.");
-    expect(trouble({ code: 'rate_limited' }, 'no')).toBe('That was a lot at once. Wait a minute.');
+    expect(trouble({ code: 'quota_full' }, 'no')).toBe('Photo not added: storage full');
+    expect(trouble({ code: 'rate_limited' }, 'no')).toBe('Too many requests. Wait a minute.');
     expect(trouble(new Error('x'), 'no')).toBe('no');
   });
 });

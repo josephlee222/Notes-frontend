@@ -128,10 +128,10 @@ describe("with the person's own notes", () => {
     store.write('gone', { content: 'x' });
     expect(store.noteNow()).toMatchObject({ title: 'Another', content: 'By hand' });
     expect(store.state.wrote).toBeGreaterThan(1);
-    expect(await messages(store)).toEqual([['Only changed here.', 1]]);
+    expect(await messages(store)).toEqual([['Changed in the preview only', 1]]);
     store.follow(newProject());
     await store.server.answer('notes.update', { id, pinned: true });
-    expect(await messages(store)).toEqual([['Only changed here.', 2]]);
+    expect(await messages(store)).toEqual([['Changed in the preview only', 2]]);
     expect(behind.now()).toBe(behind.was);
     store.again();
     await store.ready(true);

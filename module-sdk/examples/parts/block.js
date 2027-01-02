@@ -17,7 +17,7 @@ const changes = changesTo({
   lost(change, error) {
     history.lost();
     draw();
-    ui.toast(trouble(error, t("Couldn't save that. Try again.")));
+    ui.toast(trouble(error, t("Couldn't save. Try again.")));
   },
 });
 const change = (edit, more) => {

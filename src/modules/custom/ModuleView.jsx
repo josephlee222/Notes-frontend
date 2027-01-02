@@ -28,15 +28,15 @@ export function ModuleView({ module, onCancel, ...rest }) {
   const [opened, setOpened] = useState(false);
   if (!online && !opened)
     return (
-      <StateView Icon={CloudOffOutlined} title={t('Connect to the internet to use {name}', { name: info.name })}>
-        {t("Modules made outside the app open only while you're online. Your notes are still here.")}
+      <StateView Icon={CloudOffOutlined} title={t('{name} requires an internet connection', { name: info.name })}>
+        {t('Custom modules work only online. Your notes are still available.')}
       </StateView>
     );
   // Without an address the server can't show it: its files are missing, after a restore from an old backup say.
   if (!info.base)
     return (
-      <StateView Icon={ErrorOutlineRounded} title={t("{name} can't be opened right now", { name: info.name })}>
-        {t('The server is missing its files. An admin can install it again in Admin › Features.')}
+      <StateView Icon={ErrorOutlineRounded} title={t('{name} is unavailable', { name: info.name })}>
+        {t('Module files are missing on the server. An admin can reinstall it in Admin › Features.')}
       </StateView>
     );
   if (missingConsent(info).length) return <Consent id={id} info={info} onCancel={onCancel} />;
@@ -87,7 +87,7 @@ export function Consent({ id, info, onCancel, onDone }) {
         // Nothing was allowed: ask again, with what the module wants now.
         updateUser((u) => ({ ...u, modules: e.data.modules }));
         setChanged(true);
-      } else toast(e.message || t("Couldn't save that. Try again."));
+      } else toast(e.message || t("Couldn't change permissions. Try again."));
       setBusy(false);
     }
   };
@@ -95,7 +95,7 @@ export function Consent({ id, info, onCancel, onDone }) {
     <Box ref={box} sx={{ height: '100%', overflowY: 'auto' }}>
       <StateView
         Icon={Icon}
-        title={again || changed ? t('{name} has been updated', { name: info.name }) : t('Allow {name}?', { name: info.name })}
+        title={again || changed ? t('{name} updated', { name: info.name }) : t('Allow {name}?', { name: info.name })}
         actions={
           <>
             <Button color="inherit" onClick={onCancel} sx={{ borderRadius: 99, px: 2 }}>
@@ -117,10 +117,10 @@ export function Consent({ id, info, onCancel, onDone }) {
       >
         <span role="status">
           {changed
-            ? t('This happened while you were reading. The new version would like to:')
+            ? t('Updated just now. The new version requests:')
             : again
-              ? t('The new version would also like to:')
-              : t('{name} was added by your admin. It would like to:', { name: info.name })}
+              ? t('The new version also requests:')
+              : t('{name} was added by your admin and requests:', { name: info.name })}
         </span>
         <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 2.5, textAlign: 'left', display: 'grid', gap: 1 }}>
           {missing.map((p, i) => {
@@ -156,10 +156,10 @@ export function Consent({ id, info, onCancel, onDone }) {
           })}
         </Box>
         <Typography variant="body2" sx={{ mt: 2, color: 'text.primary' }}>
-          {t('Allow only modules you trust: one that can read notes could also pass them on.')}
+          {t('Allow only modules you trust: those that read notes can also send them elsewhere.')}
         </Typography>
         <Typography variant="caption" color="textSecondary" sx={{ display: 'block', mt: 1 }}>
-          {t('It runs apart from the app and never sees your password. You can take this back in Settings › Features.')}
+          {t("Modules run in a sandbox and can't see your password. You can revoke access in Settings › Features.")}
         </Typography>
       </StateView>
     </Box>
@@ -215,14 +215,14 @@ function ModuleFrame({ module, onReady, ...host }) {
         <Box sx={{ position: 'absolute', inset: 0, overflowY: 'auto' }}>
           <StateView
             Icon={ErrorOutlineRounded}
-            title={t("{name} didn't open", { name: info.name })}
+            title={t("Couldn't open {name}", { name: info.name })}
             actions={
               <Button variant="contained" disableElevation onClick={retry} sx={{ borderRadius: 99, px: 3 }}>
                 {t('Try again')}
               </Button>
             }
           >
-            {t('It may be having trouble, or the connection is slow.')}
+            {t('Module error or slow connection')}
           </StateView>
         </Box>
       )}

@@ -5,7 +5,7 @@ import { defineModule } from '../defineModule';
 export default defineModule({
   id: 'marketplace',
   name: msg('Template marketplace'),
-  summary: msg('Browse templates other people shared, and share your own'),
+  summary: msg('Browse shared templates and publish your own'),
   Icon: StorefrontOutlined,
   category: 'organise',
   requires: ['templates'],

@@ -62,13 +62,13 @@ it('says when others won’t see it, as an admin hid what it takes the place of'
   for (const hidden of [true, undefined]) {
     server.call.mockResolvedValue({ result: { items: [{ id: 'b', hidden: true }, { id: 'a', hidden }], total: 2 } });
     await show(GalleryShare, { key: String(hidden), from: 'cards', module: 'Cards', item });
-    expect([text().includes("Others can't see it."), text().includes('Everyone with Cards can see and copy it.')]).toEqual([!!hidden, !hidden]);
+    expect([text().includes('Not visible to others.'), text().includes('All Cards users can see and copy this.')]).toEqual([!!hidden, !hidden]);
   }
   expect(server.call.mock.calls[0]).toEqual(['cards', 'gallery.list', { mine: true, limit: 60 }]);
 });
 
 it('says so afterwards when only the server knew that', async () => {
-  for (const [hidden, said] of [[true, "An admin hid this. Others can't see it."], [undefined, 'Shared']]) {
+  for (const [hidden, said] of [[true, 'Hidden by admin. Not visible to others.'], [undefined, 'Shared']]) {
     server.api.mockResolvedValue({ result: { shared: { id: 'a', revision: 2, hidden } } });
     await show(GalleryShare, { key: said, from: 'cards', module: 'Cards', item: itemToShare({ key: 'k', kind: 'deck', title: 'Words', content: 1 }) });
     await pass(700);

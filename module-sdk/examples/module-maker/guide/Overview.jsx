@@ -52,13 +52,13 @@ export function Start({ onGo, compact, title }) {
     <Box sx={{ px: compact ? 2 : { xs: 2, sm: 4 }, pt: compact ? 0 : 3, pb: 5, maxWidth: 1040 }}>
       {!compact && (
         <>
-          <Title ref={title}>{t('Everything a module can do')}</Title>
+          <Title ref={title}>{t('Module guide')}</Title>
           <Typography variant="body1" color="textSecondary" sx={{ mt: 0.75 }}>{t('Begin with the first chapter, or search.')}</Typography>
         </>
       )}
       <Small sx={compact ? { mt: 1.5 } : null}>{tg(FIRST.title)}</Small>
       <Tiles items={first} onGo={onGo} narrow={compact} />
-      <Small>{t('To look things up')}</Small>
+      <Small>{t('Reference')}</Small>
       <Tiles items={rest} onGo={onGo} narrow={compact} />
     </Box>
   );

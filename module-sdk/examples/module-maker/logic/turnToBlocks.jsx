@@ -15,7 +15,7 @@ export async function turnToBlocks({ project, editor, change, setView, undo }, n
     setView({ asCode: false });
     change(next);
     const after = editor.project;
-    if (text.trim()) snack(t('These are blocks now'), { undo: () => editor.project === after && undo() });
+    if (text.trim()) snack(t('Converted to blocks'), { undo: () => editor.project === after && undo() });
   };
   const back = setLogic(project, name, { use: 'blocks', text: '' });
   if (!text.trim()) return turn(back);
@@ -35,15 +35,15 @@ function SomeStays({ open, close, left }) {
       open={open}
       onClose={() => close()}
       width={480}
-      title={t('Turn into blocks?')}
+      title={t('Convert to blocks?')}
       actions={
         <>
           <Button color="inherit" onClick={() => close()}>{t('Cancel')}</Button>
-          <Button variant="contained" autoFocus onClick={() => close(true)}>{t('Turn into blocks')}</Button>
+          <Button variant="contained" autoFocus onClick={() => close(true)}>{t('Convert to blocks')}</Button>
         </>
       }
     >
-      <Typography id={id} variant="body2" color="textSecondary">{tn(left.length, '{n} place stays code:', '{n} places stay code:')}</Typography>
+      <Typography id={id} variant="body2" color="textSecondary">{tn(left.length, '{n} section stays as code:', '{n} sections stay as code:')}</Typography>
       <Box component="ul" aria-labelledby={id} sx={{ listStyle: 'none', m: 0, mt: 1.5, p: 0, border: 1, borderColor: 'divider', borderRadius: '14px', fontFamily: 'var(--mono)', fontSize: '0.8125rem' }}>
         {left.slice(0, MOST).map(({ line, text }, i) => (
           <Box component="li" key={i} sx={{ display: 'flex', gap: 1.5, px: 1.5, py: 1, '& + &': { borderTop: 1, borderColor: 'divider' } }}>
@@ -63,11 +63,11 @@ function AllStays({ open, close, why, hasOld }) {
       open={open}
       onClose={() => close()}
       width={440}
-      title={t('This stays code')}
+      title={t("Can't convert to blocks")}
       actions={
         <>
-          {hasOld && <Button color="inherit" onClick={() => close('old')}>{t('Use the old blocks')}</Button>}
-          <Button variant="contained" autoFocus onClick={() => close('line')}>{t('Show the line')}</Button>
+          {hasOld && <Button color="inherit" onClick={() => close('old')}>{t('Restore old blocks')}</Button>}
+          <Button variant="contained" autoFocus onClick={() => close('line')}>{t('Go to line')}</Button>
         </>
       }
     >

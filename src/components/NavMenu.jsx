@@ -86,7 +86,7 @@ export default function NavMenu({ open, onClose, rail }) {
             className="expand-text"
             variant="caption"
             color="inherit"
-            aria-label={i.count === 'asks' ? t('{n} waiting', { n: num(count) }) : tn(count, '{n} note', '{n} notes')}
+            aria-label={i.count === 'asks' ? t('{n} pending', { n: num(count) }) : tn(count, '{n} note', '{n} notes')}
             sx={{ ml: 1.5, flexShrink: 0, fontVariantNumeric: 'tabular-nums', ...(i.count === 'asks' ? WAITING_SX : { opacity: 0.7, minWidth: 16, textAlign: 'right' }) }}
           >
             {num(count)}

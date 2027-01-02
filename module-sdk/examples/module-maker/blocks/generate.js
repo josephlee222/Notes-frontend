@@ -67,7 +67,7 @@ function writeAll(w, tops, saved) {
     }
     // What lies about does nothing. (The editor wants to know all the same what fits in there.)
     w.quietly(() => (is === 'value' ? w.valueOf(block) : w.fn(block)));
-    w.problem(block, is ? t('Put it under a block “when …”.') : unknown(), is ? 'hint' : 'error');
+    w.problem(block, is ? t('Not attached to an event or function') : unknown(), is ? 'hint' : 'error');
   }
   return parts;
 }

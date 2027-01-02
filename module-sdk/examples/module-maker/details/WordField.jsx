@@ -22,7 +22,7 @@ export function WordField({ value, set, field, most, needed = false, error, end,
     <TextInput
       {...rest}
       value={empty ? '' : value}
-      error={empty ? t('This needs a few letters') : error}
+      error={empty ? t('Required') : error}
       end={end ?? (most && letters > most * 0.8 && <Typography variant="caption" color={letters > most ? 'error' : 'textSecondary'}>{`${letters} / ${most}`}</Typography>)}
       onFocus={begin}
       onBlur={() => {

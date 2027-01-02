@@ -6,15 +6,15 @@ import { icon, inWords, note } from './written.js';
 
 const WORDS = inWords(
   ['Counter', 'カウンター', '计数器', '計數器'],
-  ['Counts anything, and shows the last seven days', '何でも数えて、7日間の記録も見られます', '什么都能数，还能看到最近 7 天的记录', '什麼都能數，還可以查看最近 7 天的記錄'],
+  ['Daily count and weekly chart', '毎日の回数と週間グラフ', '每日计数和一周图表', '每日計數與一週圖表'],
   ['Today', '今日', '今天', '今天'],
-  ['One less', '1つ減らす', '减一', '減一'],
+  ['Subtract one', '1つ減らす', '减一', '減一'],
   ['Add one', '1つ増やす', '加一', '加一'],
-  ['Start again', '最初から', '重新开始', '重新開始'],
+  ['Reset', 'リセット', '重置', '重設'],
   ['Last 7 days', '過去7日間', '最近 7 天', '最近 7 天'],
-  ['{sum(week) + count} in all', '合計 {sum(week) + count}', '共 {sum(week) + count}', '共 {sum(week) + count}'],
-  ['Back to 0', '0に戻しました', '已归零', '已歸零'],
-  ['What do you count?', '何を数えますか?', '要数什么？', '要數什麼？'],
+  ['Total: {sum(week) + count}', '合計 {sum(week) + count}', '共 {sum(week) + count}', '共 {sum(week) + count}'],
+  ['Counter reset', 'リセットしました', '已重置', '已重設'],
+  ['Counter name', 'カウンター名', '计数器名称', '計數器名稱'],
 );
 const COMMENTS = inWords(
   ['The day is over: its number becomes a bar.', '1日が終わったので、その数をグラフに加えます。', '一天结束了：把当天的数字变成一根柱子。', '一天結束了：將當天的數字變成一條長條。'],
@@ -29,14 +29,14 @@ const buttons = (more, less, again, count) => [
     on('when_pressed', { PART: again }),
     on('remember', { VAR: 'before', VALUE: data(count) }),
     on('reset', { DATA: count }),
-    on('say_undo', { TEXT: words('Back to 0'), DO: [on('set_data', { DATA: count, VALUE: named('before') })] }),
+    on('say_undo', { TEXT: words('Counter reset'), DO: [on('set_data', { DATA: count, VALUE: named('before') })] }),
   ],
 ];
 
 export default function counter() {
   let project = newProject({
     name: 'Counter',
-    summary: 'Counts anything, and shows the last seven days',
+    summary: 'Daily count and weekly chart',
     color: '#1a73e8',
     icon: icon('PlusOne'),
     words: WORDS,
@@ -49,15 +49,15 @@ export default function counter() {
             part('text', 'day', { text: 'Today', look: 'quiet', align: 'center' }),
             part('text', 'number', { text: '{count}', look: 'huge', align: 'center' }),
             part('row', 'buttons', { align: 'center' }, [
-              part('iconButton', 'less', { icon: icon('Remove'), label: 'One less', look: 'tonal' }),
+              part('iconButton', 'less', { icon: icon('Remove'), label: 'Subtract one', look: 'tonal' }),
               part('button', 'add', { text: 'Add one', icon: icon('Add') }),
-              part('iconButton', 'again', { icon: icon('RestartAlt'), label: 'Start again', look: 'tonal' }),
+              part('iconButton', 'again', { icon: icon('RestartAlt'), label: 'Reset', look: 'tonal' }),
             ]),
           ]),
           part('card', 'days', {}, [
             part('row', 'over', { align: 'between' }, [
               part('heading', 'title', { text: 'Last 7 days', size: 'small' }),
-              part('text', 'total', { text: '{sum(week) + count} in all', look: 'small' }),
+              part('text', 'total', { text: 'Total: {sum(week) + count}', look: 'small' }),
             ]),
             part('chart', 'chart', { values: 'week', labels: 'weekdays', now: 'count' }),
           ]),
@@ -67,11 +67,11 @@ export default function counter() {
         title: '', bar: [],
         parts: [
           part('row', 'top', { wrap: false }, [
-            part('textField', 'name', { data: 'what', hint: 'What do you count?', grow: true }),
-            part('iconButton', 'againHere', { icon: icon('RestartAlt'), label: 'Start again' }),
+            part('textField', 'name', { data: 'what', hint: 'Counter name', grow: true }),
+            part('iconButton', 'againHere', { icon: icon('RestartAlt'), label: 'Reset' }),
           ]),
           part('row', 'line', { align: 'center' }, [
-            part('iconButton', 'lessHere', { icon: icon('Remove'), label: 'One less', look: 'tonal' }),
+            part('iconButton', 'lessHere', { icon: icon('Remove'), label: 'Subtract one', look: 'tonal' }),
             part('text', 'numberHere', { text: '{tally}', look: 'huge', align: 'center' }),
             part('iconButton', 'addHere', { icon: icon('Add'), label: 'Add one', look: 'filled' }),
           ]),

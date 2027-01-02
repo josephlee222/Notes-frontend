@@ -33,7 +33,7 @@ export function Files() {
     <>
       <GroupName sx={{ mt: 0, mb: 1 }}>{t('Code files')}</GroupName>
       <CodeFiles open={open} />
-      <GroupName sx={{ mt: 3, mb: 1 }}>{t('Pictures')}</GroupName>
+      <GroupName sx={{ mt: 3, mb: 1 }}>{t('Images')}</GroupName>
       <Pictures open={open} />
     </>
   );
@@ -51,7 +51,7 @@ function CodeFiles({ open }) {
   const list = useRef(null);
   const goTo = (name) => setView(atLogic(project, name));
   const add = async () => {
-    const name = await ask({ title: t('New code file'), label: t('Name'), ok: t('Create'), placeholder: 'week.js', clean: fileName, check: (made) => fileTrouble(editor.project, made), helperText: t('For shared functions, or styles (looks.css).') });
+    const name = await ask({ title: t('New code file'), label: t('Name'), ok: t('Create'), placeholder: 'week.js', clean: fileName, check: (made) => fileTrouble(editor.project, made), helperText: t('Shared functions or styles, e.g. looks.css') });
     if (!name) return;
     change((p) => setFile(p, name, ''));
     goTo(name);
@@ -64,17 +64,17 @@ function CodeFiles({ open }) {
   const remove = async (name) => {
     const by = importedBy(project, name);
     const filled = !!project.files[name].trim();
-    if ((filled || by.length) && !(await confirm({ title: t('Delete “{name}”?', { name }), text: by.length ? t("Used by {places}, which won't run without it.", { places: wordsFor(project, by) }) : t('Nothing imports it.'), ok: t('Delete'), danger: true }))) return;
+    if ((filled || by.length) && !(await confirm({ title: t('Delete “{name}”?', { name }), text: by.length ? t("Used by {places}, which won't run without it.", { places: wordsFor(project, by) }) : t('Not imported anywhere.'), ok: t('Delete'), danger: true }))) return;
     focusBack(list, files.findIndex(([one]) => one === name));
     change((p) => withoutCode(p, name));
-    undoable(open, t('“{name}” was deleted', { name }));
+    undoable(open, t('“{name}” deleted', { name }));
   };
   const button = (
     <Button data-add size="small" startIcon={<AddRounded />} onClick={add}>
-      {t('Add a file')}
+      {t('Add file')}
     </Button>
   );
-  if (!files.length) return <Box ref={list}><Nothing action={<Box sx={{ ml: -2 }}>{button}</Box>}>{t('For shared functions, or styles (looks.css).')}</Nothing></Box>;
+  if (!files.length) return <Box ref={list}><Nothing action={<Box sx={{ ml: -2 }}>{button}</Box>}>{t('Shared functions or styles, e.g. looks.css')}</Nothing></Box>;
   return (
     <Box ref={list}>
       <Lines aria-label={t('Code files')}>
@@ -86,7 +86,7 @@ function CodeFiles({ open }) {
             </ButtonBase>
             <IconButton
               size="small"
-              aria-label={t('More about {name}', { name })}
+              aria-label={t('Options for {name}', { name })}
               aria-haspopup="menu"
               onClick={(e) =>
                 openMenu(e, [
@@ -120,30 +120,30 @@ function Pictures({ open }) {
     if (!now || now === old) return;
     change((p) => replacePicture(p, old, now));
     const fresh = !(now in before);
-    snack(fresh ? t('The new picture shows wherever the old one was') : t('“{name}” shows wherever “{old}” was', { name: now, old }));
+    snack(fresh ? t('Image replaced everywhere') : t('“{old}” replaced with “{name}” everywhere', { name: now, old }));
   };
   const remove = async (name) => {
     const uses = picturesUse(project, name);
     const places = uses.slice(0, 3).map((use) => (use.kind === 'part' ? partTitle(use.part) : wordsFor(project, [use.name])));
-    if (uses.length && !(await confirm({ title: t('Delete “{name}”?', { name }), text: t('Used by {places}. Nothing shows there until you change it.', { places: commas(places, uses.length > 3 && '…') }), ok: t('Delete'), danger: true }))) return;
+    if (uses.length && !(await confirm({ title: t('Delete “{name}”?', { name }), text: t('Used by {places}. Nothing shows there until changed.', { places: commas(places, uses.length > 3 && '…') }), ok: t('Delete'), danger: true }))) return;
     focusBack(list, all.findIndex(([one]) => one === name));
     change((p) => withoutPicture(p, name));
-    undoable(open, t('“{name}” was deleted', { name }));
+    undoable(open, t('“{name}” deleted', { name }));
   };
   const menu = (e, name) =>
     openMenu(e, [
-      { label: t('Put another one in its place'), icon: SwapHorizRounded, onPick: () => replace(name) },
+      { label: t('Replace image'), icon: SwapHorizRounded, onPick: () => replace(name) },
       { label: t('Delete'), icon: DeleteOutlineRounded, danger: true, onPick: () => remove(name) },
     ]);
   const button = (
     <Button data-add size="small" startIcon={<AddPhotoAlternateOutlined />} onClick={() => pickPicture(open)}>
-      {t('Add a picture')}
+      {t('Add image')}
     </Button>
   );
-  if (!all.length) return <Box ref={list}><Nothing action={<Box sx={{ ml: -2 }}>{button}</Box>}>{t('For the layout. They are made smaller.')}</Nothing></Box>;
+  if (!all.length) return <Box ref={list}><Nothing action={<Box sx={{ ml: -2 }}>{button}</Box>}>{t('For the layout, resized automatically')}</Nothing></Box>;
   return (
     <Box ref={list}>
-      <Box component="ul" aria-label={t('Pictures')} sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(auto-fill, minmax(150px, 1fr))' }, gap: 1.5 }}>
+      <Box component="ul" aria-label={t('Images')} sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(auto-fill, minmax(150px, 1fr))' }, gap: 1.5 }}>
         {all.map(([name, url]) => (
           <Box component="li" key={name} data-item={name} sx={{ border: 1, borderColor: 'divider', borderRadius: '16px', bgcolor: 'background.paper', overflow: 'hidden', position: 'relative' }}>
             <Box sx={{ height: 104, display: 'grid', placeItems: 'center', bgcolor: 'action.hover', p: 1 }}>
@@ -154,7 +154,7 @@ function Pictures({ open }) {
                 <Typography noWrap title={name} sx={{ fontFamily: 'var(--mono)', fontSize: '0.8125rem', fontWeight: 600 }}>{name}</Typography>
                 <Typography variant="caption" color="textSecondary">{sizeText(url.length)}</Typography>
               </Box>
-              <IconButton size="small" aria-label={t('More about {name}', { name })} aria-haspopup="menu" onClick={(e) => menu(e, name)} sx={{ color: 'text.secondary' }}>
+              <IconButton size="small" aria-label={t('Options for {name}', { name })} aria-haspopup="menu" onClick={(e) => menu(e, name)} sx={{ color: 'text.secondary' }}>
                 <MoreVertRounded fontSize="small" />
               </IconButton>
             </Box>

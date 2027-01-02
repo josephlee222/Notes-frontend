@@ -28,11 +28,11 @@ export function LiveThings({ open, close, name, field, things }) {
       actions={
         <>
           <Button color="inherit" onClick={() => close(null)}>{t('Cancel')}</Button>
-          <Button variant="contained" onClick={done}>{t('Use these')}</Button>
+          <Button variant="contained" onClick={done}>{t('Apply')}</Button>
         </>
       }
     >
-      {things.length > MOST && <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>{t('The first {n} of {all}. The rest stays as it is.', { n: MOST, all: things.length })}</Typography>}
+      {things.length > MOST && <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>{t("First {n} of {all} shown. The rest won't change.", { n: MOST, all: things.length })}</Typography>}
       <ThingRows now fields={fields} rows={rows} onChange={setRows} />
     </Sheet>
   );

@@ -100,7 +100,7 @@ export function CardsSetting({ s, setS, online, toast }) {
     <Box>
       <SwitchRow
         title={t('Interactive cards')}
-        hint={s.views_enabled ? t('Apps that can show cards show your notes as cards') : t('Off: apps answer with text only')}
+        hint={s.views_enabled ? t('Shows notes as cards in supported apps') : t('Text only')}
         checked={s.views_enabled}
         onChange={toggle}
         disabled={busy || !online || !s.enabled}
@@ -110,7 +110,7 @@ export function CardsSetting({ s, setS, online, toast }) {
         <Stack spacing={1} sx={{ pt: 0.5 }}>
           <CardsPreview />
           <Typography variant="body2" color="textSecondary">
-            {t('Notes, search results, tasks and your agenda show up as cards you can read, tick and open, with what the AI just changed highlighted. They work in apps that support MCP Apps, such as Claude and ChatGPT; other apps get text as before.')}
+            {t('Notes, search results, tasks and agenda appear as interactive cards with AI changes highlighted. Requires an app with MCP Apps support, e.g. Claude or ChatGPT; other apps get text.')}
           </Typography>
         </Stack>
       </Collapse>
@@ -151,7 +151,7 @@ export function GrantCards({ grant, online, toast, onChange }) {
       await Api.updateAiGrant(grant.id, { views_enabled: !on });
       setOn(!on);
       onChange?.({ ...grant, views_enabled: !on });
-      toast(on ? t('{name} answers with text only', { name: grant.name }) : t('{name} shows cards again', { name: grant.name }));
+      toast(on ? t('Cards turned off for {name}', { name: grant.name }) : t('Cards turned on for {name}', { name: grant.name }));
     } catch (e) {
       toast(e.message);
     } finally {
@@ -162,8 +162,8 @@ export function GrantCards({ grant, online, toast, onChange }) {
   return (
     <Box>
       <SwitchRow
-        title={t('Show interactive cards')}
-        hint={grant.ui_capable == null ? t("It hasn't said yet whether it can show cards") : on ? t('Notes, tasks and agenda show as cards') : t('Text only')}
+        title={t('Interactive cards')}
+        hint={grant.ui_capable == null ? t('Card support unknown') : on ? t('Shows notes, tasks and agenda as cards') : t('Text only')}
         checked={on}
         onChange={toggle}
         disabled={busy || !online}
@@ -174,9 +174,9 @@ export function GrantCards({ grant, online, toast, onChange }) {
 }
 
 const MODE_TEXT = {
-  off: msg('No one sees cards; apps answer with text.'),
-  admins: msg('Only admins see cards while they are being tried out.'),
-  everyone: msg('Everyone sees cards in apps that support them (each person can turn them off).'),
+  off: msg('Apps get text only.'),
+  admins: msg('Only admins see cards, for testing.'),
+  everyone: msg('Everyone sees cards in supported apps. Users can turn them off.'),
 };
 
 // Admin dashboard › AI apps: who gets cards, and how they're doing over the last week.
@@ -194,7 +194,7 @@ export function AdminCards({ cards, disabled, onMode }) {
           value={cards.mode}
           disabled={disabled || off}
           onChange={(_, v) => v && v !== cards.mode && onMode(v)}
-          aria-label={t('Who sees interactive cards')}
+          aria-label={t('Card visibility')}
         >
           <ToggleButton value="off">{t('Off')}</ToggleButton>
           <ToggleButton value="admins">{t('Admins')}</ToggleButton>
@@ -202,13 +202,13 @@ export function AdminCards({ cards, disabled, onMode }) {
         </ToggleButtonGroup>
       </Box>
       <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>
-        {!cards.env_enabled ? t('Turned off with MCP_APPS_ENABLED on the server.') : !cards.built ? t('The card app is not built on this server, so apps get text.') : t(MODE_TEXT[cards.mode])}
+        {!cards.env_enabled ? t('Turned off with MCP_APPS_ENABLED on the server.') : !cards.built ? t('Card app not built on this server. Apps get text only.') : t(MODE_TEXT[cards.mode])}
       </Typography>
       {!off && (
         <Typography variant="body2" color="textSecondary">
           {[
             t('7 days: {n} shown', { n: num(stats.shown || 0) }),
-            tn(stats.actions || 0, '{n} action from cards', '{n} actions from cards'),
+            tn(stats.actions || 0, '{n} card action', '{n} card actions'),
             tn(stats.errors || 0, '{n} error', '{n} errors'),
           ].join(' · ')}
           {cards.bundle_hash && (

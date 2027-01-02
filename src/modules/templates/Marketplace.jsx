@@ -65,7 +65,7 @@ export default function Marketplace({ embedded = false }) {
   };
   const [pages, list] = usePagedList(JSON.stringify([tab, q, category, sort]), load, q ? 300 : 0);
   const { items } = pages;
-  const error = !items && pages.error && (pages.error.status === 0 ? t('The marketplace needs an internet connection.') : pages.error.message);
+  const error = !items && pages.error && (pages.error.status === 0 ? t('Internet connection required') : pages.error.message);
 
   const install = async (tpl) => {
     setBusy(true);
@@ -74,7 +74,7 @@ export default function Marketplace({ embedded = false }) {
       const serverNote = r?.note || (r?.is_template && r?.id && r.id !== tpl.id ? r : null);
       if (serverNote) await sync();
       else await createNote({ is_template: true, title: tpl.title, content: tpl.content, tags: tpl.tags || [], color: tpl.color || null });
-      toast(t('Added "{title}" to your templates', { title: tpl.title }));
+      toast(t('“{title}” added to My templates', { title: tpl.title }));
       setOpen(null);
       list.change((all) => all.map((x) => (x.id === tpl.id ? { ...x, installs: (x.installs || 0) + 1 } : x)));
     } catch (e) {
@@ -87,7 +87,7 @@ export default function Marketplace({ embedded = false }) {
   const remove = async (tpl) => {
     try {
       await Api.unpublish(tpl.id);
-      toast(t('Removed from the marketplace'));
+      toast(t('Removed from marketplace'));
       setOpen(null);
       list.change((all) => all.filter((x) => x.id !== tpl.id));
     } catch (e) {
@@ -125,7 +125,7 @@ export default function Marketplace({ embedded = false }) {
         )}
         {tab === 'mine' && (
           <Typography variant="body2" color="textSecondary" sx={{ mb: 2 }}>
-            {t('To publish, go to the Mine tab and choose Publish on one of your templates.')}
+            {t('To publish a template, choose Publish in My templates.')}
           </Typography>
         )}
         {error && <Alert severity="warning">{error}</Alert>}
@@ -176,13 +176,13 @@ export default function Marketplace({ embedded = false }) {
           <EmptyState
             good
             icon={StorefrontOutlined}
-            title={tab === 'mine' ? t("You haven't published any templates yet") : q || category ? t('No templates match') : t('No shared templates yet')}
+            title={tab === 'mine' ? t('No published templates') : q || category ? t('No matching templates') : t('No templates')}
             text={
               tab === 'mine'
-                ? t('In the Mine tab, choose Publish on one of your templates. Everyone on this server can then use it.')
+                ? t('All users on this server can use published templates.')
                 : q || category
-                  ? t('Try other words or another category.')
-                  : t('Templates that people on this server publish appear here. Share one of yours with Publish in the Mine tab.')
+                  ? t('Try another search or category.')
+                  : t('Templates published on this server appear here. Publish yours in My templates.')
             }
             sx={{ mt: 8 }}
           />
@@ -223,7 +223,7 @@ export default function Marketplace({ embedded = false }) {
           <Markdown>{open?.content || ''}</Markdown>
         </Box>
       </FullScreenDialog>
-      {open && <ReportTemplate key={open.id} title={t('What is wrong with this template?')} send={(reason) => Api.report(open.id, reason)} open={reporting} onClose={() => setReporting(false)} />}
+      {open && <ReportTemplate key={open.id} title={t('Report template')} send={(reason) => Api.report(open.id, reason)} open={reporting} onClose={() => setReporting(false)} />}
     </>
   );
 }

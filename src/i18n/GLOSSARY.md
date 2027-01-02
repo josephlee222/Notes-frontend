@@ -34,7 +34,7 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | Can edit / Can view | 編集可 / 閲覧のみ | 可编辑 / 仅可查看 | 可編輯 / 僅可檢視 |
 | owner / collaborator | オーナー / 共同編集者 | 所有者 / 协作者 | 擁有者 / 協作者 |
 | comment / resolve | コメント / 解決済みにする | 评论 / 标为已解决 | 留言 / 標示為已解決 |
-| history / version | 変更履歴 / バージョン | 历史记录 / 版本 | 版本記錄 / 版本 |
+| version history / version | バージョン履歴 / バージョン | 版本历史 / 版本 | 版本記錄 / 版本 |
 | live editing | 同時編集 | 实时协作 | 即時共同編輯 |
 | sync | 同期 | 同步 | 同步 |
 | offline / online | オフライン / オンライン | 离线 / 在线 | 離線 / 連線 |
@@ -45,14 +45,14 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | settings | 設定 | 设置 | 設定 |
 | feature | 機能 | 功能 | 功能 |
 | custom module | カスタムモジュール | 自定义模块 | 自訂模組 |
-| navigation rail (side bar) | サイドバー | 侧边栏 | 側邊欄 |
+| sidebar | サイドバー | 侧边栏 | 側邊欄 |
 | editor | エディター | 编辑器 | 編輯器 |
 | rich text / Markdown source | リッチテキスト / Markdownソース | 富文本 / Markdown 源码 | 格式化文字 / Markdown 原始碼 |
 | heading, bold, italic, strikethrough | 見出し、太字、斜体、取り消し線 | 标题、粗体、斜体、删除线 | 標題、粗體、斜體、刪除線 |
 | bulleted / numbered list | 箇条書き / 番号付きリスト | 项目符号列表 / 编号列表 | 項目符號清單 / 編號清單 |
 | code block / quote / table / divider | コードブロック / 引用 / 表 / 区切り線 | 代码块 / 引用 / 表格 / 分隔线 | 程式碼區塊 / 引用 / 表格 / 分隔線 |
 | maths / formula / diagram | 数式 / 数式 / 図 | 数学公式 / 公式 / 图表 | 數學公式 / 公式 / 圖表 |
-| image, photo, picture | 画像、写真、画像 | 图片、照片、图片 | 圖片、相片、圖片 |
+| image, photo | 画像、写真 | 图片、照片 | 圖片、相片 |
 | voice note / drawing | 音声メモ / 手書き | 语音笔记 / 手绘 | 語音筆記 / 手繪 |
 | file / attachment / upload | ファイル / 添付ファイル / アップロード | 文件 / 附件 / 上传 | 檔案 / 附件 / 上傳 |
 | storage (space) | ストレージ | 存储空间 | 儲存空間 |
@@ -76,7 +76,7 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | linked from (backlinks) | リンク元 | 反向链接 | 反向連結 |
 | Live (short badge) | 編集中 | 协作中 | 共編中 |
 | undo / restore (a version, from trash) | 元に戻す / 復元 | 撤销 / 恢复 | 復原 / 還原 |
-| Mine (tab) / Browse (tab) / Built in | マイテンプレート / 探す / 標準テンプレート | 我的 / 浏览 / 内置 | 我的 / 瀏覽 / 內建 |
+| My templates (tab) / Browse (tab) / Built in | マイテンプレート / 探す / 標準テンプレート | 我的模板 / 浏览 / 内置 | 我的範本 / 瀏覽 / 內建 |
 | publish / unpublish | 公開 / 公開を停止 | 发布 / 取消发布 | 發布 / 取消發布 |
 | agenda (AI cards) | 予定 | 日程 | 行程 |
 | dashboard / chart | ダッシュボード / チャート | 概览 / 图表 | 儀表板 / 圖表 |
@@ -84,7 +84,7 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | quota | ストレージの上限 | 配额 | 配額 |
 | activity (log) | アクティビティ | 活动记录 | 活動記錄 |
 | install (a module) | インストール | 安装 | 安裝 |
-| ask an admin for a module / Asked for (the admin's list) / a request | 管理者に依頼 / インストールの依頼 / 依頼 | 请管理员安装 / 安装申请 / 申请 | 請管理員安裝 / 安裝申請 / 申請 |
+| Request install / Install requests / request | インストールを依頼 / インストールの依頼 / 依頼 | 申请安装 / 安装申请 / 申请 | 申請安裝 / 安裝申請 / 申請 |
 | decline (what was asked for) | 見送る | 拒绝 | 婉拒 |
 | gallery (modules that people share with each other) | ギャラリー | 作品库 | 作品庫 |
 | copy (what people do with something in the gallery) / share in it | コピー / 共有 | 复制 / 分享 | 複製 / 分享 |
@@ -92,12 +92,96 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | revoke (a token) | 無効化 | 撤销 | 撤銷 |
 | connect (an app) / connect (to the internet) | 接続 / 接続 | 连接 / 联网 | 連結 / 連線 |
 | needs (a feature needs another) | …が必要 | 依赖 | 需要 |
+| Internet connection required | インターネット接続が必要です | 需要联网 | 需要網路連線 |
+| collaborators (people a note is shared with) | 共有相手 | 协作者 | 協作者 |
 | On, Off (a choice) / On, Off (a state) | オン、オフ | 开启、关闭 / 已开启、已关闭 | 開啟、關閉 / 已開啟、已關閉 |
 | Save, Cancel, Close, Done, Delete, Remove | 保存、キャンセル、閉じる、完了、削除、削除 | 保存、取消、关闭、完成、删除、移除 | 儲存、取消、關閉、完成、刪除、移除 |
 
+## The module maker
+
+Its own terms, also for what an app or a module says about the same things.
+
+| English | 日本語 (ja) | 简体中文 (zh-Hans) | 繁體中文 (zh-Hant) |
+| --- | --- | --- | --- |
+| error(s) | エラー | 错误 | 錯誤 |
+| warning(s) | 警告 | 警告 | 警告 |
+| suggestion(s) | 提案 | 建议 | 建議 |
+| issue(s) / Issues | 問題 | 问题 | 問題 |
+| export, exported | エクスポート | 导出 | 匯出 |
+| package | パッケージ | 安装包 | 安裝套件 |
+| Translations | 翻訳 | 翻译 | 翻譯 |
+| text | テキスト | 文本 | 文字 |
+| variable, New variable, Create variable | 変数 | 变量 | 變數 |
+| data type | データ型 | 数据类型 | 資料類型 |
+| default value | 初期値 | 默认值 | 預設值 |
+| storage / stored | 保存先 | 存储位置 | 儲存位置 |
+| Per user | ユーザーごと | 每个用户 | 每位使用者 |
+| Per note | ノートごと | 每条笔记 | 每則筆記 |
+| Temporary | 一時的 | 临时 | 暫存 |
+| Reset daily | 毎日リセット | 每日重置 | 每日重設 |
+| Yes/No | はい/いいえ | 是/否 | 是/否 |
+| Date | 日付 | 日期 | 日期 |
+| Records | レコード | 记录 | 記錄 |
+| record; in any list: item | レコード / 項目 | 记录 / 项 | 記錄 / 項目 |
+| formula | 数式 | 公式 | 公式 |
+| condition | 条件 | 条件 | 條件 |
+| component(s) | パーツ | 组件 | 元件 |
+| My components | マイパーツ | 我的组件 | 我的元件 |
+| My blocks | マイブロック | 我的积木 | 我的積木 |
+| Properties | プロパティ | 属性 | 屬性 |
+| Style | スタイル | 样式 | 樣式 |
+| Alignment | 配置 | 对齐 | 對齊 |
+| Spacing | 間隔 | 间距 | 間距 |
+| Alt text | 代替テキスト | 替代文本 | 替代文字 |
+| Variable | 変数 | 变量 | 變數 |
+| Value / Maximum | 値 / 最大値 | 值 / 最大值 | 值 / 最大值 |
+| Minimum / Maximum | 最小値 / 最大値 | 最小值 / 最大值 | 最小值 / 最大值 |
+| Step | 増減幅 | 步长 | 遞增值 |
+| Options | 選択肢 | 选项 | 選項 |
+| Select | 選択 | 选择框 | 選擇框 |
+| Canvas | キャンバス | 画布 | 畫布 |
+| Image(s) | 画像 | 图片 | 圖片 |
+| Display / Input / Layout | 表示 / 入力 / レイアウト | 显示 / 输入 / 布局 | 顯示 / 輸入 / 版面 |
+| Visible if | 表示条件 | 显示条件 | 顯示條件 |
+| Filter | フィルター | 筛选 | 篩選 |
+| Sort by / Descending | 並べ替え / 降順 | 排序依据 / 降序 | 排序依據 / 遞減 |
+| Limit | 最大件数 | 数量上限 | 數量上限 |
+| Empty text | 空のときのテキスト | 空状态文本 | 空白時的文字 |
+| Open screen | 開く画面 | 打开界面 | 開啟畫面 |
+| Actions | アクション | 操作 | 動作 |
+| Permissions | 権限 | 权限 | 權限 |
+| Placement | 表示場所 | 显示位置 | 顯示位置 |
+| Note block | ノートのブロック | 笔记块 | 筆記區塊 |
+| Side panel | サイドパネル | 侧边面板 | 側邊面板 |
+| Note menu | ノートメニュー | 笔记菜单 | 筆記選單 |
+| Version history | バージョン履歴 | 版本历史 | 版本記錄 |
+| Sample notes | サンプルノート | 示例笔记 | 範例筆記 |
+| Your notes | 自分のノート | 你的笔记 | 你的筆記 |
+| Preview, Full preview | プレビュー / 全画面プレビュー | 预览 / 全屏预览 | 預覽 / 全螢幕預覽 |
+| Console | コンソール | 控制台 | 主控台 |
+| Trace | トレース | 运行跟踪 | 執行追蹤 |
+| Create with AI | AIで作成 | 用 AI 创建 | 用 AI 建立 |
+| Edit with AI | AIで編集 | 用 AI 编辑 | 用 AI 編輯 |
+| prompt, Copy prompt | プロンプト | 提示词 | 提示詞 |
+| response, Paste response | 回答 | 回复 | 回覆 |
+| Gallery | ギャラリー | 作品库 | 作品庫 |
+| Export modules | モジュールのエクスポート | 导出模块 | 匯出模組 |
+| Store data | データの保存 | 存储数据 | 儲存資料 |
+| Detect note changes | ノートの変更を検知 | 监测笔记更改 | 偵測筆記變更 |
+| Read labels / Edit notes / Read notes | ラベルの読み取り / ノートの編集 / ノートの読み取り | 读取标签 / 编辑笔记 / 读取笔记 | 讀取標籤 / 編輯筆記 / 讀取筆記 |
+| Upload images | 画像のアップロード | 上传图片 | 上傳圖片 |
+| convert to | …に変換 | 转换为 | 轉換為 |
+| random | ランダム | 随机 | 隨機 |
+| toggle | 切り替え | 切换 | 切換 |
+| return | 返す | 返回 | 傳回 |
+| Returns / Parameters / required / optional / default | 戻り値 / 引数 / 必須 / 省略可 / 既定値 | 返回值 / 参数 / 必填 / 可选 / 默认 | 傳回值 / 參數 / 必填 / 選填 / 預設 |
+| Errors | エラー | 错误 | 錯誤 |
+| sandbox | サンドボックス | 沙盒 | 沙箱 |
+| Install requests | インストールの依頼 | 安装申请 | 安裝申請 |
+
 ## Tone
 
-Plain and friendly, like the English: say what happens, in few words. Translate the meaning, not the words, and leave out
+Plain and neutral, like the English (see "What a text says" in `README.md`): say what happens, in few words. Translate the meaning, not the words, and leave out
 "you" and "your" where the language does.
 
 - **日本語**: sentences in です・ます; buttons, menu items and titles as short nouns or verb forms (保存、ラベルを編集、削除しますか?).

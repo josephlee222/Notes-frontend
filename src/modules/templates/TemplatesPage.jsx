@@ -39,7 +39,7 @@ export default function Templates() {
           <TopBar title={t('Templates')} />
           {market && <AppBar position="static" component="div" sx={{ viewTransitionName: 'none' }}>
             <Tabs value={tab} onChange={(_, v) => setParams(v === 'browse' ? { tab: 'browse' } : {}, { replace: true })} variant="fullWidth" sx={{ maxWidth: 560, mx: 'auto', width: '100%' }}>
-              <Tab value="mine" label={t('Mine')} />
+              <Tab value="mine" label={t('My templates')} />
               <Tab value="browse" label={t('Browse')} />
             </Tabs>
           </AppBar>}
@@ -52,10 +52,10 @@ export default function Templates() {
       <>
       <Box sx={{ p: 1.5, pb: 12, maxWidth: 760, mx: 'auto' }}>
         <Typography variant="body2" color="textSecondary" sx={{ px: 1, py: 1 }}>
-          {t('Templates are starting points for new notes. Start a new note and pick one under the title.')}
+          {t('To use a template, create a note and select one below the title.')}
         </Typography>
         {templates?.length === 0 && (
-          <EmptyState icon={DashboardCustomizeOutlined} good title={t('No templates of your own yet')} text={t('Create one here, or use "Save as template" in a note\'s menu.')} sx={{ mt: 8 }} />
+          <EmptyState icon={DashboardCustomizeOutlined} good title={t('No templates')} text={t("Create one here, or use “Save as template” in a note's menu.")} sx={{ mt: 8 }} />
         )}
         <Stack spacing={1.5}>
           {(templates || [])

@@ -97,7 +97,7 @@ export default function CodeEditor({ name, readOnly: fromBlocks = false }) {
         {made && !gone && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 2.5, py: 1, borderBottom: 1, borderColor: 'divider', bgcolor: 'action.hover', color: 'text.secondary' }}>
             <LockOutlined sx={{ fontSize: 18 }} />
-            <Typography variant="body2">{t('Written by the maker, read only.')}</Typography>
+            <Typography variant="body2">{t('Auto-generated, read-only')}</Typography>
           </Box>
         )}
         <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
@@ -125,7 +125,7 @@ function hintOf(text) {
 /** No blocks, so no code either: what one can do about that. */
 const NothingYet = ({ onStart, onBlocks, onGuide }) => (
   <Box sx={{ position: 'absolute', inset: 0, overflowY: 'auto', display: 'grid', placeContent: 'safe center', justifyItems: 'center', textAlign: 'center', gap: 1, px: 3, py: 4 }}>
-    <Typography variant="h6" component="h2" sx={{ fontWeight: 600 }}>{t('Nothing happens here yet')}</Typography>
+    <Typography variant="h6" component="h2" sx={{ fontWeight: 600 }}>{t('No code')}</Typography>
     <Typography variant="body2" color="textSecondary" sx={{ maxWidth: 380 }}>{t('Write code, or see your blocks as code.')}</Typography>
     <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 1, mt: 1.5 }}>
       <Button variant="contained" disableElevation startIcon={<EditOutlined />} onClick={onStart}>{t('Write code')}</Button>

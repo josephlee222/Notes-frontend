@@ -87,7 +87,7 @@ export default function Slide({ picture, i, left, fit, sharp, front, onSize }) {
       )}
       {failed && (
         <Typography role={front ? 'alert' : undefined} sx={{ gridArea: '1 / 1', p: 4, opacity: 0.8, textAlign: 'center' }}>
-          {navigator.onLine ? t("Couldn't load this picture.") : t("Couldn't load this picture while offline.")}
+          {navigator.onLine ? t("Couldn't load image") : t("Couldn't load image while offline")}
         </Typography>
       )}
     </Box>

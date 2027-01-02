@@ -19,7 +19,7 @@ describe('the pieces of code', () => {
             let text = one.replace(/(= |\(|: |push\()\$\{\}(?=[,;)} ])/g, '$1null').replace('function ${name}(null)', 'function ${name}()');
             text = `async () => {\n${filled(text)}\n};`;
             for (const name of uses) text = applyChanges(text, [addImport(text, name)]);
-            const wrong = checkCode(text, { project, name: 'main' }).filter((w) => project.screens.book || !/There is no/.test(w.message));
+            const wrong = checkCode(text, { project, name: 'main' }).filter((w) => project.screens.book || !/not found/.test(w.message));
             expect({ one, wrong }).toEqual({ one, wrong: [] });
           }
         }

@@ -67,7 +67,7 @@ export function Index({ at, onGo }) {
   };
   const row = (id) => ({ tabIndex: id === stop ? 0 : -1, onFocus: () => setLast({ at, id }) });
   return (
-    <Box ref={nav} component="nav" aria-label={t('What is in the guide')} onKeyDown={onKeyDown} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', px: 1.5, pb: 3, scrollbarWidth: 'thin' }}>
+    <Box ref={nav} component="nav" aria-label={t('Guide contents')} onKeyDown={onKeyDown} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', px: 1.5, pb: 3, scrollbarWidth: 'thin' }}>
       {CHAPTERS.map((chapter) => {
         const isOpen = open.has(chapter.id);
         const on = at === chapter.id;

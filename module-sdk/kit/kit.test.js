@@ -67,7 +67,7 @@ describe('words', () => {
   });
   it('say what an error means', async () => {
     await speak('en');
-    expect(trouble({ code: 'rate_limited' })).toBe('That was a lot at once. Wait a minute.');
+    expect(trouble({ code: 'rate_limited' })).toBe('Too many requests. Wait a minute.');
     expect(trouble({ code: 'rate_limited' }, '', { rate_limited: 'mine' })).toBe('mine');
     expect([trouble(new Error('x'), 'not saved'), trouble(null, 'not saved'), trouble({ code: 'constructor' }, 'no')]).toEqual(['not saved', 'not saved', 'no']);
     expect([{ title: ' A ' }, { title: '  ' }, { title: null, locked: true }].map(titleOf)).toEqual(['A', 'Untitled', 'Locked note']);

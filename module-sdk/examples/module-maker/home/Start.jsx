@@ -18,7 +18,7 @@ export function Start() {
       if (key) openPage('project', { id: key });
     } catch (e) {
       setComing(null);
-      snack(trouble(e, t("Couldn't load this. Try again.")));
+      snack(trouble(e, t("Couldn't load. Try again.")));
     }
   }
   return (

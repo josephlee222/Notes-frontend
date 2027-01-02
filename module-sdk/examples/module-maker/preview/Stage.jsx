@@ -21,7 +21,7 @@ export function Stage({ of: preview, wide = false, onGo, sx }) {
       <Box
         ref={stage}
         role="region"
-        aria-label={t('The module, as people see it')}
+        aria-label={t('Module preview')}
         lang={player.run?.lang || (lang === 'x-long' ? project.language : lang)}
         sx={[{ position: 'relative', display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0, bgcolor: 'background.default', color: 'text.primary', fontFamily: look.typography.fontFamily, colorScheme: look.palette.mode, '& iframe': { borderRadius: 'inherit' } }, sx].flat()}
       >
@@ -49,27 +49,27 @@ function Frame({ of: { player, project, place }, onGo }) {
       <Box ref={setBox} sx={{ position: 'absolute', inset: 0 }} />
       {phase === 'shown' && place === 'page' && run?.empty && (
         <Typography variant="body2" color="textSecondary" sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', textAlign: 'center', p: 4, pointerEvents: 'none' }}>
-          {t('This screen is empty. Add parts in Layout.')}
+          {t('Empty screen. Add components in Layout.')}
         </Typography>
       )}
       {(phase === 'starting' || phase === 'idle') && !waiting && <Spinner />}
       {phase === 'idle' && waiting && (
-        <Says icon={CodeOffOutlined} title={t('Waiting for the code to be right')} text={waiting.text} small={place === 'block'} where={waiting.path && viewOf(project, { file: waiting.path, line: waiting.line, column: waiting.column })} {...{ onGo }} />
+        <Says icon={CodeOffOutlined} title={t('Code has errors')} text={waiting.text} small={place === 'block'} where={waiting.path && viewOf(project, { file: waiting.path, line: waiting.line, column: waiting.column })} {...{ onGo }} />
       )}
       {phase === 'failed' && (
-        <Says icon={ErrorOutlineRounded} title={t("It didn't start")} text={failed?.text} small={place === 'block'} {...{ where, onGo }}>
+        <Says icon={ErrorOutlineRounded} title={t("Module didn't start")} text={failed?.text} small={place === 'block'} {...{ where, onGo }}>
           <Button size="small" color="inherit" onClick={() => again()}>{t('Try again')}</Button>
         </Says>
       )}
       {phase === 'stuck' && (
-        <Says over icon={HourglassEmptyRounded} title={t("It doesn't answer any more")} text={t('Something takes very long, or never ends.')} small={place === 'block'}>
+        <Says over icon={HourglassEmptyRounded} title={t('Module not responding')} text={t('Possible infinite loop or long-running task')} small={place === 'block'}>
           <Button size="small" color="inherit" onClick={stop}>{t('Stop')}</Button>
-          <Button size="small" variant="contained" onClick={() => again()}>{t('Run it again')}</Button>
+          <Button size="small" variant="contained" onClick={() => again()}>{t('Run again')}</Button>
         </Says>
       )}
       {phase === 'stopped' && (
         <Says icon={BlockOutlined} title={t('Stopped')} small={place === 'block'}>
-          <Button size="small" variant="contained" onClick={() => again()}>{t('Run it again')}</Button>
+          <Button size="small" variant="contained" onClick={() => again()}>{t('Run again')}</Button>
         </Says>
       )}
     </Box>
@@ -95,7 +95,7 @@ export function Says({ icon, title, text, where, onGo, over, small, children }) 
       <Typography variant="subtitle1" component="p" sx={{ fontWeight: 600 }}>{title}</Typography>
       {text && <Typography variant="body2" color="textSecondary" sx={{ maxWidth: 360, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: small ? 2 : 8, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{text}</Typography>}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 1, mt: small ? 0 : 1 }}>
-        {where && onGo && <Button size="small" variant="contained" onClick={() => onGo(where)}>{t('Show me where')}</Button>}
+        {where && onGo && <Button size="small" variant="contained" onClick={() => onGo(where)}>{t('Go to error')}</Button>}
         {children}
       </Box>
     </Box>
@@ -114,7 +114,7 @@ function Waiting({ of: { player, project }, onGo }) {
   const words = (
     <Box component="span" sx={{ display: 'block', minWidth: 0, textAlign: 'left' }}>
       <Typography variant="body2" component="span" sx={{ display: 'block', fontWeight: 600, fontSize: '0.8125rem' }}>
-        {waiting ? t('Waiting for the code to be right') : t("The newest one didn't start")}
+        {waiting ? t('Code has errors') : t("Latest version didn't start")}
       </Typography>
       <Typography variant="caption" color="textSecondary" component="span" sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>
         {at && <Box component="span" sx={{ color: where ? 'primary.main' : undefined }}>{at.file}:{at.line}</Box>}

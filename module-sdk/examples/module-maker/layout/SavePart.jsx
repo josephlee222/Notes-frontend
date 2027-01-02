@@ -52,12 +52,12 @@ function SavePart({ open, close, part: wanted, code }) {
     setBusy(true);
     try {
       const back = await savePart(taken.own, { name: name.trim(), icon, from: key, part: taken.name }, over?.id);
-      const undo = () => back().catch((e) => snack(trouble(e, t("Couldn't restore it. Try again."))));
-      snack(t('“{name}” is in “Yours”', { name: name.trim() }), over ? { undo } : {});
+      const undo = () => back().catch((e) => snack(trouble(e, t("Couldn't restore. Try again."))));
+      snack(t('“{name}” saved to “My components”', { name: name.trim() }), over ? { undo } : {});
       close(true);
     } catch (e) {
       setBusy(false);
-      snack(trouble(e, t("Couldn't save that. Try again.")));
+      snack(trouble(e, t("Couldn't save. Try again.")));
     }
   }
   const choose = async () => {
@@ -69,28 +69,28 @@ function SavePart({ open, close, part: wanted, code }) {
     setOptions({ screens: true, start: true, also: undefined });
   };
   const notes = [
-    taken.unread.length && t("This screen's code has a mistake. Only the look is saved."),
-    taken.wider && t('It needs “{list}”, so the whole list is saved.', { list: taken.wider }),
-    taken.needs === 'given' && t('Only for a screen that a list opens.'),
-    taken.needs === 'note' && t("Only for a note's panel or menu."),
-    taken.brings.styles && t("Styles aren't saved."),
+    taken.unread.length && t('Error in the screen code. Only the layout is saved.'),
+    taken.wider && t('Requires “{list}”. The whole list is saved.', { list: taken.wider }),
+    taken.needs === 'given' && t('Only works on screens opened from a list.'),
+    taken.needs === 'note' && t('Only works in a side panel or note menu.'),
+    taken.brings.styles && t("CSS files aren't saved."),
   ].filter(Boolean);
 
   return (
     <Sheet
       open={open}
       onClose={() => close()}
-      title={t('Save part')}
+      title={t('Save component')}
       width={520}
       actions={
         <>
           <Button color="inherit" onClick={() => close()}>{t('Cancel')}</Button>
-          <Button variant="contained" disabled={!fine} loading={busy} onClick={save}>{over ? t('Replace it') : t('Save')}</Button>
+          <Button variant="contained" disabled={!fine} loading={busy} onClick={save}>{over ? t('Replace') : t('Save')}</Button>
         </>
       }
     >
       <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
-        <ButtonBase aria-label={t('Choose an icon')} title={t('Choose an icon')} onClick={choose} sx={{ borderRadius: '14px', flex: 'none', mt: '24px', position: 'relative' }}>
+        <ButtonBase aria-label={t('Choose icon')} title={t('Choose icon')} onClick={choose} sx={{ borderRadius: '14px', flex: 'none', mt: '24px', position: 'relative' }}>
           <Tile color={project.color} icon={icon || iconOfPart(part)} size={48} />
           <Box aria-hidden sx={{ position: 'absolute', right: -6, bottom: -6, width: 22, height: 22, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: 'background.paper', color: 'text.secondary', border: 1, borderColor: 'divider' }}>
             <EditOutlined sx={{ fontSize: 13 }} />
@@ -100,7 +100,7 @@ function SavePart({ open, close, part: wanted, code }) {
           label={t('Name')}
           value={name}
           onChange={setTyped}
-          note={over && !busy && t('Replaces the one with this name.')}
+          note={over && !busy && t('Replaces the component with this name')}
           autoFocus={wide} // (On a phone the keyboard would be over half of the sheet before anyone has seen it.)
           onFocus={(e) => {
             if (untouched.current) e.target.select();
@@ -117,14 +117,14 @@ function SavePart({ open, close, part: wanted, code }) {
       </Box>
       <Box sx={{ mt: 2 }}><Still key={taken.name} {...{ project, screen, part }} /></Box>
 
-      <GroupName sx={{ mt: 2.5, mb: 0.5 }}>{t('Saved with it')}</GroupName>
+      <GroupName sx={{ mt: 2.5, mb: 0.5 }}>{t('Included')}</GroupName>
       <Rows>
         {goesAlong(project, part, { all, now: taken, options }).map((row) => <Goes key={row.id} {...row} onChange={(on) => setOptions({ ...options, [row.id]: on })} />)}
       </Rows>
 
       {taken.also.length > 0 && (
-        <Box role="group" aria-label={t('Also on this screen')}>
-          <GroupName sx={{ mt: 2, mb: 0.5 }}>{t('Also on this screen')}</GroupName>
+        <Box role="group" aria-label={t('Other screen actions')}>
+          <GroupName sx={{ mt: 2, mb: 0.5 }}>{t('Other screen actions')}</GroupName>
           {taken.also.map(({ id, block, on }) => (
             <Box key={id} component="label" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minHeight: 44, ml: -1.25, cursor: 'pointer' }}>
               <Checkbox checked={isTaken(id, on)} onChange={(e) => setOptions({ ...options, also: taken.also.filter((one) => (one.id === id ? e.target.checked : isTaken(one.id, one.on))).map((one) => one.id) })} />
@@ -136,7 +136,7 @@ function SavePart({ open, close, part: wanted, code }) {
 
       {taken.stays.length > 0 && (
         <Note>
-          {t("It also uses {parts}, which isn't saved.", { parts: commas(taken.stays.map((one) => t('“{words}”', { words: titleFor(findPart(project, one)?.part || { type: 'button', props: {} }) }))) })}
+          {t('Used but not included: {parts}', { parts: commas(taken.stays.map((one) => t('“{words}”', { words: titleFor(findPart(project, one)?.part || { type: 'button', props: {} }) }))) })}
           {taken.around && <Button size="small" color="inherit" onClick={instead} sx={{ display: 'flex', mt: 0.5, ml: -0.75 }}>{t('Save “{part}” instead', { part: titleFor(findPart(project, taken.around).part) })}</Button>}
         </Note>
       )}

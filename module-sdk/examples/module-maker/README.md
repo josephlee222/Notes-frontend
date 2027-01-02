@@ -1,6 +1,6 @@
 # Module maker
 
-A module that makes modules. People lay out screens, say what happens with blocks or with code, translate, try it beside their work, and pack a zip that the
+A module that makes modules. People lay out screens, add actions with blocks or code, translate, preview beside their work, and export a package that the
 app installs. It is a full size example for the React half of [the kit](../../README.md#the-kit), and the only one that uses `packages.offer()`, `packages.asked()` and the [gallery](../../README.md#sharing-with-others).
 
 ```sh
@@ -18,6 +18,9 @@ project ──► model/generate.js ──► files of a module ──► pack/b
    │              └ blocks/generate.js    └──► preview/player.js ──► a frame that runs them
 home, layout, blocks, code, words, details
 ```
+
+The code has names of its own for what people see under another: a part is a *component*, data is a *variable*, things are *records*, a sum is a *formula*, words are
+*translations*, packing is *exporting*, and own parts are *My components*. What people write in code stays as it was: `part('add')`, `data.glasses`.
 
 - **A project** is one plain object that is never changed in place ([`model/project.js`](model/project.js) says what is in it). All changes are functions there: they
   take a project and give a new one. So undo is going back to an earlier one, and each view only draws what is different.
@@ -49,13 +52,13 @@ home, layout, blocks, code, words, details
   note that is changed is brought into a second made-up server which holds only such notes, and the lists of the app are put right by what is in there, so to the module all of it looks as if it had been
   saved. `preview/realNotes.test.js` compares that with a server which really changes its notes, and the one behind byte for byte. The permissions are optional ones of the maker, asked for when somebody
   chooses it (`preview/ownNotes.js`). Code from elsewhere isn't given them: `canReadNotes()` below says when, and `store.useMine()` refuses on its own, too.
-- **Watching it run**: with "See it run" switched on, `code/marks.js` puts a call (`__at(12)`, `__saw(13, …)`) before each statement of the screens and files when they are made ready for the frame, and
+- **Watching it run**: with "Trace" switched on, `code/marks.js` puts a call (`__at(12)`, `__saw(13, …)`) before each statement of the screens and files when they are made ready for the frame, and
   never into a package. `standalone/watch.js` counts them there and sends at most every 50 ms what ran, so an endless loop costs no more than any other. `preview/trace.js` makes of it what people see: events
   with their steps (`preview/Steps.jsx`), and what lights up in the blocks (`blocks/editor/lights.js`) and in the lines of code (`code/runs.js`), one after the other. Which block a line comes from is what
-  `codeOf()` says. The tab "Data" works without marks: `standalone/watch.js` hands out `kit.data` and sets it, so a change by hand goes the way of any other. All of this is fetched when it is first used.
+  `codeOf()` says. The tab "Variables" works without marks: `standalone/watch.js` hands out `kit.data` and sets it, so a change by hand goes the way of any other. All of this is fetched when it is first used.
 - **Where it came from**: what is in a project and wasn't made here is in its `from` (`model/from.js`). Code from somebody else could pass on what it reads, so
   `canReadNotes()` says whether a project may ever see somebody's real notes. Blocks can't do that, and `blocks/fields.test.js` holds it: no field of any block becomes code.
-- **From others here** is the gallery of the app, with the kinds `module` and `part`: the content is a project, packed as it is saved (`state/packed.js`), and the card has its icon, colour and places. A part is one
+- **The gallery** is the one of the app, with the kinds `module` and `part`: the content is a project, packed as it is saved (`state/packed.js`), and the card has its icon, colour and places. A part is one
   of one's own parts. `gallery/opened.js` makes a project of what came, or says why it can't (a newer maker, broken): nothing of it is trusted. `gallery/LookPage.jsx` runs it in the preview with made-up notes
   only, in a store of its own, and not by itself when it held up the page the last time (`gallery/looking.js`), so that it can be reported. `gallery/take.js` makes the copy, with `from` and an id of its own.
 - **Sharing**: `gallery/share.js` makes what goes out. `gallery/inside.js` finds what may be private in a project (keys, e-mail addresses, websites, pictures, what the data starts with) and leaves out what
@@ -112,6 +115,6 @@ Blockly, CodeMirror, the guide, the icons and the preview are only fetched when 
 - **A method of the SDK**: an entry in `guide/data/`, and `guide.test.js` fails until every export of the SDK, the kit and `made/kit.js` has one. Then the preview's answer in `preview/host.js`.
 - **A template**: a file in `templates/` with its texts in all languages, and a line in `templates/index.js`. `templates.test.js` packs each one in each language.
 - **Something in the gallery of the preview**: a line in `gallery.samples.js`, with a small project of `gallery/small.samples.js` if no template does. `gallery.samples.test.js` looks whether it works.
-- **A text**: short and simple, in every language: as few words as possible, no hint that nobody would miss. The English one is the key in `texts-<language>.js`. What an AI app is told about a part stays as it is
+- **A text**: by the rules in [`src/i18n/README.md`](../../../src/i18n/README.md#what-a-text-says), with the terms of [`src/i18n/GLOSSARY.md`](../../../src/i18n/GLOSSARY.md#the-module-maker). The English one is the key in `texts-<language>.js`. What an AI app is told about a part stays as it is
   tested: when that text of the catalogue gets shorter, the longer one goes into `LONGER` of `describe/briefs.js`.
 - **A language**: `texts-<language>.js` and `guide/texts-<language>.js`, then `LANGUAGES` in `model/names.js` and how texts are in it in `words/exchange.js`. The tests find what has no translation.

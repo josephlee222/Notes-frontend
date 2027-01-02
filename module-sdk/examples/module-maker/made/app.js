@@ -380,7 +380,7 @@ function startUnseen() {
 function showWaiting(error = problems.storage) {
   const again = () => (showWaiting(null), readAgain());
   const spinner = () => el('div', { class: 'spinner loading', role: 'progressbar', 'aria-label': own('Loading') });
-  root.replaceChildren(error ? el('div', { class: 'message unread', role: 'status' }, el('p', null, trouble(error, own("Couldn't load this. Try again."))), button(own('Try again'), { onclick: again })) : spinner());
+  root.replaceChildren(error ? el('div', { class: 'message unread', role: 'status' }, el('p', null, trouble(error, own("Couldn't load. Try again."))), button(own('Try again'), { onclick: again })) : spinner());
   // (Nobody would see what a menu action is waiting for.)
   if (error && slot === 'note_action') fitHeight();
 }

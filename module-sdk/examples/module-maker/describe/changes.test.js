@@ -49,12 +49,12 @@ describe('what is different', () => {
     });
     const found = changesOf(project, now);
     expect(found.map(({ file, title, what, plus, minus }) => [file, title, what, plus, minus])).toEqual([
-      ['module.json', 'Details · Data', 'changed', 2, 1], ['main.js', 'Books · Logic', 'changed', 1, 1], ['book.json', 'Book · Layout', 'new', 7, 0], ['book.js', 'Book · Logic', 'new', 1, 0],
+      ['module.json', 'Details · Variables', 'changed', 2, 1], ['main.js', 'Books · Logic', 'changed', 1, 1], ['book.json', 'Book · Layout', 'new', 7, 0], ['book.js', 'Book · Logic', 'new', 1, 0],
     ]);
     expect(found[1].lines.filter(({ sign }) => sign !== ' ')).toEqual([{ sign: '-', text: "  reset('draft');" }, { sign: '+', text: "  data.draft = '';" }]);
-    expect(found[2].parts).toEqual({ new: ['Text “{given.title}”', 'Button in the app bar “Delete”'], changed: [], gone: [] });
+    expect(found[2].parts).toEqual({ new: ['Text “{given.title}”', 'App bar button “Delete”'], changed: [], gone: [] });
     // (The other way round they go.)
-    expect(changesOf(now, project).map(({ file, title, what, plus }) => [file, title, what, plus])).toEqual([['module.json', 'Details · Data', 'changed', 1], ['main.js', 'Books · Logic', 'changed', 1], ['book.json', 'Book · Layout', 'gone', 0], ['book.js', 'Book · Logic', 'gone', 0]]);
+    expect(changesOf(now, project).map(({ file, title, what, plus }) => [file, title, what, plus])).toEqual([['module.json', 'Details · Variables', 'changed', 1], ['main.js', 'Books · Logic', 'changed', 1], ['book.json', 'Book · Layout', 'gone', 0], ['book.js', 'Book · Logic', 'gone', 0]]);
   });
   it('says which data and fields come and go, and Data only where it is about that', () => {
     const was = made([PARTS[0]], '').project;
@@ -64,12 +64,12 @@ describe('what is different', () => {
     expect(changed({ icon: 'Star' })[0].parts).toBeUndefined();
     const { draft: _, books, goal } = head.data;
     const data = { books: { ...books, fields: { title: 'text', finished: 'yesno' } }, goal: { ...goal, start: 9 }, week: { kind: 'list' } };
-    expect(changed({ data })).toMatchObject([{ title: 'Details · Data', parts: { new: ['books (finished)', 'week'], changed: ['goal'], gone: ['books (done)', 'draft'] } }]);
+    expect(changed({ data })).toMatchObject([{ title: 'Details · Variables', parts: { new: ['books (finished)', 'week'], changed: ['goal'], gone: ['books (done)', 'draft'] } }]);
   });
   it('is said of the translations of the texts that there are', () => {
     const ja = setWord(setWord({ ...project, languages: ['en', 'ja'] }, 'ja', 'Add', '足す'), 'ja', 'Old', '古い');
     const now = projectFrom({ 'words.json': '{ "ja": { "Add": "追加", "Books": "本" } }' }, { base: ja, icons: ICONS }).project;
-    expect(changesOf(ja, now)).toMatchObject([{ file: 'words.json', title: 'Words', what: 'changed', plus: 2, minus: 1, lines: [{ sign: '+', text: 'Japanese: "Books": "本"' }, { sign: '-', text: 'Japanese: "Add": "足す"' }, { sign: '+', text: 'Japanese: "Add": "追加"' }] }]);
+    expect(changesOf(ja, now)).toMatchObject([{ file: 'words.json', title: 'Translations', what: 'changed', plus: 2, minus: 1, lines: [{ sign: '+', text: 'Japanese: "Books": "本"' }, { sign: '-', text: 'Japanese: "Add": "足す"' }, { sign: '+', text: 'Japanese: "Add": "追加"' }] }]);
   });
   it('stays short where very much is', () => {
     const many = Array.from({ length: 1500 }, (_, i) => `// ${i}`).join('\n');

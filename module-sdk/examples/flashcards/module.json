@@ -6,13 +6,13 @@
     "zh-Hans": "抽认卡",
     "zh-Hant": "字卡"
   },
-  "version": "2.2.0",
+  "version": "2.2.1",
   "hostApi": 2,
-  "summary": "Study cards written in your notes, each one asked again just before you would forget it",
+  "summary": "Study flashcards in your notes with spaced repetition",
   "summary_localized": {
-    "ja": "ノートに書いたカードを、忘れそうになる直前にもう一度出題します",
-    "zh-Hans": "写在笔记里的学习卡片，每张都会在你快要忘记之前再问一次",
-    "zh-Hant": "寫在筆記裡的學習字卡，每張都會在你快要忘記之前再問一次"
+    "ja": "ノートのカードを間隔反復で学習",
+    "zh-Hans": "用间隔重复学习笔记中的卡片",
+    "zh-Hant": "以間隔重複學習筆記中的字卡"
   },
   "icon": "icon.svg",
   "entry": "index.html",

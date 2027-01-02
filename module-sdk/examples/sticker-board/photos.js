@@ -61,8 +61,8 @@ export function createPhotos({ place, board, onState }) {
       }
     }
     const said = [];
-    if (pictures.length > AT_ONCE) said.push(t('At most {n} pictures can be added at once.', { n: AT_ONCE }));
-    if (wrong) said.push(files.length === 1 ? t('This file is not a picture that can be used here.') : tn(wrong, "{n} file wasn't added: it is not a picture that can be used here.", "{n} files weren't added: they are not pictures that can be used here."));
+    if (pictures.length > AT_ONCE) said.push(t('Maximum {n} photos at once.', { n: AT_ONCE }));
+    if (wrong) said.push(files.length === 1 ? t('Unsupported image format') : tn(wrong, '{n} file not added: unsupported format.', '{n} files not added: unsupported format.'));
     if (said.length) snack(said.join(' '));
   }
 
@@ -83,7 +83,7 @@ export function createPhotos({ place, board, onState }) {
         waiting.delete(from);
         became.set(from, null);
         for (const b of it.boards) b.drop(is);
-        snack(trouble(e, t('The photo could not be added.')));
+        snack(trouble(e, t("Couldn't add photo")));
       } else {
         it.timer = setTimeout(() => upload(from), RETRY[Math.min(it.tries++, RETRY.length - 1)]);
       }
@@ -151,7 +151,7 @@ export function createPhotos({ place, board, onState }) {
         } catch (e) {
           // (One that this app doesn't know may be another device's.)
           const lasting = LASTING.includes(e.code);
-          if (lasting) snack(trouble(e, t('The photo could not be added.')));
+          if (lasting) snack(trouble(e, t("Couldn't add photo")));
           if (lasting || !(Date.now() - at < DAY)) late.delete(id);
         }
       };

@@ -19,8 +19,8 @@ import { DUR, EASE, transition } from '../motion';
 import { useLoad } from '../useReset';
 import { FILTERS, groupCalls, isProblem, methodWord, outcomeWord, weekSummary, when } from './activity';
 
-const FILTER_WORDS = { all: msg('All'), changes: msg('Changes'), problems: msg('Problems') };
-const problemCount = (n) => tn(n, '{n} problem', '{n} problems');
+const FILTER_WORDS = { all: msg('All'), changes: msg('Changes'), problems: msg('Issues') };
+const problemCount = (n) => tn(n, '{n} issue', '{n} issues');
 
 const rowsIn = {
   '@keyframes activityIn': { from: { opacity: 0, transform: 'translateY(6px)' }, to: { opacity: 1, transform: 'none' } },
@@ -48,11 +48,11 @@ function Row({ row }) {
           )}
         </Typography>
         <Typography variant="caption" component="div" color={bad ? 'error' : 'textSecondary'} sx={{ overflowWrap: 'anywhere' }}>
-          {why || (row.user ? t('For {name}', { name: row.user }) : t('For a removed account'))}
+          {why || (row.user ? t('User: {name}', { name: row.user }) : t('Deleted user'))}
           {why && (
             <Box component="span" sx={{ color: 'text.secondary' }}>
               {' '}
-              · {row.user || t('removed account')}
+              · {row.user || t('Deleted user')}
             </Box>
           )}
         </Typography>
@@ -120,8 +120,8 @@ export default function ModuleActivity({ open, onClose, module }) {
       {data && !calls.length && (
         <Stack sx={{ alignItems: 'center', textAlign: 'center', color: 'text.secondary', pt: 6, gap: 1, ...rowsIn }}>
           <HistoryToggleOffRounded sx={{ fontSize: 48 }} />
-          <Typography sx={{ color: 'text.primary', fontWeight: 600 }}>{t('No calls yet')}</Typography>
-          <Typography variant="body2">{t('What {name} reads and changes for people is listed here once someone uses it.', { name: module?.name || '' })}</Typography>
+          <Typography sx={{ color: 'text.primary', fontWeight: 600 }}>{t('No calls')}</Typography>
+          <Typography variant="body2">{t('What {name} reads and changes appears here.', { name: module?.name || '' })}</Typography>
         </Stack>
       )}
       {data && calls.length > 0 && (
@@ -130,7 +130,7 @@ export default function ModuleActivity({ open, onClose, module }) {
             <Typography variant="subtitle2">{t('Last 7 days')}</Typography>
             <Typography variant="body2">
               {week.total
-                ? [tn(week.total, '{n} call', '{n} calls'), tn(week.writes, '{n} change', '{n} changes'), week.problems ? problemCount(week.problems) : t('no problems')].join(' · ')
+                ? [tn(week.total, '{n} call', '{n} calls'), tn(week.writes, '{n} change', '{n} changes'), week.problems ? problemCount(week.problems) : t('no issues')].join(' · ')
                 : t('No calls')}
             </Typography>
             {week.methods.length > 0 && (
@@ -160,7 +160,7 @@ export default function ModuleActivity({ open, onClose, module }) {
               </Box>
             )}
           </Box>
-          <Stack direction="row" spacing={1} role="group" aria-label={t('Show', { ctx: 'filter' })} sx={{ mt: 2.5 }}>
+          <Stack direction="row" spacing={1} role="group" aria-label={t('Filter')} sx={{ mt: 2.5 }}>
             {Object.keys(FILTERS).map((k) => (
               <Chip
                 key={k}
@@ -189,7 +189,7 @@ export default function ModuleActivity({ open, onClose, module }) {
             ))}
           </Box>
           <Typography variant="caption" color="textSecondary" component="p" sx={{ mt: 2 }}>
-            {sentences(calls.length >= 200 && t('The newest 200 calls.'), t("Calls are kept for {days} days. Note titles and text aren't logged.", { days: num(data.kept_days || 90) }))}
+            {sentences(calls.length >= 200 && t('Latest 200 calls shown.'), t("Calls are kept for {days} days. Note titles and text aren't logged.", { days: num(data.kept_days || 90) }))}
           </Typography>
         </Box>
       )}

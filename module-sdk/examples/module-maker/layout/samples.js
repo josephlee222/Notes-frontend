@@ -35,5 +35,5 @@ const startsOf = (project, items) => {
   const start = project.data[String(items).trim()]?.start;
   return Array.isArray(start) && start.length ? start : null;
 };
-export const sampleNote = () => ({ id: 'sample', title: t('A note'), content: t('How it begins'), excerpt: t('How it begins'), tags: [], pinned: false, updated_at: '2026-12-30T08:00:00Z' });
-export const sampleNotes = (many = 3) => [1, 2, 3].slice(0, Math.max(1, Math.min(many, 3))).map((n) => ({ ...sampleNote(), id: `sample ${n}`, title: `${t('A note')} ${n}` }));
+export const sampleNote = () => ({ id: 'sample', title: t('Sample note'), content: t('Sample text'), excerpt: t('Sample text'), tags: [], pinned: false, updated_at: '2026-12-30T08:00:00Z' });
+export const sampleNotes = (many = 3) => [1, 2, 3].slice(0, Math.max(1, Math.min(many, 3))).map((n) => ({ ...sampleNote(), id: `sample ${n}`, title: `${t('Sample note')} ${n}` }));

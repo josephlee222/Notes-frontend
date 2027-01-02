@@ -7,13 +7,13 @@ import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import { dayOf, dayText, Empty, Icon, Load, snack, t, timeText, trouble, useLoad } from 'notes-kit/react';
 import { keepVersion, openVersion, versionsOf } from '../state/store.js';
 import { useProject } from '../state/useProject.jsx';
-import { Sheet, Tag } from '../ui/controls.jsx';
+import { Sheet } from '../ui/controls.jsx';
 
 const when = (at) => `${dayText(dayOf(new Date(at)))} ${timeText(at)}`;
 /** What it is of (keepVersion in state/store.js, and where it is called: `other …` is from another device, `before …` from here). */
 function kindOf({ key, packed }) {
-  if (packed) return { icon: Inventory2Outlined, text: t('Packed') };
-  return / ?other /.test(key.split(':')[2] || '') ? { icon: DevicesOutlined, text: t('From another device') } : { icon: HistoryOutlined, text: t('Before you opened an earlier one') };
+  if (packed) return { icon: Inventory2Outlined, text: t('Exported') };
+  return / ?other /.test(key.split(':')[2] || '') ? { icon: DevicesOutlined, text: t('From another device') } : { icon: HistoryOutlined, text: t('Automatic backup') };
 }
 
 export function VersionsSheet({ open, close }) {
@@ -33,32 +33,30 @@ export function VersionsSheet({ open, close }) {
         replace(then);
       }
       close();
-      snack(same ? t('Nothing is different in this version') : t('Version {version} is open', { version: version.version }), same ? {} : { undo: () => replace(now) });
+      snack(same ? t('Same as current version') : t('Version {version} restored', { version: version.version }), same ? {} : { undo: () => replace(now) });
     } catch (e) {
       setOpening(null);
-      snack(trouble(e, t("Couldn't open it. Try again.")));
+      snack(trouble(e, t("Couldn't restore. Try again.")));
     }
   }
 
   return (
-    <Sheet open={open} onClose={() => close()} title={t('Earlier versions')} width={520}>
+    <Sheet open={open} onClose={() => close()} title={t('Version history')} width={520}>
       <Load
         from={versions}
-        empty={<Empty icon={HistoryOutlined} title={t('None yet')}>{t('Each packed version is kept here.')}</Empty>}
+        empty={<Empty icon={HistoryOutlined} title={t('No versions')}>{t('Exported versions appear here.')}</Empty>}
       >
         <Typography variant="body2" color="textSecondary" sx={{ mb: 1.5 }}>
-          {t('The last five are kept. Opening one loses nothing.')}
+          {t('The last 5 exports are kept. Restoring saves the current version first.')}
         </Typography>
         <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-          <Row icon={project.icon?.d} version={project.version} note={t('What is open')}>
-            <Tag sx={{ bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText' }}>{t('Now')}</Tag>
-          </Row>
+          <Row icon={project.icon?.d} version={project.version} note={t('Current version')} />
           {versions.data?.map((version) => {
             const kind = kindOf(version);
             return (
               <Row key={version.key} icon={kind.icon} version={version.version} note={`${when(version.at)} · ${kind.text}`}>
-                <Button variant="outlined" size="small" disabled={!!opening} loading={opening === version.key} onClick={() => bring(version)} aria-label={t('Open version {version} of {when}', { version: version.version, when: when(version.at) })} sx={{ flex: 'none', minHeight: { xs: 40, sm: 32 } }}>
-                  {t('Open')}
+                <Button variant="outlined" size="small" disabled={!!opening} loading={opening === version.key} onClick={() => bring(version)} aria-label={t('Restore version {version} from {when}', { version: version.version, when: when(version.at) })} sx={{ flex: 'none', minHeight: { xs: 40, sm: 32 } }}>
+                  {t('Restore')}
                 </Button>
               </Row>
             );

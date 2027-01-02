@@ -43,10 +43,10 @@ function menuOf(block) {
   return [
     { label: t('Duplicate'), icon: LibraryAddOutlined, onPick: () => world.twin(block) },
     { label: t('Copy'), icon: ContentCopyOutlined, onPick: () => clipboard.copy(block) },
-    words && { label: t('Write in a window…'), icon: EditNoteOutlined, onPick: () => world.write(words) },
-    { label: comment === null ? t('Write a comment') : t('Change the comment'), icon: ModeCommentOutlined, onPick: () => world.comment(block) },
-    !block.outputConnection && { label: isOff ? t('Switch on again') : t('Switch off'), icon: isOff ? ToggleOnOutlined : ToggleOffOutlined, onPick: () => together(() => block.setDisabledReason(!isOff, OFF)) },
-    blockOf(block.type)?.guide && { label: t('What is this?'), icon: HelpOutlineOutlined, onPick: () => world.guide(blockOf(block.type).guide) },
+    words && { label: t('Edit text…'), icon: EditNoteOutlined, onPick: () => world.write(words) },
+    { label: comment === null ? t('Add comment') : t('Edit comment'), icon: ModeCommentOutlined, onPick: () => world.comment(block) },
+    !block.outputConnection && { label: isOff ? t('Enable') : t('Disable'), icon: isOff ? ToggleOnOutlined : ToggleOffOutlined, onPick: () => together(() => block.setDisabledReason(!isOff, OFF)) },
+    blockOf(block.type)?.guide && { label: t('Help'), icon: HelpOutlineOutlined, onPick: () => world.guide(blockOf(block.type).guide) },
     { divider: true },
     { label: many > 1 ? tn(many, 'Delete {n} block', 'Delete {n} blocks') : t('Delete'), icon: DeleteOutlined, danger: true, onPick: () => removeBlock(block) },
   ];
@@ -59,7 +59,7 @@ BlockSvg.prototype.showContextMenu = function showContextMenu(e) {
   if (real) return real.showContextMenu(e);
   Blockly.Tooltip.hide();
   holding(e);
-  return openMenu(whereOf(e, () => this.getSvgRoot()), menuOf(this), { label: t('What to do with the block') });
+  return openMenu(whereOf(e, () => this.getSvgRoot()), menuOf(this), { label: t('Block actions') });
 };
 WorkspaceSvg.prototype.showContextMenu = function showContextMenu(e) {
   const world = worldOf(this);
@@ -72,10 +72,10 @@ WorkspaceSvg.prototype.showContextMenu = function showContextMenu(e) {
     whereOf(e, () => this.getInjectionDiv()),
     [
       { label: t('Paste'), icon: ContentPasteOutlined, disabled: !copied, onPick: () => world.paste(copied, at) },
-      { label: t('Tidy up'), icon: ViewAgendaOutlined, disabled: !some, onPick: () => together(() => world.tidy()) },
-      { label: t('Show all blocks'), icon: FitScreenOutlined, disabled: !some, onPick: () => world.fit() },
+      { label: t('Arrange blocks'), icon: ViewAgendaOutlined, disabled: !some, onPick: () => together(() => world.tidy()) },
+      { label: t('Zoom to fit'), icon: FitScreenOutlined, disabled: !some, onPick: () => world.fit() },
     ],
-    { label: t('What to do here') },
+    { label: t('Workspace actions') },
   );
 };
 

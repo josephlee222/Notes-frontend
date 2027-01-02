@@ -21,7 +21,7 @@ export function WhichNote({ open, close, server }) {
   }, [typed]);
   const found = useLoad(() => server.search(words), [words]);
   return (
-    <Sheet open={open} onClose={() => close()} title={t('Which note?')} width={480} flush>
+    <Sheet open={open} onClose={() => close()} title={t('Choose note')} width={480} flush>
       <Box sx={{ display: 'flex', flexDirection: 'column', height: wide ? 'min(520px, calc(100vh - 140px))' : 'calc(88dvh - 92px)' }}>
         <Box sx={{ px: 3, pb: 1, flex: 'none' }}>
           <TextInput
@@ -41,7 +41,7 @@ export function WhichNote({ open, close, server }) {
           />
         </Box>
         <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', px: 1.5, pb: 2 }}>
-          <Load from={found} empty={<Typography role="status" color="textSecondary" sx={{ px: 1.5, pt: 2 }}>{words ? t('Nothing found for “{query}”', { query: words }) : t('No notes yet.')}</Typography>}>
+          <Load from={found} empty={<Typography role="status" color="textSecondary" sx={{ px: 1.5, pt: 2 }}>{words ? t('No results for “{query}”', { query: words }) : t('No notes')}</Typography>}>
             {({ data }) => data.map((note) => <Row key={note.id} note={note} now={note.id === server.beside?.id} onPick={() => close(note.id)} />)}
           </Load>
         </Box>

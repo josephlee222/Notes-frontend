@@ -18,8 +18,8 @@ export const newField = (kind = 'text', text = '') => ({ key: `f${++made}`, text
 export function fieldName(field, all, strict = false, hidden = []) {
   const others = all.filter((f) => f !== field).map((f) => nameOf(f.text).name);
   const { name, wrong } = nameOf(field.text, others);
-  if (name === 'id') return { name, wrong: t('“id” is taken.') };
-  return { name, wrong: wrong || (strict && !name ? t('Give it a name') : hidden.includes(name) ? t('This list uses data with this name') : '') };
+  if (name === 'id') return { name, wrong: t('“id” is reserved') };
+  return { name, wrong: wrong || (strict && !name ? t('Enter a name') : hidden.includes(name) ? t('Conflicts with a variable in this list') : '') };
 }
 
 /** fields: [{ key, text, kind, was? }]; hidden: see hiddenNames(). */
@@ -37,7 +37,7 @@ export function ThingFields({ fields, onChange, strict, hidden }) {
     requestAnimationFrame(() => [...list.querySelectorAll('input[data-name]')].at(-1)?.focus());
   };
   return (
-    <Labelled label={t('Each thing has')} help={t('Such as the title and pages of a book.')}>
+    <Labelled label={t('Fields')} help={t('e.g. title and pages of a book')}>
       <Box data-fields sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
         {fields.map((field, i) => {
           const { name, wrong } = fieldName(field, fields, strict, hidden);
@@ -64,7 +64,7 @@ export function ThingFields({ fields, onChange, strict, hidden }) {
                   size="small"
                   value={field.kind}
                   onChange={(e) => set(field, { kind: e.target.value })}
-                  aria-label={t('Kind of field {n}', { n: i + 1 })}
+                  aria-label={t('Data type of field {n}', { n: i + 1 })}
                   renderValue={(kind) => <KindName kind={kind} />}
                   sx={{ ...box, width: { xs: 148, sm: 168 }, flex: 'none', minHeight: 44, fontSize: '0.875rem' }}
                 >
@@ -76,7 +76,7 @@ export function ThingFields({ fields, onChange, strict, hidden }) {
                 </Select>
                 <IconButton
                   size="small"
-                  aria-label={t('More about {name}', { name: field.text || t('this field') })}
+                  aria-label={t('Options for {name}', { name: field.text || t('this field') })}
                   aria-haspopup="menu"
                   onClick={(e) =>
                     openMenu(e, [
@@ -98,7 +98,7 @@ export function ThingFields({ fields, onChange, strict, hidden }) {
           );
         })}
         <Button size="small" startIcon={<AddRounded />} onClick={add} sx={{ alignSelf: 'flex-start', ml: -2 }}>
-          {t('Add a field')}
+          {t('Add field')}
         </Button>
       </Box>
     </Labelled>

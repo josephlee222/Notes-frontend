@@ -36,7 +36,7 @@ export default function Login({ reason }) {
     e.preventDefault();
     setError('');
     if (mode === 'register' && form.password !== form.confirm) {
-      setError(t('Passwords do not match'));
+      setError(t("Passwords don't match"));
       return;
     }
     setBusy(true);
@@ -45,7 +45,7 @@ export default function Login({ reason }) {
       else await register(form.username.trim(), form.password, form.display_name.trim() || undefined);
       typed = EMPTY;
     } catch (err) {
-      if (err !== NOT_NOW) setError(err.status === 0 ? t('You are offline. Connect to the internet to sign in.') : err.message);
+      if (err !== NOT_NOW) setError(err.status === 0 ? t('Internet connection required') : err.message);
     } finally {
       setBusy(false);
     }
@@ -88,7 +88,7 @@ export default function Login({ reason }) {
           <Stack spacing={2}>
             {error && <Alert severity="error">{error}</Alert>}
             {!error && expired && mode === 'login' && (
-              <Alert severity="info">{t('You were signed out, for example after a password change on another device. Sign in again; notes on this device are kept.')}</Alert>
+              <Alert severity="info">{t("You've been signed out. Sign in again. Notes on this device are kept.")}</Alert>
             )}
             <TextField label={t('Username')} value={form.username} onChange={set('username')} autoComplete="username" required autoFocus />
             {mode === 'register' && (

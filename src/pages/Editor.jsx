@@ -188,8 +188,8 @@ function lockEnds({ names, count, link }) {
   }
   if (!count) return t('Locking removes the public link.');
   return link
-    ? tn(count, "Locking removes the {n} person it's shared with and the public link.", "Locking removes the {n} people it's shared with and the public link.")
-    : tn(count, "Locking removes the {n} person it's shared with.", "Locking removes the {n} people it's shared with.");
+    ? tn(count, 'Locking removes {n} collaborator and the public link.', 'Locking removes {n} collaborators and the public link.')
+    : tn(count, 'Locking removes {n} collaborator.', 'Locking removes {n} collaborators.');
 }
 
 export default function Editor() {
@@ -206,7 +206,7 @@ export default function Editor() {
   const onCopy = (copy, from, open) => {
     const title = from.title || t('Untitled');
     const go = (opts) => nav(`/note/${copy}${pane ? location.search : ''}`, opts);
-    toast(t("You can't edit “{title}” any more. What you wrote is in a copy of your own.", { title }), open ? undefined : { label: t('Open'), onClick: () => go() });
+    toast(t('You can no longer edit “{title}”. Your changes are saved in a copy.', { title }), open ? undefined : { label: t('Open'), onClick: () => go() });
     if (!open) return;
     const el = textRef.current;
     const caret = richEd()?.hasFocus() ? richEd().selection() : el && el === document.activeElement ? [el.selectionStart, el.selectionEnd] : null;
@@ -234,7 +234,7 @@ export default function Editor() {
   const wasReadOnly = useRef(null);
   useEffect(() => {
     if (!loaded) return;
-    if (wasReadOnly.current === false && readOnly) toast(t('This note is view only now'));
+    if (wasReadOnly.current === false && readOnly) toast(t('Note is now view only'));
     wasReadOnly.current = readOnly;
   }, [loaded, readOnly, toast]);
   // View-only notes always show in the rich editor, read-only (there is no typing to keep quick).
@@ -490,7 +490,7 @@ export default function Editor() {
     if (!fromAi.current || !note) return;
     fromAi.current = false;
     const canUndo = !readOnly;
-    toast(t('Opened from your AI app'), canUndo ? { label: t('History'), onClick: () => setDialog('history') } : undefined);
+    toast(t('Opened from AI app'), canUndo ? { label: t('Version history'), onClick: () => setDialog('history') } : undefined);
     window.history.replaceState(window.history.state, '', loc.pathname); // the router needn't re-render for this
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note]);
@@ -510,7 +510,7 @@ export default function Editor() {
     await flush();
     const was = note.archived;
     await updateNote(id, { archived: !was, pinned: was ? note.pinned : false });
-    toast(was ? t('Moved back to notes') : t('Archived'), { label: t('Undo'), onClick: () => updateNote(id, { archived: was, pinned: note.pinned }) });
+    toast(was ? t('Unarchived') : t('Archived'), { label: t('Undo'), onClick: () => updateNote(id, { archived: was, pinned: note.pinned }) });
     closeNote();
   };
 
@@ -545,7 +545,7 @@ export default function Editor() {
       if (note.locked) await unlockNote(id);
       else await lockNote(id, confirmedLock ? { share_id: null, collaborator_count: 0 } : undefined);
     } catch {
-      toast(note.locked ? t("Couldn't remove the lock. Try again.") : t("Couldn't lock this note. Try again."));
+      toast(note.locked ? t("Couldn't remove lock. Try again.") : t("Couldn't lock note. Try again."));
       return;
     }
     lockConfirmed.current = false;
@@ -593,7 +593,7 @@ export default function Editor() {
     e.preventDefault();
     const [short, rest] = fitTitle(next);
     put({ title: short, content: aboveText(rest, latest.current.content) });
-    toast(t('Titles can have up to {n} characters. The rest is at the top of the note.', { n: num(TITLE_MAX) }));
+    toast(t('Title limit: {n} characters. The rest is at the top of the note.', { n: num(TITLE_MAX) }));
   };
 
   const copyAll = () =>
@@ -880,7 +880,7 @@ export default function Editor() {
   useTransitionHold(!note && !missing);
   if (missing === 'trash')
     return (
-      <Page header={<TopBar heading={t('Note in trash')} back onBack={closeNote} />}>
+      <Page header={<TopBar heading={t('Note in Trash')} back onBack={closeNote} />}>
         <Box sx={{ maxWidth: 860, mx: 'auto', px: 2.5, py: 2 }}>
           <Suspense fallback={null}>
             <TrashedNote id={id} onRestore={() => restoreNote(id)} />
@@ -890,9 +890,9 @@ export default function Editor() {
     );
   if (missing) {
     const [head, body] = {
-      offline: () => [t("This note isn't on this device yet"), t('Connect to the internet and it will open once your notes sync.')],
-      theirs: () => [t('The owner moved this note to Trash'), t('It comes back here if they restore it.')],
-      gone: () => [t("Can't find this note"), t('It may have been deleted, or it was shared with you and then unshared.')],
+      offline: () => [t('Note not downloaded yet'), t('Internet connection required to download it.')],
+      theirs: () => [t('Note moved to trash by owner'), t('Only the owner can restore it.')],
+      gone: () => [t('Note not found'), t('It may have been deleted or is no longer shared with you.')],
     }[missing]();
     return (
       <Page header={<TopBar heading={head} back onBack={closeNote} />}>
@@ -1056,7 +1056,7 @@ export default function Editor() {
       }}
       sx={{ borderRadius: 99, px: 2 }}
     >
-      {t('Edit Markdown source')}
+      {t('Edit as Markdown')}
     </Button>
   );
   const stopInserting = () => setInserting((i) => i && { ...i, open: false });
@@ -1117,9 +1117,9 @@ export default function Editor() {
         header={
           <TopBar heading={isLocked(note) ? t('Locked note') : title || t('Untitled')} back onBack={closeNote} bg={tint || "background.paper"} inert={finding?.open} over={findBar}>
             {(!online || unreachable) && (
-              <Tooltip title={online ? t("Can't connect to the server. Changes are saved on this device. Tap to try again.") : t("Offline. Changes are saved on this device and sync when you're back online.")}>
+              <Tooltip title={online ? t("Can't connect to the server. Changes are saved on this device. Tap to try again.") : t('Offline. Changes are saved on this device and will sync later.')}>
                 <ButtonBase
-                  onClick={() => (online ? sync() : toast(t("You're offline. Changes are saved on this device and will sync later.")))}
+                  onClick={() => (online ? sync() : toast(t('Offline. Changes are saved on this device and will sync later.')))}
                   sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mr: 0.5, px: 1, height: 32, borderRadius: '16px', color: 'text.secondary', typography: 'caption', fontWeight: 500, whiteSpace: 'nowrap', bgcolor: alpha(theme.palette.text.primary, 0.06), '&::after': { content: '""', position: 'absolute', inset: '-4px' } }} // (40 px to touch)
                 >
                   <CloudOffOutlined sx={{ fontSize: 18 }} />
@@ -1136,8 +1136,8 @@ export default function Editor() {
               <Tooltip
                 title={tn(
                   editors.length,
-                  "{names} is editing with you. You see each other's typing as it happens.",
-                  "{names} are editing with you. You see each other's typing as it happens.",
+                  '{names} is editing with you. Changes appear live.',
+                  '{names} are editing with you. Changes appear live.',
                   { names: commas(editors.map((e) => e.display_name)) },
                 )}
               >
@@ -1158,7 +1158,7 @@ export default function Editor() {
                 </Box>
                 <AvatarGroup max={3} sx={{ mr: 1, '& .MuiAvatar-root': { width: 28, height: 28, fontSize: 13, borderColor: 'background.paper' } }}>
                   {editors.map((e) => (
-                    <Avatar key={e.user_id} aria-label={t('{name} is here', { name: e.display_name })} sx={{ bgcolor: e.color || 'accent.main', color: '#fff', fontWeight: 600, fontSize: '12px !important' }}>
+                    <Avatar key={e.user_id} aria-label={t('{name} is editing', { name: e.display_name })} sx={{ bgcolor: e.color || 'accent.main', color: '#fff', fontWeight: 600, fontSize: '12px !important' }}>
                       {initials(e.display_name)}
                     </Avatar>
                   ))}
@@ -1232,7 +1232,7 @@ export default function Editor() {
             ],
             [!note.locked && ['people', t('Share'), <ShareOutlined key="i" />]],
             menuModules.map((m) => [m.key, m.label, <CustomIcon key="i" info={m.info} fallback={ExtensionOutlined} />, m]),
-            [!readOnly && !tooBig && !checklistMode && ['source', rich ? t('Edit Markdown source') : t('Rich text editing'), rich ? <DataObjectRounded key="i" /> : <TextFieldsRounded key="i" />]],
+            [!readOnly && !tooBig && !checklistMode && ['source', rich ? t('Edit as Markdown') : t('Edit as rich text'), rich ? <DataObjectRounded key="i" /> : <TextFieldsRounded key="i" />]],
             [
               !readOnly && ['history', t('Version history'), <HistoryOutlined key="i" />],
               isOwner && (lockOn || note.locked) && ['lock', note.locked ? t('Remove lock') : t('Lock note'), note.locked ? <LockOpenOutlined key="i" /> : <LockOutlined key="i" />],
@@ -1322,12 +1322,12 @@ export default function Editor() {
                 </Button>
               }
             >
-              {t("Not saved: this device's storage is full or isn't working. Saving is tried again while this page is open; copy your text to be safe.")}
+              {t('Not saved: device storage is full or unavailable. Saving is retried while this page is open; copy your text as a backup.')}
             </Alert>
           )}
           {note.sync_error && (
             <Alert severity="warning" variant="outlined" sx={{ mb: 1.5 }}>
-              {t('Not saved to your account: {reason}. Your changes are kept on this device and saving is tried again on every sync.', {
+              {t('Not synced: {reason}. Changes are saved on this device and retried on every sync.', {
                 reason: note.sync_error.replace(/[.。]$/, ''),
               })}
             </Alert>
@@ -1335,8 +1335,8 @@ export default function Editor() {
           {trouble && (
             <Alert severity="warning" variant="outlined" sx={{ mb: 1.5 }}>
               {trouble === 'plain'
-                ? t("Part of this note can't be saved the way it looks. Its text is saved, without the formatting.")
-                : t("Your latest changes in this note aren't saved. Copy them somewhere safe, then reload the page.")}
+                ? t("Some formatting can't be saved. The text is saved without it.")
+                : t('Latest changes not saved. Copy them, then reload the page.')}
             </Alert>
           )}
             <Stack
@@ -1458,7 +1458,7 @@ export default function Editor() {
                 cursors={contentCursors}
                 flash={flash}
                 autoFocus={!!loc.state?.isNew && !keysWait}
-                inputProps={{ 'aria-label': t('Note content'), spellCheck: true }}
+                inputProps={{ 'aria-label': t('Note text'), spellCheck: true }}
               />
               )}
               </ErrorBoundary>
@@ -1567,7 +1567,7 @@ export default function Editor() {
       </MountOnOpen>
       <Dialog open={dialog === 'unlock-to-lock'} onClose={() => setDialog(null)} aria-labelledby={GATE_TITLE}>
         <LockGate
-          title={lockKind(user) === 'passphrase' ? t('Enter your passphrase to lock this note') : t('Enter your PIN to lock this note')}
+          title={lockKind(user) === 'passphrase' ? t('Enter passphrase to lock note') : t('Enter PIN to lock note')}
           onUnlock={() => {
             setDialog(null);
             setUnlocked(true);
@@ -1609,12 +1609,12 @@ export default function Editor() {
       </MountOnOpen>
 
       <Dialog open={!!lockWarning?.open} onClose={closeLockWarning} maxWidth="xs">
-        <DialogTitle>{lockWarning?.sharing ? t('Lock this shared note?') : t('Lock this note?')}</DialogTitle>
+        <DialogTitle>{lockWarning?.sharing ? t('Lock shared note?') : t('Lock note?')}</DialogTitle>
         <DialogContent>
           <Typography color="textSecondary">
             {sentences(
               lockWarning?.sharing && lockEnds(lockWarning),
-              t('Only you will be able to open it, and its version history is cleared.'),
+              t('Only you can open it, and its version history is deleted.'),
               lockWarning?.comments && t("Its comments aren't encrypted."),
             )}
           </Typography>
@@ -1636,7 +1636,7 @@ export default function Editor() {
         </DialogActions>
       </Dialog>
       <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)}>
-        <DialogTitle>{t('Move this note to trash?')}</DialogTitle>
+        <DialogTitle>{t('Move note to trash?')}</DialogTitle>
         <DialogContent>
           <Typography color="textSecondary">{t('You can restore it from Trash for 30 days.')}</Typography>
         </DialogContent>

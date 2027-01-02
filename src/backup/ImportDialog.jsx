@@ -35,7 +35,7 @@ export default function ImportDialog({ open, onClose, said }) {
     <>
       {FOLDERS && (
         <Button color="inherit" onClick={() => folder.current.click()}>
-          {t('Choose a folder')}
+          {t('Choose folder')}
         </Button>
       )}
       <Button variant="contained" onClick={() => files.current.click()}>
@@ -53,7 +53,7 @@ export default function ImportDialog({ open, onClose, said }) {
       <>
         <Progress progress={job.progress} text={jobText(job)} />
         <Typography variant="body2" color="textSecondary" sx={{ mt: 2 }}>
-          {t('You can close this and go on using the app.')}
+          {t('Continues in the background when closed')}
         </Typography>
       </>
     );
@@ -74,32 +74,32 @@ export default function ImportDialog({ open, onClose, said }) {
         {(r.error || r.cancelled) && (
           <Typography>
             {sentences(
-              r.left > 0 && tn(r.left, "{n} note hasn't been added yet.", "{n} notes haven't been added yet."),
-              t('Import the same files again to go on: notes you already have are skipped.'),
+              r.left > 0 && tn(r.left, "{n} note hasn't been imported.", "{n} notes haven't been imported."),
+              t('Import the same files again to continue. Existing notes are skipped.'),
             )}
           </Typography>
         )}
-        {nothing && <Typography color="textSecondary">{t('Choose Markdown or text files, a zip file or folder with them, or the zip file of a Google Keep export.')}</Typography>}
-        {r.notes > 0 && <Typography color="textSecondary">{t('They keep their dates, so they may be further down your list.')}</Typography>}
+        {nothing && <Typography color="textSecondary">{t('Choose Markdown or text files (also in a zip or folder), or a Google Keep export zip.')}</Typography>}
+        {r.notes > 0 && <Typography color="textSecondary">{t('Notes keep their dates and may appear lower in the list.')}</Typography>}
         {problems(r) && (
           <LeftOutList>
-            {r.here > 0 && <LeftOut>{tn(r.here, '{n} note was here already.', '{n} notes were here already.')}</LeftOut>}
-            {r.closed > 0 && <LeftOut>{tn(r.closed, "{n} locked note is here already. It can't be compared until you unlock it, so it was left as it is.", "{n} locked notes are here already. They can't be compared until you unlock them, so they were left as they are.")}</LeftOut>}
-            {r.locked > 0 && <LeftOut>{sentences(tn(r.locked, '{n} locked note was left out.', '{n} locked notes were left out.'), t('Import the same files again later to add what is missing.'))}</LeftOut>}
-            {r.opened > 0 && <LeftOut>{tn(r.opened, "{n} note was locked when it was exported. It isn't locked now.", "{n} notes were locked when they were exported. They aren't locked now.")}</LeftOut>}
+            {r.here > 0 && <LeftOut>{tn(r.here, '{n} note already exists.', '{n} notes already exist.')}</LeftOut>}
+            {r.closed > 0 && <LeftOut>{tn(r.closed, "{n} locked note already exists and was skipped, because it can't be compared while locked.", "{n} locked notes already exist and were skipped, because they can't be compared while locked.")}</LeftOut>}
+            {r.locked > 0 && <LeftOut>{sentences(tn(r.locked, '{n} locked note was skipped.', '{n} locked notes were skipped.'), t('Import the same files again to add missing content.'))}</LeftOut>}
+            {r.opened > 0 && <LeftOut>{tn(r.opened, '{n} previously locked note was imported unlocked.', '{n} previously locked notes were imported unlocked.')}</LeftOut>}
             {r.noFile.length > 0 && (
               <LeftOut names={r.noFile}>
                 {sentences(
                   tn(r.noFile.length, "{n} file couldn't be added ({error}).", "{n} files couldn't be added ({error}).", { error: r.noFileWhy }),
-                  t('Import the same files again later to add what is missing.'),
+                  t('Import the same files again to add missing content.'),
                 )}
               </LeftOut>
             )}
             {r.tooLong.length > 0 && <LeftOut names={r.tooLong}>{tn(r.tooLong.length, '{n} note is too long to import.', '{n} notes are too long to import.')}</LeftOut>}
-            {r.labels.length > 0 && <LeftOut names={r.labels}>{tn(r.labels.length, '{n} note had more or longer labels than a note can have. The rest was left out.', '{n} notes had more or longer labels than a note can have. The rest was left out.')}</LeftOut>}
+            {r.labels.length > 0 && <LeftOut names={r.labels}>{tn(r.labels.length, '{n} note had too many or too long labels. Some labels were skipped.', '{n} notes had too many or too long labels. Some labels were skipped.')}</LeftOut>}
             {r.unreadable.length > 0 && <LeftOut names={r.unreadable}>{tn(r.unreadable.length, "{n} file couldn't be read.", "{n} files couldn't be read.")}</LeftOut>}
-            {r.trashed > 0 && <LeftOut>{tn(r.trashed, "{n} note from Google Keep's trash was left out.", "{n} notes from Google Keep's trash were left out.")}</LeftOut>}
-            {r.other.length > 0 && <LeftOut names={r.other}>{tn(r.other.length, "{n} file was left out: it isn't a note, and no note uses it.", "{n} files were left out: they aren't notes, and no note uses them.")}</LeftOut>}
+            {r.trashed > 0 && <LeftOut>{tn(r.trashed, "{n} note in Google Keep's trash was skipped.", "{n} notes in Google Keep's trash were skipped.")}</LeftOut>}
+            {r.other.length > 0 && <LeftOut names={r.other}>{tn(r.other.length, '{n} file was skipped: not a note, and not used in any note.', '{n} files were skipped: not notes, and not used in any note.')}</LeftOut>}
           </LeftOutList>
         )}
       </Stack>
@@ -112,9 +112,9 @@ export default function ImportDialog({ open, onClose, said }) {
   } else {
     body = (
       <Stack spacing={2}>
-        <Typography color="textSecondary">{t('From an export of this app, from Obsidian and other apps with Markdown or text files, or from Google Keep.')}</Typography>
+        <Typography color="textSecondary">{t('Supports exports from this app and Google Keep, and Markdown or text files, e.g. from Obsidian.')}</Typography>
         <Typography variant="body2" color="textSecondary">
-          {t('Choose the files, or a zip file or folder of them. Folders become labels, and notes you already have are skipped.')}
+          {t('Choose files, a zip or a folder. Folders become labels, and existing notes are skipped.')}
         </Typography>
         {job?.error && <Alert severity="error">{failed('import', job.error.message)}</Alert>}
       </Stack>

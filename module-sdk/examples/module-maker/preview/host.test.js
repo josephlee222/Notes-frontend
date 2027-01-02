@@ -69,7 +69,7 @@ const TALKS = {
     ['uploads.again', { name: 'x' }],
     ['packages.offer', { file: PNG }],
     ['gallery.list', { kind: 'deck' }],
-    ['gallery.share', { title: 'Words' }],
+    ['gallery.share', { title: 'Translations' }],
     ['gallery.report', { id: 'a' }],
     ['permissions.ask', { names: ['storage', 'notes.read'] }],
     ['permissions.ask', { names: ['storage', 'labels.read'] }],
@@ -119,7 +119,7 @@ const TALKS = {
   ]],
   'a block that can only be read': [{ ...BLOCK }, [['block.update', { code: 'a: 2', was: 'a: 1' }], ['block.draft', { text: 'x' }]]],
   'a block without the permission': [{ ...BLOCK, granted: [], ui: updates }, [['block.update', { code: 'a: 2', was: 'a: 1' }]]],
-  'a panel': [{ slot: { type: 'panel', title: 'Words' }, context: { note: { id: 'n', permission: 'owner', updated_at: 'now' } }, ui: { close: () => {} } }, [['host.hello'], ['ui.close'], ['bar.set', { title: 'x' }]]],
+  'a panel': [{ slot: { type: 'panel', title: 'Translations' }, context: { note: { id: 'n', permission: 'owner', updated_at: 'now' } }, ui: { close: () => {} } }, [['host.hello'], ['ui.close'], ['bar.set', { title: 'x' }]]],
 };
 const tidy = (sent) => sent.map((m) => (m.result?.bye ? { ...m, result: { ...m.result, bye: 'a word' } } : m));
 

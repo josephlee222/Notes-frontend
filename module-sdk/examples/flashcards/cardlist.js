@@ -20,7 +20,7 @@ const FILTERS = [
   ['learning', () => t('Learning')],
   ['learnt', () => t('Learnt')],
   ['hard', () => t('Difficult')],
-  ['aside', () => t('Set aside')],
+  ['aside', () => t('Paused')],
 ];
 
 const search = (text) => hiragana(plainText(text).normalize('NFKC').toLowerCase());
@@ -92,7 +92,7 @@ export function createCardList({ store, deck, topic, onOpen }) {
   };
   const field = el('input', { type: 'search', placeholder: t('Search cards'), 'aria-label': t('Search cards'), enterkeyhint: 'search', autocomplete: 'off', spellcheck: 'false', oninput: again, onkeydown: clear });
   const box = el('div', { class: 'field search' }, icon(SEARCH), field);
-  const filters = el('div', { class: 'filters', role: 'group', 'aria-label': t('Show') });
+  const filters = el('div', { class: 'filters', role: 'group', 'aria-label': t('Filter') });
   const items = el('ul', { class: 'cards' });
   const none = el('p', { class: 'none', role: 'status' });
   const end = el('div', { class: 'last' });
@@ -140,7 +140,7 @@ export function createCardList({ store, deck, topic, onOpen }) {
     const d = deck();
     const next = new Map();
     for (const r of found.slice(0, drawn)) {
-      const words = { due: t('Due'), new: t('New'), learning: t('Learning'), aside: t('Set aside'), learnt: Number.isFinite(r.next) && relative(r.next, now()) }[r.state];
+      const words = { due: t('Due'), new: t('New'), learning: t('Learning'), aside: t('Paused'), learnt: Number.isFinite(r.next) && relative(r.next, now()) }[r.state];
       let key = `${keyOf(r.card)}\n${words}\n${r.hard} ${r.asked.length} ${r.state} ${d.script}`;
       while (next.has(key)) key += '\n';
       const node = kept.get(key) || row(r, words, d);

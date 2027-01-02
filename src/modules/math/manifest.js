@@ -9,5 +9,5 @@ export default defineModule({
   Icon: FunctionsRounded,
   category: 'content',
   // What notes show while the module is off (Settings › Features).
-  offText: msg('Formulas in notes show as you typed them'),
+  offText: msg('Formulas show as LaTeX code'),
 });

@@ -107,7 +107,7 @@ export default function NavRail({ onMenu, menuOpen }) {
         }}
         aria-expanded={isLabels ? labels : undefined}
         aria-current={on ? 'page' : undefined}
-        aria-label={!count ? name : asks ? t('{name}, {n} waiting', { name, n: num(count) }) : tn(count, '{name}, {n} note', '{name}, {n} notes', { name })}
+        aria-label={!count ? name : asks ? t('{name}, {n} pending', { name, n: num(count) }) : tn(count, '{name}, {n} note', '{name}, {n} notes', { name })}
         className="rail-dest"
         sx={{
           flexDirection: 'column',

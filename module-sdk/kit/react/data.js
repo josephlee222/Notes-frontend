@@ -143,7 +143,7 @@ export function useNote(id) {
         setMine({ note: now, over: latest.current });
         return now;
       } catch (e) {
-        snack(trouble(e, t("Couldn't save that. Try again.")));
+        snack(trouble(e, t("Couldn't save. Try again.")));
         return null;
       }
     }));
@@ -173,7 +173,7 @@ function valueOf(key, fallback, options) {
     let told = false;
     it.onChange(() => {
       const unsaved = !!it.error && it.saving;
-      if (unsaved && !told) snack(trouble(it.error, t("This isn't saved yet. It is tried again by itself.")));
+      if (unsaved && !told) snack(trouble(it.error, t('Not saved yet. Retrying…')));
       told = unsaved;
     });
   }
@@ -203,7 +203,7 @@ const blockChanges = () =>
     saved: redraw,
     lost: (change, error) => {
       redraw();
-      snack(trouble(error, t("Couldn't save that. Try again.")));
+      snack(trouble(error, t("Couldn't save. Try again.")));
     },
   }));
 /**

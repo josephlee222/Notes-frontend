@@ -21,12 +21,12 @@ function facts(store, deck, mine) {
   const rows = mine.map((ask) => {
     const { state, hard, card } = store.know(deck, ask.id);
     const at = now();
-    const next = state === 'aside' ? t('Set aside') : !card ? t('New') : state === 'due' ? t('Due') : t('Next {when}', { when: relative(card.due, at) });
+    const next = state === 'aside' ? t('Paused') : !card ? t('New') : state === 'due' ? t('Due') : t('Next {when}', { when: relative(card.due, at) });
     const words = [
       next,
       card?.reps && tn(card.reps, 'asked once', 'asked {n} times'),
       card?.lapses && tn(card.lapses, 'forgotten once', 'forgotten {n} times'),
-      card?.state === REVIEW && t('{share} likely you still know it', { share: percent(recall(Math.max(0, at - card.last) / 86400, card.s)) }),
+      card?.state === REVIEW && t('{share} chance of recall', { share: percent(recall(Math.max(0, at - card.last) / 86400, card.s)) }),
     ];
     return el('p', { class: 'note' }, mine.length > 1 && !ask.want && el('span', { class: 'way' }, icon(ask.reverse ? BACK : NEXT)), ask.want && `${ask.want}: `, list(words), hard && [' · ', el('span', { class: 'hard' }, t('Difficult'))]);
   });
@@ -56,9 +56,9 @@ export async function openCard({ store, deck, card, canWrite, onUndo = null, typ
       el(
         'div',
         { class: 'acts' },
-        mine.length > 0 && (aside ? act(PLAY, t('Ask again'), { mark: 'back', text: t('Asked again from now on') }) : act(ASIDE, t('Set aside'), { mark: 'aside', text: t('Set aside, not asked any more') })),
-        !aside && states.some((s) => s !== 'learnt') && act(KNOWN, t('I know this already'), { mark: 'known', text: t('Asked again in a month or more') }),
-        states.some((s) => s !== 'new' && s !== 'aside') && act(OVER, t('Start over'), { mark: 'over', text: t('This card is new again') }),
+        mine.length > 0 && (aside ? act(PLAY, t('Resume card'), { mark: 'back', text: t('Card resumed') }) : act(ASIDE, t('Pause card'), { mark: 'aside', text: t('Card paused') })),
+        !aside && states.some((s) => s !== 'learnt') && act(KNOWN, t('Mark as learnt'), { mark: 'known', text: t('Next review in 1–3 months') }),
+        states.some((s) => s !== 'new' && s !== 'aside') && act(OVER, t('Reset progress'), { mark: 'over', text: t('Progress reset') }),
         canWrite && act(DELETE, t('Delete'), { remove: true }),
       ),
     ],
@@ -77,11 +77,11 @@ export async function openCard({ store, deck, card, canWrite, onUndo = null, typ
   if (sameCard(picked, card)) return null;
   try {
     const { map, there } = await store.edit(deck, card, picked);
-    if (!there) snack(t('This card was changed elsewhere, so yours was added as a new one'));
+    if (!there) snack(t('Card changed elsewhere. Your version was added as a new card.'));
     return { map };
   } catch (e) {
     // What was typed isn't lost: the dialog comes back with it.
-    return openCard({ store, deck, card, canWrite, onUndo, typed: picked, problem: trouble(e, t("Couldn't change the card. Try again.")) });
+    return openCard({ store, deck, card, canWrite, onUndo, typed: picked, problem: trouble(e, t("Couldn't change card. Try again.")) });
   }
 }
 
@@ -90,7 +90,7 @@ async function erase({ store, deck, card, onUndo, gone }) {
   try {
     const { map, before, there } = await store.edit(deck, card, null);
     if (!there) {
-      snack(t('This card was changed or deleted elsewhere'));
+      snack(t('Card changed or deleted elsewhere'));
       return { map };
     }
     const after = deck.text;
@@ -99,14 +99,14 @@ async function erase({ store, deck, card, onUndo, gone }) {
         await store.write(deck, (content) => (content === after ? before : addCards(content, [card], card.topic)));
         return true;
       } catch (e) {
-        snack(trouble(e, t("Couldn't change the card. Try again.")));
+        snack(trouble(e, t("Couldn't change card. Try again.")));
         return false;
       }
     };
     snack(t('Card deleted'), { undo: onUndo || undo });
     return { map, gone, undo };
   } catch (e) {
-    snack(trouble(e, t("Couldn't change the card. Try again.")));
+    snack(trouble(e, t("Couldn't change card. Try again.")));
     return null;
   }
 }

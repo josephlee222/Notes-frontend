@@ -11,18 +11,18 @@ import { MOUSE } from '../../overlayScrollbars';
 import { t } from '../../i18n';
 
 const VIEWS = {
-  notes: () => ({ icon: StickyNote2Outlined, title: t('No notes yet'), text: t('Tap the + button to write your first note.'), good: true }),
-  archived: () => ({ icon: StickyNote2Outlined, title: t('No notes here'), text: t('All your notes are in the archive. Tap the + button to write a new one.'), good: true }),
-  label: () => ({ icon: LabelOutlined, title: t('No notes with this label'), text: t('Tap the + button to write one: it gets this label by itself.') }),
-  reminders: () => ({ icon: AlarmOutlined, title: t('No reminders'), text: t('Open a note and choose "Remind me" in its menu. You get a notification when it is time.') }),
+  notes: () => ({ icon: StickyNote2Outlined, title: t('No notes'), text: t('Tap + to create a note.'), good: true }),
+  archived: () => ({ icon: StickyNote2Outlined, title: t('All notes archived'), text: t('Tap + to create a note.'), good: true }),
+  label: () => ({ icon: LabelOutlined, title: t('No notes with this label'), text: t('Tap + to create a note with this label.') }),
+  reminders: () => ({ icon: AlarmOutlined, title: t('No reminders'), text: t("Choose “Remind me” in a note's menu to add one.") }),
   archive: () => ({
     icon: ArchiveOutlined,
-    title: t('Nothing archived'),
+    title: t('No archived notes'),
     text: matchMedia(MOUSE).matches
-      ? t('Point at a note and choose Archive to put it away. Search still finds it.')
-      : t('Swipe a note to the left to put it away. Search still finds it.'),
+      ? t('Hover over a note and choose Archive. It stays searchable.')
+      : t('Swipe a note left to archive it. It stays searchable.'),
   }),
-  shared: () => ({ icon: PeopleOutline, title: t('Nothing shared with you yet'), text: t('Notes that other people share with you show up here.') }),
+  shared: () => ({ icon: PeopleOutline, title: t('No shared notes'), text: t('Notes shared with you appear here.') }),
 };
 
 /**

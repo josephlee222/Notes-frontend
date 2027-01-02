@@ -77,7 +77,7 @@ export function useEditor({ open, name, readOnly, touch, wrap, hint, onGuide }) 
       change: (run) => now.current.open.change(run),
       undo: () => now.current.open.undo(),
       redo: () => now.current.open.redo(),
-      nothing: () => snack(t('Put the cursor on a name to read what it is.')),
+      nothing: () => snack(t('Place the cursor on a name first')),
       label: () => t('Code of {name}', { name: isFile ? name : `${name}.js` }),
     };
     const write = (update) => {

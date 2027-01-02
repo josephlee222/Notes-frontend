@@ -161,11 +161,11 @@ describe('sums and texts', () => {
   });
   it('are found for the translations', () => {
     const out = make([pressed(
-      b('say', { TEXT: words("It's {title}") }), b('if', { IF0: b('ask_yes', { TITLE: words('Sure?'), OK: words('Yes, do') }), DO0: [b('stop')] }), b('note_new', { TITLE: words('A note'), TEXT: txt('as it is'), LABEL: txt('Food') }),
+      b('say', { TEXT: words("It's {title}") }), b('if', { IF0: b('ask_yes', { TITLE: words('Sure?'), OK: words('Yes, do') }), DO0: [b('stop')] }), b('note_new', { TITLE: words('Note'), TEXT: txt('as it is'), LABEL: txt('Food') }),
       b('choose', { TITLE: words('Which?'), LIST: b('list', { ITEM0: words('Small'), ITEM1: words('Large') }), VAR: 'size', DO: [b('tell', { TITLE: words('You took {size}'), TEXT: words('Good.') })] }),
       b('log', { VALUE: b('several', { N: b('count', { LIST: b('where', { LIST: data_('books'), FIELD: 'title', VALUE: txt('x') }) }), ONE: '{n} book', TEXT: '{n} books' }) }), b('set_prop', { PROP: 'text', PART: 'add', VALUE: words('More') }),
     )]);
-    expect(textsInCode(out.code).sort()).toEqual(["It's {title}", 'Sure?', 'Yes, do', 'A note', 'Which?', 'Small', 'Large', 'You took {size}', 'Good.', '{n} books', 'More'].sort());
+    expect(textsInCode(out.code).sort()).toEqual(["It's {title}", 'Sure?', 'Yes, do', 'Note', 'Which?', 'Small', 'Large', 'You took {size}', 'Good.', '{n} books', 'More'].sort());
   });
 });
 
@@ -295,12 +295,12 @@ describe('a project that changes', () => {
     const out = codeFrom(blocks, { project: { ...P, data, screens: { main: { title: '', parts: [], bar: [] } } }, name: 'main' });
     expect(out.problems.filter((p) => p.level === 'error').map((p) => p.text)).toMatchInlineSnapshot(`
       [
-        "There is no part called “remove” any more.",
-        "There is no data called “glasses” any more.",
-        "There is no “glasses” here.",
-        "There is no “glasses” here.",
-        "There is no part called “add” any more.",
-        "There is no screen called “book” any more.",
+        "Component “remove” not found",
+        "Variable “glasses” not found",
+        "“glasses” is not defined",
+        "“glasses” is not defined",
+        "Component “add” not found",
+        "Screen “book” not found",
       ]
     `);
   });

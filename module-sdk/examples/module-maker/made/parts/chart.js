@@ -118,7 +118,7 @@ export const chart = {
       update() {
         const { mark, height = 'medium', labels = 'none' } = p.props;
         const next = Object.hasOwn(LOOKS, p.props.look ?? '') ? p.props.look : 'bars';
-        const nothing = p.words('Nothing here yet');
+        const nothing = p.words('No items');
         put(node, { className: `part chart look-${next} ${height}` });
         const rows = next === 'pie' ? [] : rowsOf(p);
         const marked = markedIn(rows, mark);

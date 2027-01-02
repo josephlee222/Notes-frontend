@@ -30,4 +30,4 @@ export function iconFinder(icons) {
 export const iconCalled = (find, words) => wordsIn(words).map((word) => find(word)).find((found) => found?.isIt);
 
 /** What to say of an icon that isn't here. found: what there is in its place, if anything. */
-export const iconNote = (name, found) => (found ? t('No icon “{name}”. Now “{other}”.', { name, other: found.icon.name }) : t('No icon “{name}”', { name }));
+export const iconNote = (name, found) => (found ? t('Icon “{name}” not found. Replaced with “{other}”.', { name, other: found.icon.name }) : t('Icon “{name}” not found', { name }));

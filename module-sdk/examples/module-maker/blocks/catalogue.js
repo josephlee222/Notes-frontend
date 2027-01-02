@@ -9,9 +9,9 @@ import { SCREEN, WHEN } from './list/when.js';
 
 /** color: of the blocks, white words can be read on it. dark: the same in the dark look; dot: beside the name of the category there. */
 export const CATEGORIES = [
-  { id: 'when', name: 'When', color: '#9a5b00', dark: '#96590a', dot: '#d18a1f', blocks: WHEN },
+  { id: 'when', name: 'Events', color: '#9a5b00', dark: '#96590a', dot: '#d18a1f', blocks: WHEN },
   { id: 'screen', name: 'Screen', color: '#1c62b9', dark: '#2464b4', dot: '#5b9be8', blocks: SCREEN },
-  { id: 'data', name: 'Data', color: '#b0400f', dark: '#ad4316', dot: '#e9763f', blocks: DATA },
+  { id: 'data', name: 'Variables', color: '#b0400f', dark: '#ad4316', dot: '#e9763f', blocks: DATA },
   { id: 'notes', name: 'Notes', color: '#1b7340', dark: '#207445', dot: '#4caf78', blocks: NOTES },
   { id: 'messages', name: 'Messages', color: '#a1326b', dark: '#a03a6e', dot: '#dd6ea6', blocks: MESSAGES },
   { id: 'logic', name: 'Logic', color: '#5d48b5', dark: '#6350b8', dot: '#9a88ea', blocks: LOGIC },

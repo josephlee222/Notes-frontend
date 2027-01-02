@@ -119,8 +119,8 @@ export default function Graph() {
     <Box onKeyDown={onKeyDown} sx={{ height: 'var(--app-h)', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
       <TopBar title={t('Graph')}>
         {(linked || showUnlinked) && (
-          <Tooltip title={t('Find a note')}>
-            <IconButton color="inherit" aria-label={t('Find a note')} onClick={() => setFinding(!finding)}>
+          <Tooltip title={t('Search notes')}>
+            <IconButton color="inherit" aria-label={t('Search notes')} onClick={() => setFinding(!finding)}>
               <SearchRounded />
             </IconButton>
           </Tooltip>
@@ -141,7 +141,7 @@ export default function Graph() {
             map.current?.follow();
           }}
         >
-          <ListItemText>{t('Show notes without links')}</ListItemText>
+          <ListItemText>{t('Show unlinked notes')}</ListItemText>
           <Switch edge="end" size="small" checked={showUnlinked} sx={{ ml: 2 }} {...picture} />
         </MenuItem>
         <MenuItem
@@ -156,7 +156,7 @@ export default function Graph() {
           <Switch edge="end" size="small" checked={includeArchived} sx={{ ml: 2 }} {...picture} />
         </MenuItem>
         <Divider />
-        <ListSubheader role="presentation" sx={{ lineHeight: '36px', bgcolor: 'transparent' }}>{t('Colour dots by')}</ListSubheader>
+        <ListSubheader role="presentation" sx={{ lineHeight: '36px', bgcolor: 'transparent' }}>{t('Colour by')}</ListSubheader>
         {[
           ['note', t('Note colour')],
           ['label', t('Label')],
@@ -197,7 +197,7 @@ export default function Graph() {
               toDot(n.id);
               setFinding(false);
             }}
-            renderInput={(params) => <TextField {...params} autoFocus placeholder={t('Find a note')} slotProps={{ ...params.slotProps, htmlInput: { ...params.slotProps?.htmlInput, 'aria-label': t('Find a note') } }} />}
+            renderInput={(params) => <TextField {...params} autoFocus placeholder={t('Search notes')} slotProps={{ ...params.slotProps, htmlInput: { ...params.slotProps?.htmlInput, 'aria-label': t('Search notes') } }} />}
           />
         </Box>
       )}
@@ -216,11 +216,11 @@ export default function Graph() {
           <Stack sx={{ height: '100%', alignItems: 'center', justifyContent: 'center', px: 4, textAlign: 'center', color: 'text.secondary', gap: 1.5 }}>
             <HubOutlined sx={{ fontSize: 64, color: 'primary.main' }} />
             <Typography variant="h6" color="textPrimary">
-              {t('No linked notes yet')}
+              {t('No linked notes')}
             </Typography>
-            <Typography>{t('Type [[ in a note and pick another note to link them. Linked notes show up here as a map.')}</Typography>
+            <Typography>{t('Type [[ in a note to link another note.')}</Typography>
             <Button color="inherit" onClick={() => setShowUnlinked(true)}>
-              {t('Show all notes anyway')}
+              {t('Show all notes')}
             </Button>
           </Stack>
         ) : (
@@ -251,7 +251,7 @@ export default function Graph() {
                   {sel.title}
                 </Typography>
                 <Typography variant="body2" color="textSecondary">
-                  {sel.degree ? tn(sel.degree, 'Linked with {n} note', 'Linked with {n} notes') : t('No links yet')}
+                  {sel.degree ? tn(sel.degree, '{n} linked note', '{n} linked notes') : t('No linked notes')}
                 </Typography>
               </Box>
               <IconButton size="small" aria-label={t('Close')} onClick={() => (toDot(sel.id), setSelected(null))} sx={{ mt: -0.5, mr: -0.5 }}>

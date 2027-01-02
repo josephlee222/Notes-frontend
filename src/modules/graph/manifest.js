@@ -5,7 +5,7 @@ import { defineModule } from '../defineModule';
 export default defineModule({
   id: 'graph',
   name: msg('Graph'),
-  summary: msg('A map of how your notes link to each other'),
+  summary: msg('View links between notes as a map'),
   Icon: HubOutlined,
   category: 'explore',
   nav: [{ id: 'graph', to: '/graph', label: msg('Graph'), Icon: HubOutlined, group: 'more', order: 70 }],

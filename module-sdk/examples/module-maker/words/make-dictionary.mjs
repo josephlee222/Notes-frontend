@@ -6,13 +6,13 @@ import { OWN_WORDS } from './own-words.mjs';
 // As they are called in the app, and after "=" the key where the app keeps several meanings apart.
 const FROM_APP = `Save|Cancel|Close|Open|Done|Add|Edit|Rename|Delete|Remove|Settings|Search|Name|Title|Description|Today|Tomorrow|Yesterday|Undo|Redo|Back|Copy|Copied|Share|Select|Select all
 Clear|Clear all|Move|Move up|Move down|Archive|Archived=Archived||state|Pin|Unpin|Restore|Retry|Try again|Loading|Not now|Got it|Show|Hide|More|More options|Menu|Filter|Sort|Newest first|Category
-Colour|No colour|Size|Large|Medium|Small|Text|Bold|Italic|Link|Image|File|Files|Notes|Note|New note|Open note|Labels|Label|Add labels|Tasks|Task|New task|Add a task|Add task|Checklist|List item
+Colour|No colour|Size|Large|Medium|Small|Text|Bold|Italic|Link|Image|File|Files|Notes|Note|New note|Open note|Labels|Label|Add labels|Tasks|Task|New task|Add task|Checklist|List item
 Reminder|Reminders|Remind me|Repeat|Calendar|Date|Date and time|Due date|Overdue|Previous month|Every day|Status|Progress|Chart|Table|Details|General|Account|Theme|Language|Light=Light||theme
-Dark=Dark||theme|System default|Storage|Sign in|Sign out|Password|Username|Comments|Add a comment|Send|Download|Export|Install|Update|Refresh|Reload|On|Off|Offline|Errors|Problems|Activity
+Dark=Dark||theme|System default|Storage|Sign in|Sign out|Password|Username|Comments|Add comment|Send|Download|Export|Install|Update|Refresh|Reload|On|Off|Offline|Errors|Issues|Activity
 Templates|Template|Untitled|Other|None=None||colour|All|Everyone|Shopping list|Groceries|Milk|Household|To-do list|Meeting notes|Agenda|Topic|Decisions|Action items|Black|Yellow|Red|Orange|Amber
-Green|Teal|Blue|Purple|Grey|Pink|Trash|Empty trash|This can't be undone.|Couldn't copy|No reminders|No tasks yet|No notes yet|No matches|Completed|Saved|Created|Edited|Create|Change|Replace|View|View all
+Green|Teal|Blue|Purple|Grey|Pink|Trash|Empty trash|This can't be undone.|Couldn't copy|No reminders|No tasks|No notes|No matches|Completed|Saved|Created|Edited|Create|Change|Replace|View|View all
 Keyboard shortcuts|Contents|Next 7 days|Last 7 days|This evening|Repeats|Doesn't repeat|Zoom in|Zoom out|Heading|Quote|Code|Bulleted list|Numbered list|Grateful for|Journal=journal|Work=work
-Personal=personal|Study=study|Planning=planning|Security|Sharing|Nothing on this day.|Recently used|Popular|Cards|Packing list|Selected day|Please wait…|Unlock|Close menu|Open menu|Search notes|Clear search
+Personal=personal|Study=study|Planning=planning|Security|Sharing|Recently used|Popular|Cards|Packing list|Selected day|Please wait…|Unlock|Close menu|Open menu|Search notes|Clear search
 All notes|All files|Hidden|Chapters|Cancelled|Failed|just now|{n} notes|{n} files|{n} days|{n} years|{n} of {total}|Page {n}|{n} days left|{n} min ago|{n} h ago|{n} days ago`;
 
 const LANGUAGES = ['ja', 'zh-Hans', 'zh-Hant'];

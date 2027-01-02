@@ -15,7 +15,7 @@ export function Begin({ narrow, side, name, hidden, add }) {
   const shared = name === 'shared';
   const buttons = shared ? [] : partChoices(project, name, 'pressed').filter((c, i, all) => c.value && !all.slice(0, i).some((one) => one.heading)).sort((a, b) => /button/i.test(b.kind) - /button/i.test(a.kind));
   const ways = shared
-    ? [{ type: 'function', text: t('A block of your own') }]
+    ? [{ type: 'function', text: t('Create function') }]
     : [{ type: 'when_opens', text: t('When the screen opens') }, ...buttons.slice(0, MOST).map(({ value, label, kind }) => ({ type: 'when_pressed', fields: { PART: value }, text: isField(kind) ? t('When {name} is pressed', { name: label }) : t('When “{name}” is pressed', { name: label }) }))];
   return (
     <Box
@@ -25,7 +25,7 @@ export function Begin({ narrow, side, name, hidden, add }) {
       }}
     >
       <Box sx={{ maxWidth: 340, textAlign: 'center' }}>
-        <Typography variant="h6" sx={{ fontWeight: 600, mb: 2.5 }}>{shared ? t('What all screens can use') : t('What happens here?')}</Typography>
+        <Typography variant="h6" sx={{ fontWeight: 600, mb: 2.5 }}>{shared ? t('No shared functions') : t('Add event')}</Typography>
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
           {ways.map(({ type, fields, text }) => (
             <Button

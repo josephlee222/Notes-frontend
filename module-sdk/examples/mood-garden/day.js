@@ -14,14 +14,14 @@ const BUSY = 10 * 60_000; // ms after the last letter until someone who left the
 export function createDayCard({ onMood, onWords, onLeave, onRemove }) {
   const title = el('h2', { tabindex: '-1' });
   const date = el('p', { class: 'when' });
-  const remove = button(t('Take the plant out'), { icon: DELETE, round: true, onclick: (e) => onRemove(day, !e.detail) });
+  const remove = button(t('Remove plant'), { icon: DELETE, round: true, onclick: (e) => onRemove(day, !e.detail) });
   const buttons = MOODS.map((m) =>
     el('button', { class: 'mood', type: 'button', onclick: (e) => onMood(day, m.id, e.currentTarget) }, el('span', { class: 'pot' }, plantPicture(m.id, 'picker')), el('span', { class: 'name' }, t(m.name))),
   );
   const moods = el('div', { class: 'moods', role: 'group' }, buttons);
   const words = grow(el('textarea', { class: 'words', rows: '1', maxlength: String(MOST_WORDS), enterkeyhint: 'enter' }));
   const about = el('div', { class: 'about' }, el('div', { class: 'about-inner field' }, words));
-  const hint = el('p', { class: 'hint' }, t('One tap plants something for the day. Only you see your garden: it is never part of a note.'));
+  const hint = el('p', { class: 'hint' }, t('Select a mood to add a plant. Only visible to you, never part of a note.'));
   const node = el('section', { class: 'card day-card' }, el('div', { class: 'card-head' }, el('div', null, title, date), remove), moods, about, hint);
   let day = null;
   let sent = ''; // the words as the store has them
@@ -60,7 +60,7 @@ export function createDayCard({ onMood, onWords, onLeave, onRemove }) {
       if (other && words.value !== sent) send(0);
       day = next;
       const isToday = day === today;
-      title.textContent = entry ? t(moodOf(entry.mood).day) : isToday ? t('How was your day?') : t('How was this day?');
+      title.textContent = entry ? t(moodOf(entry.mood).day) : t('Select mood');
       date.textContent = commas(isToday && !isLate() && t('Today'), dayName(day, yearOf(today)));
       remove.hidden = !entry;
       moods.setAttribute('aria-label', commas(title.textContent, date.textContent));
@@ -70,7 +70,7 @@ export function createDayCard({ onMood, onWords, onLeave, onRemove }) {
       });
       moods.classList.toggle('chosen', !!entry);
       hint.hidden = !first || !!entry || !ready;
-      words.placeholder = isToday ? t('A few words about today') : t('A few words about this day');
+      words.placeholder = t('Add diary entry');
       words.setAttribute('aria-label', words.placeholder);
       // (Every letter is in the store at once, so what differs came from another device, also when the cursor is here.)
       const stored = entry?.words || '';

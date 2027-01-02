@@ -527,7 +527,7 @@ const NoteCard = memo(function NoteCard(props) {
               {(!note.locked && typeof note.title === 'string' && note.title) || t('Untitled')}
             </Typography>
             <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>
-              {t("This part couldn't be shown")}
+              {t("Couldn't show content")}
             </Typography>
           </CardActionArea>
         </Card>

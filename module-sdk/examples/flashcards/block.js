@@ -89,7 +89,7 @@ function drawOdd(odd) {
   if (odds.now === now || !odd.length) return;
   odds.now = now;
   odds.replaceChildren(
-    el('p', null, tn(odd.length, 'Not a card yet. Write it as question :: answer', 'Not cards yet. Write them as question :: answer')),
+    el('p', null, t('Invalid format. Use question :: answer')),
     ...odd.slice(0, 5).map((line) => (can ? el('button', { type: 'button', class: 'line', title: t('Edit card'), onclick: () => open(null, { ...startOf(line), line }) }, line) : el('p', { class: 'line' }, line))),
   );
 }
@@ -123,7 +123,7 @@ const changes = changesTo({
   lost(change, error) {
     history.lost();
     draw();
-    ui.toast(trouble(error, t("Couldn't change the card. Try again."))).catch(() => {});
+    ui.toast(trouble(error, t("Couldn't change card. Try again."))).catch(() => {});
     change.lost?.();
   },
 });
@@ -219,7 +219,7 @@ function open(card, start = null, quiet = false) {
     {
       class: 'edit',
       novalidate: true,
-      'aria-label': card ? t('Edit card') : t('Add a card'),
+      'aria-label': card ? t('Edit card') : t('Add card'),
       onsubmit: (e) => {
         e.preventDefault();
         save(mine, true);
@@ -361,7 +361,7 @@ start({
         all = true;
         draw();
       }),
-      add: inFoot(t('Add a card'), () => open(null), ADD),
+      add: inFoot(t('Add card'), () => open(null), ADD),
       study: inFoot(t('Study'), () => ui.navigate('/m/flashcards')),
     };
     foot.append(...Object.values(buttons));

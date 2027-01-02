@@ -14,9 +14,9 @@ export function fileName(text) {
 }
 /** What is wrong with a name for a code file, or ''. */
 export function fileTrouble(project, name, was) {
-  if (!FILE.test(name)) return t('A file is called something like week.js or looks.css');
-  if (isTakenFile(project, name)) return t('The module makes a file with this name itself.');
-  return name !== was && Object.keys(project.files).some((other) => other !== was && other.toLowerCase() === name.toLowerCase()) ? t('There is one with this name already') : '';
+  if (!FILE.test(name)) return t('Enter a valid file name, e.g. week.js or looks.css');
+  if (isTakenFile(project, name)) return t('This file name is reserved');
+  return name !== was && Object.keys(project.files).some((other) => other !== was && other.toLowerCase() === name.toLowerCase()) ? t('Name already in use') : '';
 }
 
 const quoted = (path) => new RegExp(`(['"])\\./${path.replace(/[.$]/g, '\\$&')}\\1`, 'g');

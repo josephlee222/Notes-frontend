@@ -19,7 +19,7 @@ it('waits for a note that was just made to reach the server', async () => {
 });
 
 it('says so when it could not get there', async () => {
-  await expect(uploaded({ id: 'a' })).rejects.toMatchObject({ status: 0, code: 'not_uploaded', message: expect.stringContaining("hasn't been uploaded yet") });
+  await expect(uploaded({ id: 'a' })).rejects.toMatchObject({ status: 0, code: 'not_uploaded', message: expect.stringContaining("once it's uploaded") });
 });
 
 it('does not wait for a note the server has', async () => {
