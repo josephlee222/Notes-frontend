@@ -37,6 +37,7 @@ import ErrorBoundary from './ErrorBoundary';
 import { lazyPart } from '../lazyPart';
 import { MOUSE } from '../overlayScrollbars';
 import { struck } from '../markdown/listLook';
+import { CLAMPED_TAILS, NOTE_FONT } from '../noteText';
 
 // The buttons a mouse or the keyboard finds on a card: fetched the first time they are needed.
 const CardTools = lazyPart(() => import('./CardTools'));
@@ -83,7 +84,7 @@ const WRAP = {
 };
 
 // The title has the card's whole width: the pin sits in the corner, in the room the card leaves around its text.
-const TITLE = { fontWeight: 600, lineHeight: 1.3, overflowWrap: 'break-word', display: '-webkit-box', WebkitLineClamp: TITLE_LINES, WebkitBoxOrient: 'vertical', overflow: 'hidden' };
+const TITLE = { ...CLAMPED_TAILS, fontFamily: NOTE_FONT, fontWeight: 600, lineHeight: 1.3, overflowWrap: 'break-word', display: '-webkit-box', WebkitLineClamp: TITLE_LINES, WebkitBoxOrient: 'vertical', overflow: 'hidden' };
 const PIN = { position: 'absolute', top: 5, right: 5, fontSize: 16, color: 'primary.main', transform: 'rotate(45deg)' };
 
 const ROOMY = `@media ${MOUSE} and (min-width:880px)`;
@@ -376,7 +377,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
             </Typography>
           )}
           {lines.length > 0 && (
-            <Box sx={{ mt: 0.5, color: 'text.secondary', typography: 'body2', overflowWrap: 'anywhere' }}>
+            <Box sx={{ mt: 0.5, color: 'text.secondary', typography: 'body2', fontFamily: NOTE_FONT, overflowWrap: 'anywhere' }}>
               {lines.map((l, i) =>
                 l.type === 'gap' ? (
                   <Box key={i} sx={{ height: 6 }} />
@@ -404,7 +405,7 @@ const Drawn = memo(function DrawnNoteCard({ note, onClick, onSwipe, q, archiveVi
                     </Box>
                   </Box>
                 ) : l.type === 'heading' ? (
-                  <Typography key={i} variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }} noWrap>
+                  <Typography key={i} variant="body2" sx={{ fontFamily: NOTE_FONT, fontWeight: 600, color: 'text.primary' }} noWrap>
                     <Highlight text={l.text} q={q} />
                   </Typography>
                 ) : l.type === 'bullet' ? (

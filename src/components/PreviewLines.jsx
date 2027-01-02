@@ -3,6 +3,7 @@ import { Box, Typography } from '@mui/material';
 import CheckBox from '@mui/icons-material/CheckBox';
 import CheckBoxOutlineBlank from '@mui/icons-material/CheckBoxOutlineBlank';
 import { struck } from '../markdown/listLook';
+import { NOTE_FONT } from '../noteText';
 import { previewLines } from '../preview';
 import { DueChip } from './DueChip';
 
@@ -14,7 +15,7 @@ export default function PreviewLines({ md, max = 6, short = false }) {
   if (!lines.length) return null;
   const cut = (n) => (short ? { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } : n ? upTo(n) : {});
   return (
-    <Box sx={{ color: 'text.secondary', typography: 'body2', overflowWrap: 'anywhere' }}>
+    <Box sx={{ color: 'text.secondary', typography: 'body2', fontFamily: NOTE_FONT, overflowWrap: 'anywhere' }}>
       {lines.map((l, i) =>
         l.type === 'gap' ? (
           <Box key={i} sx={{ height: 6 }} />
@@ -29,7 +30,7 @@ export default function PreviewLines({ md, max = 6, short = false }) {
             </Box>
           </Box>
         ) : l.type === 'heading' ? (
-          <Typography key={i} variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }} noWrap>
+          <Typography key={i} variant="body2" sx={{ fontFamily: NOTE_FONT, fontWeight: 600, color: 'text.primary' }} noWrap>
             {l.text}
           </Typography>
         ) : l.type === 'bullet' ? (

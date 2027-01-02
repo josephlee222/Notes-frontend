@@ -70,7 +70,7 @@ const loading = (fn) => {
 
 /**
  * makeBoard(host, { narrow, dark, font, world }) -> what ../BlocksEditor.jsx works with.
- * world: what the blocks ask about the project (world.js). onChange(blocks, { also }) is called once after each thing that was done; onSelect(id or null), onDrawer(id or null), onDrag(yes or no)
+ * world: what the blocks ask about the project, and how large their text is (world.js). onChange(blocks, { also }) is called once after each thing that was done; onSelect(id or null), onDrawer(id or null), onDrag(yes or no)
  */
 export function makeBoard(host, { narrow, dark, font, world, onChange, onSelect, onDrawer, onDrag }) {
   const ws = Blockly.inject(host, {
@@ -80,7 +80,7 @@ export function makeBoard(host, { narrow, dark, font, world, onChange, onSelect,
     sounds: false, trashcan: false, comments: true, collapse: false, modalInputs: false,
     grid: { spacing: 22, length: 1, colour: 'var(--b-dots)', snap: false },
     move: { scrollbars: true, drag: true, wheel: true },
-    zoom: { controls: false, wheel: true, pinch: true, startScale: 1, minScale: 0.35, maxScale: 1.8, scaleSpeed: 1.15 },
+    zoom: { controls: false, wheel: true, pinch: true, startScale: world.size, minScale: 0.35, maxScale: 1.8, scaleSpeed: 1.15 },
   });
   ws.MAX_UNDO = 0; // (the way back is that of the whole module)
   setWorld(ws, world);
@@ -339,7 +339,7 @@ export function makeBoard(host, { narrow, dark, font, world, onChange, onSelect,
     if (!ws.getTopBlocks(false).length) return;
     const { viewWidth, viewHeight } = ws.getMetrics();
     const box = ws.getBlocksBoundingBox();
-    const scale = Math.min((viewWidth - 2 * EDGE) / (box.right - box.left), (viewHeight - 2 * EDGE - 40) / (box.bottom - box.top), 1);
+    const scale = Math.min((viewWidth - 2 * EDGE) / (box.right - box.left), (viewHeight - 2 * EDGE - 40) / (box.bottom - box.top), world.size);
     ws.setScale(Math.max(scale, 0.35));
     toStart();
   }
@@ -399,6 +399,16 @@ export function makeBoard(host, { narrow, dark, font, world, onChange, onSelect,
     at: () => ({ x: ws.scrollX, y: ws.scrollY, scale: ws.scale }),
     resize() {
       Blockly.svgResize(ws);
+    },
+    /** Another text size was chosen: what is at the corner stays there, also beside categories that take more room now. */
+    sized(size) {
+      const by = size / world.size;
+      const [x, y] = [ws.scrollX * by, ws.scrollY * by];
+      if (by === 1) return;
+      world.size = size;
+      Blockly.svgResize(ws);
+      ws.setScale(ws.scale * by);
+      ws.scroll(x, y);
     },
     dispose() {
       glide.end?.();

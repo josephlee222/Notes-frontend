@@ -12,7 +12,9 @@ import '@fontsource/roboto/700.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
+import { getAppearance } from './appearance';
 import { storageReady } from './db';
+import { firstFonts } from './fonts/use';
 import { startLanguage, useLanguage } from './i18n';
 import { nameManifest } from './manifestTheme';
 import { signInReady } from './signIn';
@@ -20,9 +22,10 @@ import { signInReady } from './signIn';
 installOverlayScrollbars();
 installKeyboardInset();
 installFocusRing();
-// Already now: the browser reads it as soon as the page is there, which may be before the app is drawn (App.jsx looks after
+// Already now: the browser reads it as soon as the page is there, which may be before the app is drawn (paint.js looks after
 // it from then on).
-nameManifest((document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches && 'dark')) === 'dark');
+const dark = (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches && 'dark')) === 'dark';
+nameManifest(dark, document.documentElement.style.getPropertyValue(dark ? '--page-dark' : '--page-light')); // (put there by index.html)
 
 // Another language draws the whole app anew, so nothing keeps text in the old one.
 // eslint-disable-next-line react-refresh/only-export-components
@@ -41,7 +44,8 @@ const noStorage = async (e) => {
 };
 
 (async () => {
-  await startLanguage();
+  const { font, noteFont } = getAppearance();
+  await Promise.all([startLanguage(), firstFonts(font, noteFont)]); // (the fonts only when they aren't the usual ones)
   await signInReady;
   root.render(
     <StrictMode>

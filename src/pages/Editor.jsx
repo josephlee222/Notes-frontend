@@ -97,6 +97,7 @@ import { getPref, usePref } from '../prefs';
 import MarkdownField, { CursorLayer } from '../components/MarkdownField';
 import GrowTextarea from '../components/GrowTextarea';
 import { GROW_SX } from '../components/growSx';
+import { NOTE_FONT, TAILS } from '../noteText';
 import { isChecklist, itemForLine } from '../components/checklist';
 import TemplateStarter from '../components/TemplateStarter';
 import { AttachmentStrip } from '../components/Attachment';
@@ -166,7 +167,7 @@ const keep = (ref, sel) => {
   ref.current = sel;
 };
 // The title, and what shows other people's carets over it.
-const TITLE_SX = { fontSize: '1.5rem', fontWeight: 600, lineHeight: 1.3, fontFamily: 'inherit', overflowWrap: 'anywhere' };
+const TITLE_SX = { fontSize: '1.5rem', fontWeight: 600, lineHeight: 1.3, fontFamily: NOTE_FONT, overflowWrap: 'anywhere' };
 const LINE_BLOCKS = { '## ': ['heading', 2], '- ': ['bulletList'], '- [ ] ': ['taskList'], '1. ': ['orderedList'], '> ': ['blockquote'] };
 
 // Lower-case text per note object (notes are replaced, never edited in place), for backlink search.
@@ -1033,10 +1034,10 @@ export default function Editor() {
       choicesLabel: t('Heading size'),
       // (Nothing tells what the caret's line is in the Markdown field, so none of them shows as on there.)
       choices: [
-        { id: 'h1', label: t('Large'), sx: { fontSize: 20, fontWeight: 600 }, on: isOn('h1'), run: () => isOn('h1') || setHeading(1) },
-        { id: 'h2', label: t('Medium'), sx: { fontSize: 17, fontWeight: 600 }, on: isOn('h2'), run: () => isOn('h2') || setHeading(2) },
-        { id: 'h3', label: t('Small'), sx: { fontSize: 15, fontWeight: 600 }, on: isOn('h3'), run: () => isOn('h3') || setHeading(3) },
-        { id: 'text', label: t('Normal text'), sx: { fontSize: 15 }, on: rich && !isOn('heading'), run: () => setHeading(0) },
+        { id: 'h1', label: t('Large'), sx: { fontSize: '1.25rem', fontWeight: 600 }, on: isOn('h1'), run: () => isOn('h1') || setHeading(1) },
+        { id: 'h2', label: t('Medium'), sx: { fontSize: '1.0625rem', fontWeight: 600 }, on: isOn('h2'), run: () => isOn('h2') || setHeading(2) },
+        { id: 'h3', label: t('Small'), sx: { fontSize: '0.9375rem', fontWeight: 600 }, on: isOn('h3'), run: () => isOn('h3') || setHeading(3) },
+        { id: 'text', label: t('Normal text'), sx: { fontSize: '0.9375rem' }, on: rich && !isOn('heading'), run: () => setHeading(0) },
       ],
     },
     { id: 'quote', wide: true, label: t('Quote'), icon: <FormatQuote />, run: () => linePrefix('> '), on: isOn('blockquote'), disabled: inTable },
@@ -1158,7 +1159,7 @@ export default function Editor() {
                 </Box>
                 <AvatarGroup max={3} sx={{ mr: 1, '& .MuiAvatar-root': { width: 28, height: 28, fontSize: 13, borderColor: 'background.paper' } }}>
                   {editors.map((e) => (
-                    <Avatar key={e.user_id} aria-label={t('{name} is editing', { name: e.display_name })} sx={{ bgcolor: e.color || 'accent.main', color: '#fff', fontWeight: 600, fontSize: '12px !important' }}>
+                    <Avatar key={e.user_id} aria-label={t('{name} is editing', { name: e.display_name })} sx={{ bgcolor: e.color || 'accent.main', color: e.color ? '#fff' : 'accent.contrastText', fontWeight: 600, fontSize: '12px !important' }}>
                       {initials(e.display_name)}
                     </Avatar>
                   ))}
@@ -1369,7 +1370,7 @@ export default function Editor() {
                     startWriting();
                   }
                 }}
-                sx={{ ...TITLE_SX, p: 0, '& textarea': GROW_SX }}
+                sx={{ ...TITLE_SX, p: 0, '& textarea': { ...GROW_SX, ...TAILS, boxSizing: 'border-box' } }}
                 onPaste={pasteTitle}
                 readOnly={readOnly}
                 inputProps={{ 'aria-label': t('Title'), enterKeyHint: 'next', minRows: 1, maxLength: TITLE_MAX }}

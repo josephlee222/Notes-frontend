@@ -93,8 +93,12 @@ From here:
 
 `node module-sdk/preview.mjs <folder>` shows a module the way the app does, without a server, an account or an installation:
 its page under the app bar, and its code blocks, side panels and menu actions in a note. At the top you choose between light and
-dark, the app's languages, and a phone or a computer. Changes show as soon as they are saved; a mistake in the code shows where
-it is.
+dark, the app's languages, and a phone or a computer, and what people set under Appearance: the accent colour, a tinted or a black
+background, the text size and the font. Look at yours in large text and another accent once, too. Changes show as soon as they are
+saved; a mistake in the code shows where it is.
+
+The app's frame takes all of that from its address: `/app/?theme=dark&lang=ja&accent=blue&tinted=1&black=1&size=125&font=literata`
+(`accent` may be a colour like `%23aa3377`, too). What isn't there stays as it was in the tab.
 
 A code block of yours is drawn where it is in a note (one in a list only by the app). Under a note without one there is a sample
 with the `template` of its slot in it, which begins anew each time that the page loads. **Show code** opens what is in it: type there to be someone else who changes it.
@@ -379,8 +383,9 @@ Menus, dialogs and drawers of MUI cover the app bar by themselves, and the back 
 block there is no room for them: its frame is only as tall as its page. Some of MUI's components say a few words of their own to
 screen readers, in English unless you give them others (`getLabelText` of `Rating`, `closeText` of `Alert`).
 
-The frame has no fonts from the web: it uses the app's font where the device has it, and else the device's own. To bring Roboto
-along (22 KB for each weight), `import '@fontsource/roboto/latin-400.css'`, and 500 and 700 as you need them.
+The frame has no fonts from the web. A font that the person chose in Settings comes from the app by itself, a moment after the page
+([The look](#the-look)). The app's usual one, Roboto, is used where the device has it, and else the device's own. To bring it along
+(22 KB for each weight), `import '@fontsource/roboto/latin-400.css'`, and 500 and 700 as you need them.
 
 ### Both halves
 
@@ -680,16 +685,32 @@ A call that fails throws a `NotesError` with a `message` for people and a `code`
 
 ### The look
 
-`connect()` applies the app's theme as CSS variables on `<html>` and keeps them up to date when the person switches themes,
-with `data-theme="light|dark"`:
+People choose how their app looks: light or dark, an accent colour, a tinted or a black background, a font and the text size.
+`connect()` applies all of it to `<html>` as CSS variables and keeps them up to date, with `data-theme="light|dark"`, and `data-black`
+where the background is black (something darker than the page can't be seen there):
 
 - `--notes-primary`, `--notes-accent` and `--notes-primary-container`, each with the colour for what lies on it
-  (`--notes-on-primary`, `--notes-on-accent`, `--notes-on-primary-container`)
-- `--notes-background`, `--notes-surface`, `--notes-paper`, `--notes-hover`, `--notes-divider`
+  (`--notes-on-primary`, `--notes-on-accent`, `--notes-on-primary-container`). Under the mouse they are `--notes-primary-dark` and
+  `--notes-accent-hover`; `--notes-primary-light` is a pale one
+- `--notes-background`, `--notes-surface` (the app bar; `-scrolled` with something under it, `-search` for its field),
+  `--notes-paper`, `--notes-sheet` (dialogs), `--notes-menu`, `--notes-border` (of a card), `--notes-hover`, `--notes-divider`
 - `--notes-text`, `--notes-text-muted`, `--notes-error`
+- `--notes-snack`, `--notes-on-snack`, `--notes-snack-action`: a message at the bottom, and its button
 - `--notes-font`, `--notes-radius`, `--notes-ease`, `--notes-short`, `--notes-medium`
 
-Durations are `0ms` when they prefer reduced motion.
+Write `var(--notes-primary)` and not the amber that the app has at first. Older versions of the app don't tell
+the ones of messages, dialogs, menus and borders, nor the variants of the others: `var(--notes-menu, var(--notes-paper))`. (`kit.css`
+has those of messages.) Durations are `0ms` when they prefer reduced motion.
+
+The **text size** is the font size of `<html>`: give text, and what is as tall or wide as text, in `rem`, and both follow.
+
+A chosen **font** may be one that devices don't have. The SDK gets its files from the app then (`host.font`), Latin letters in every weight, and
+puts them into the page. Your page shows before that; only a code block waits up to 0.3 s with its height. What you measured text for, like
+the labels of a chart, has to be measured again when they are there: `document.fonts.addEventListener('loadingdone', draw)`. A code block
+has the font of the note that it is in, which people can choose apart from that of the app.
+
+`onTheme(fn)` tells you of every change, and `theme()` what it is now: `{ mode, colors, look: { accent, tinted, black }, font, textSize, radius, motion }`,
+for a canvas or anything else that CSS doesn't reach.
 
 ## Storage
 

@@ -33,6 +33,10 @@ const moduleOfId = (id) =>
 // lazy-chunks, but nobody waits for them when the app is installed.)
 // Language files are cached for the people who use them (public/push-sw.js), listed in locales.json.
 const LOCALE = /[\\/]src[\\/]i18n[\\/]locales[\\/]([\w-]+)\.json$/;
+// The same goes for the files of the fonts to choose from: src/fonts/load.js keeps those of the chosen ones, and an update finds
+// its own in fonts.json.
+const LOOK_FONT = /node_modules[\\/]@fontsource(?:-variable)?[\\/](?!roboto[\\/]).*[\\/]([\w-]+)\.woff2$/;
+const FONT_PACKAGE = /node_modules[\\/](@fontsource(?:-variable)?[\\/][\w-]+)[\\/].*\.woff2$/;
 const NOT_OFFLINE = new RegExp(`(EditorLab|pages[\\\\/](AdminHub|OAuthConsent|PublicNotebook|storage[\\\\/]StoragePage)|modules[\\\\/](askedNews|YouAskedFor))\\.jsx?|${LOCALE.source}`);
 
 const VENDOR = /node_modules[\\/](react|react-dom|scheduler|react-router|react-transition-group|@mui[\\/](material|system|utils|styled-engine|private-theming|core-downloads-tracker)|@emotion|@popperjs|stylis|hoist-non-react-statics|clsx|prop-types|react-is|@babel[\\/]runtime)[\\/]/;
@@ -119,6 +123,15 @@ function chunkLists() {
         return id ? [[id, c.fileName]] : [];
       });
       this.emitFile({ type: 'asset', fileName: 'locales.json', source: `${JSON.stringify(Object.fromEntries(locales.sort()), null, 2)}\n` });
+      const fonts = Object.values(bundle).flatMap((a) => {
+        const name = a.type === 'asset' && a.originalFileNames[0]?.match(LOOK_FONT)?.[1];
+        return name ? [[name, a.fileName]] : [];
+      });
+      this.emitFile({ type: 'asset', fileName: 'fonts.json', source: `${JSON.stringify(Object.fromEntries(fonts.sort()), null, 2)}\n` });
+      // Their licence wants to be handed out with them, and Roboto's too. (Nobody fetches this one.)
+      const packages = new Set(Object.values(bundle).flatMap((a) => (a.type === 'asset' && a.originalFileNames[0]?.match(FONT_PACKAGE)?.[1]) || []));
+      const licences = [...packages].sort().map((name) => `${name}\n\n${readFileSync(new URL(`./node_modules/${name}/LICENSE`, import.meta.url), 'utf8').trim()}\n`);
+      this.emitFile({ type: 'asset', fileName: 'font-licences.txt', source: licences.join(`\n\n${'='.repeat(80)}\n\n`) });
       this.emitFile({ type: 'asset', fileName: 'module-chunks.json', source: `${JSON.stringify(sorted, null, 2)}\n` });
     },
   };
@@ -179,6 +192,7 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         chunkFileNames: (c) => (LOCALE.test(c.facadeModuleId || '') ? 'assets/locale-[name]-[hash].js' : 'assets/[name]-[hash].js'),
+        assetFileNames: (a) => (LOOK_FONT.test(a.originalFileNames[0] || '') ? 'assets/look-[name]-[hash][extname]' : 'assets/[name]-[hash][extname]'),
         codeSplitting: {
           groups: [
             // React, MUI and the router change only when dependencies are updated, so they get their own
@@ -269,7 +283,7 @@ export default defineConfig({
         // With its content in the address: browsers and Cloudflare keep the file for weeks, and an update would
         // install with the old one.
         importScripts: [`/push-sw.js?${createHash('sha256').update(readFileSync(new URL('./public/push-sw.js', import.meta.url))).digest('hex').slice(0, 8)}`],
-        navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//, /^\/share-target/, /^\/oauth\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//, /^\/share-target/, /^\/oauth\//, /^\/font-licences\.txt$/],
         runtimeCaching: [
           {
             // The app's texts in the languages used on this device, without an end date: an app that was closed for
@@ -288,6 +302,13 @@ export default defineConfig({
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/') && url.pathname.endsWith('.css'),
             handler: 'CacheFirst',
             options: { cacheName: 'lazy-styles', expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 60 } },
+          },
+          {
+            // The font chosen for the app or for notes, without an end date either. src/fonts/load.js fills and tidies this
+            // cache, and push-sw.js adds the new files during an app update.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/look-'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'look-fonts' },
           },
           {
             // Fonts left out of the precache (other scripts, KaTeX); file names carry a hash, so they never change.

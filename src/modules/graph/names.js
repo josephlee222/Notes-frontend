@@ -9,7 +9,7 @@ export function shortName(title, max) {
   return `${cut}…`;
 }
 
-/** Half of a name's width on screen, at this font size. */
+/** Half of a name's width on screen, at this font size. (Times what its letters are wider than Roboto's.) */
 export const halfWidth = (name, fontSize) => textWidth(name) * fontSize * 0.283;
 
 /** Where a name goes, from the middle of a dot that is r across half way: [x, y, text-anchor]. */
@@ -44,9 +44,9 @@ function segmentHitsBox([x1, y1, x2, y2], { l, r, t, b }) {
  * notes. A name goes under its dot, or above it when a link line would run through it there. One that would overlap
  * a name already placed is left out; zooming in brings it back.
  * at(id): the dot's place on the map. view: { x, y, k }. width: of the drawing area on wide screens, where names may
- * also stand beside a dot, or 0. Returns a Map of id -> 'below', 'above', 'right' or 'left'.
+ * also stand beside a dot, or 0. wider: than Roboto, of the font's letters. Returns a Map of id -> 'below', 'above', 'right' or 'left'.
  */
-export function placeNames({ nodes, edges, at, view, names, fontSize, width, selected, near }) {
+export function placeNames({ nodes, edges, at, view, names, fontSize, wider = 1, width, selected, near }) {
   const sides = new Map();
   const many = nodes.length > 24 && view.k < 0.9;
   const rank = (n) => (n.id === selected ? 1e6 : near?.has(n.id) ? 1e5 : 0) + n.degree;
@@ -62,7 +62,7 @@ export function placeNames({ nodes, edges, at, view, names, fontSize, width, sel
     if (many && n.id !== selected && !near?.has(n.id) && n.degree < 3) continue;
     const [cx, cy] = onScreen(n.id);
     const r = nodeRadius(n.degree) * Math.max(1, view.k);
-    const half = halfWidth(names.get(n.id), fontSize) + 3;
+    const half = halfWidth(names.get(n.id), fontSize * wider) + 3;
     const beside = { t: cy - fontSize / 2 - 3, b: cy + fontSize / 2 + 3 };
     const below = { l: cx - half, r: cx + half, t: cy + r + 2, b: cy + r + fontSize + 6 };
     const above = { l: cx - half, r: cx + half, t: cy - r - fontSize - 8, b: cy - r - 2 };

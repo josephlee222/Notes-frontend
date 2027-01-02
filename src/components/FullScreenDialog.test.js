@@ -36,3 +36,12 @@ test('on a wide screen: its buttons below, with their whole names', () => {
   expect(html.indexOf('Save labels')).toBeGreaterThan(html.indexOf('What is in it'));
   expect(buttons(draw())).toEqual(['Close']); // nothing to do in it: an X at the top
 });
+
+test('buttons beside the title are no part of its name', () => {
+  for (const phone of [true, false]) {
+    screen.phone = phone;
+    const html = draw({ tools: createElement('button', null, 'Reset'), closeText: 'Close' });
+    const id = html.match(/aria-labelledby="([^"]*)"/)[1];
+    expect([...html.matchAll(/<(\w+)[^>]* id="([^"]*)"/g)].filter((m) => m[2] === id).map((m) => m[1])).toEqual(['h2']);
+  }
+});

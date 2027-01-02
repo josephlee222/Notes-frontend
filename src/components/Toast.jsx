@@ -21,8 +21,8 @@ function useLeft() {
 }
 
 /** A short message at the bottom of the screen. msg: { text, action: { label, onClick, stays: ms }, shown, key }, or null.
- *  shown: it goes on here after another Toast, so it doesn't come in again. above: over the offer of a new version. */
-export default function Toast({ msg, onClose, anchorOrigin, above }) {
+ *  shown: it goes on here after another Toast, so it doesn't come in again. */
+export default function Toast({ msg, onClose, anchorOrigin }) {
   const { rail } = useShell();
   const left = useLeft();
   return (
@@ -49,7 +49,7 @@ export default function Toast({ msg, onClose, anchorOrigin, above }) {
           </Button>
         )
       }
-      sx={{ bottom: aboveBar(above && !anchorOrigin ? 156 : 96), ...(anchorOrigin ? { right: { sm: 'calc(24px + var(--edge-r))' } } : besideRail(rail)) }}
+      sx={{ bottom: aboveBar(), ...(anchorOrigin ? { right: { sm: 'calc(24px + var(--edge-r))' } } : { mb: 'var(--offer-h, 0px)', ...besideRail(rail) }) }}
     />
   );
 }

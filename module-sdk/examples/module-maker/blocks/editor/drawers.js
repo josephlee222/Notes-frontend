@@ -12,7 +12,7 @@ const GAP = { block: 14, label: 10, button: 18 };
 Object.assign(Blockly.FlyoutButton, { TEXT_MARGIN_X: 16, TEXT_MARGIN_Y: 8, BORDER_RADIUS: 17 });
 Blockly.Scrollbar.scrollbarThickness = 12;
 const EDGE = 16; // around the blocks in a drawer
-const WIDE = 520; // the most a drawer takes: longer blocks go on behind its edge until they are taken out
+const WIDE = 520; // the most a drawer takes, in text of the usual size: longer blocks go on behind its edge until they are taken out
 
 /** A category, with a dot in its colour. */
 class Category extends ToolboxCategory {
@@ -59,17 +59,20 @@ class Drawer extends VerticalFlyout {
   get narrow() {
     return this.targetWorkspace.horizontalLayout;
   }
+  get size() {
+    return worldOf(this.targetWorkspace)?.size ?? 1;
+  }
   getFlyoutScale() {
-    return this.scale || 0.92;
+    return this.scale || 0.92 * this.size;
   }
   /** One under the other, but what is short (data) side by side. */
   layout_(items) {
     const longest = Math.max(1, ...items.map((item) => item.getElement().getBoundingRectangle().getWidth()));
     // (On a phone everything is a bit smaller where long blocks wouldn't fit beside it.)
-    if (this.narrow) this.scale = Math.min(0.9, Math.max(0.78, (this.targetWorkspace.getMetrics().viewWidth - 2 * EDGE) / longest));
+    if (this.narrow) this.scale = Math.min(0.9 * this.size, Math.max(0.78, (this.targetWorkspace.getMetrics().viewWidth - 2 * EDGE) / longest));
     const scale = (this.workspace_.scale = this.getFlyoutScale());
     const edge = EDGE / scale;
-    const room = (this.narrow ? this.targetWorkspace.getMetrics().viewWidth : 340) / scale - edge;
+    const room = (this.narrow ? this.targetWorkspace.getMetrics().viewWidth : 340 * this.size) / scale - edge;
     let [x, y, tall, last] = [edge, edge, 0, ''];
     for (const item of items) {
       const element = item.getElement();
@@ -89,7 +92,7 @@ class Drawer extends VerticalFlyout {
     const { scale } = this.workspace_;
     const view = this.targetWorkspace.getMetrics();
     const widest = Math.max(0, ...this.getContents().filter((i) => i.getType() !== 'sep').map((i) => i.getElement().getBoundingRectangle().right));
-    this.width_ = this.narrow ? view.viewWidth : Math.round(Math.min(Math.max(widest * scale + EDGE + 6, 240), WIDE, view.viewWidth * 0.85));
+    this.width_ = this.narrow ? view.viewWidth : Math.round(Math.min(Math.max(widest * scale + EDGE + 6, 240), WIDE * this.size, view.viewWidth * 0.85));
     this.position();
     this.targetWorkspace.recordDragTargets();
   }

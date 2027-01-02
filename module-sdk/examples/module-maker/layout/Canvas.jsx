@@ -1,5 +1,5 @@
 // The canvas: the screen as people will see it, where parts are selected, moved and put.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { reduced, t } from 'notes-kit/react';
 import { PLACES } from '../model/catalogue.js';
@@ -7,7 +7,7 @@ import { findPart, placeOfScreen } from '../model/project.js';
 import { dropAt } from './drop.js';
 import { EmptyWords, Frame } from './Frame.jsx';
 import { onCanvasKey } from './keys.js';
-import { varsOf } from './looks.js';
+import { useVars } from './looks.js';
 import { elementsIn, partsAt, viewOf } from './measure.js';
 import { Overlay } from './Overlay.jsx';
 import { kindName, useDragging, usePlanner } from './Planner.jsx';
@@ -47,7 +47,7 @@ function OneCanvas({ wide, dark, bare, below = 0, onScreen, sx }) {
   const height = Math.max(((room?.h ?? 600) - (bare ? 0 : ROOM + 16)) / scale, 200);
 
   const mode = dark ? 'dark' : 'light';
-  const vars = useMemo(() => varsOf(mode), [mode]);
+  const vars = useVars(mode);
   const { host, layer, boxes, now } = useScreen(project, screen, { mode, layoutKey: `${width} ${scale}`, panes });
   const node = useCallback((name) => host.current?.shadowRoot && elementsIn(host.current.shadowRoot).get(name), [host]);
   const label = selected && boxes?.all.has(selected) ? kindName(findPart(project, selected).part) : '';

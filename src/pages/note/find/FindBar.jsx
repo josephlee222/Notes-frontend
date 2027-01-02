@@ -20,7 +20,7 @@ const SMALL = 'inset(0 0 0 70% round 28px)';
 // Large text on a small screen: the number stands under the words, or there would be no room for these.
 const STACKED = {
   display: 'block',
-  '& .MuiInputBase-root': { display: 'block', fontSize: 'max(16px, .85rem)' },
+  '& .MuiInputBase-root': { display: 'block', fontSize: '.85rem' },
   '& input': { display: 'block', height: '1.25em', p: 0 },
   '& [role=status]': { px: 0, minHeight: '1.15em', fontSize: 'max(11px, .6rem)', lineHeight: 1.15 },
 };
@@ -170,7 +170,7 @@ export default function FindBar({ open, words, editor, refs, ready, content, pap
               step(e.shiftKey ? -1 : 1);
             }}
             placeholder={t('Find in note')}
-            sx={{ flex: 1, minWidth: 0, fontSize: 'max(16px, 1rem)' }}
+            sx={{ flex: 1, minWidth: 0 }}
             inputProps={{ 'aria-label': t('Find in note'), type: 'text', enterKeyHint: 'search', autoComplete: 'off', autoCapitalize: 'none', spellCheck: false }}
           />
           <Box role="status" sx={{ px: 1, typography: 'body2', opacity: 0.8, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>

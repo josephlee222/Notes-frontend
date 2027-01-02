@@ -1,8 +1,11 @@
 // Pieces that several views of the page draw.
 import { button, el, num, t } from 'notes-kit';
 import BACK from 'notes-kit/icons/ArrowBack';
-import { bar } from 'notes-sdk';
+import { bar, onTheme } from 'notes-sdk';
 import { relative } from './words.js';
+
+// (Whether the person chose another accent than amber, for which some colours were picked by hand: stats.css and study.css.)
+onTheme(({ look }) => document.documentElement.classList.toggle('mixed', (look?.accent ?? 'amber') !== 'amber'));
 
 export const now = () => Date.now() / 1000;
 export const chip = (text, cls = '') => el('span', { class: `chip ${cls}`.trim() }, text);

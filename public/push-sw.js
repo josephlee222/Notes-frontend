@@ -24,6 +24,22 @@ self.addEventListener('install', (event) => {
   );
 });
 
+/* The same for the font that was chosen, where the update has other files of it. The app leaves the names of the ones it has
+   here (src/fonts/load.js): nothing while it is the usual font. */
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const saved = await (await caches.open('settings')).match('/__fonts');
+      if (!saved) return;
+      const names = await saved.json();
+      const files = await (await fetch('/fonts.json', { cache: 'no-store' })).json();
+      const cache = await caches.open('look-fonts');
+      const add = async (file) => (await cache.match(file)) || cache.add(file);
+      await Promise.allSettled(names.filter((name) => files[name]).map((name) => add(`/${files[name]}`)));
+    })().catch(() => {}),
+  );
+});
+
 self.addEventListener('push', (event) => {
   let data = {};
   try {

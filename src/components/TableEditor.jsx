@@ -5,6 +5,7 @@ import Remove from '@mui/icons-material/Remove';
 import FullScreenDialog from './FullScreenDialog';
 import GrowTextarea from './GrowTextarea';
 import { GROW_SX } from './growSx';
+import { NOTE_FONT } from '../noteText';
 import { toMarkdown } from './markdownTables';
 import { useResetOn } from '../useReset';
 import { num, t } from '../i18n';
@@ -90,7 +91,7 @@ export default function TableEditor({ open, table, onClose, onSave, onDelete }) 
                   <Box
                     component="td"
                     key={j}
-                    sx={{ border: 1, borderColor: 'divider', p: 0, minWidth: 110, verticalAlign: 'top', bgcolor: i === 0 ? 'action.hover' : undefined }}
+                    sx={{ border: 1, borderColor: 'divider', p: 0, minWidth: '6.875rem', verticalAlign: 'top', bgcolor: i === 0 ? 'action.hover' : undefined }}
                   >
                     <InputBase
                       // Enter starts another line in the cell.
@@ -98,7 +99,7 @@ export default function TableEditor({ open, table, onClose, onSave, onDelete }) 
                       value={c}
                       onChange={(e) => set(i, j, e.target.value)}
                       placeholder={i === 0 ? t('Header') : ''}
-                      sx={{ px: 1, py: 0.5, width: '100%', fontWeight: i === 0 ? 600 : 400, textAlign: align[j] || undefined, '& textarea': { ...GROW_SX, textAlign: 'inherit' } }}
+                      sx={{ px: 1, py: 0.5, width: '100%', fontFamily: NOTE_FONT, fontWeight: i === 0 ? 600 : 400, textAlign: align[j] || undefined, '& textarea': { ...GROW_SX, textAlign: 'inherit' } }}
                       inputProps={{ 'aria-label': t('Row {row} column {column}', { row: i + 1, column: j + 1 }) }}
                     />
                   </Box>

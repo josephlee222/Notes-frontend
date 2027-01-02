@@ -15,6 +15,7 @@ import { preprocessWiki } from '../markdown/text';
 import { useLatest } from '../useLatest';
 import { useShell } from './shell';
 import { boxAfterNumber, boxLook, boxPlace, listLook, textAfterNumber, tickedLook } from '../markdown/listLook';
+import { leading, NOTE_FONT } from '../noteText';
 import { headingLook } from '../markdown/headingLook';
 import { useWideMath, wideMathSx } from '../markdown/wideMath';
 import { useContentModules } from '../modules/content';
@@ -249,7 +250,8 @@ export default function Markdown({ children, onToggleTask, onWikiLink, wikiExist
       sx={(t) => ({
         ...wideMathSx,
         wordBreak: 'break-word',
-        lineHeight: 1.65,
+        fontFamily: NOTE_FONT,
+        lineHeight: leading(1.65),
         '& .pic': { borderRadius: '8px', my: 1 },
         '& a': { color: t.palette.primary.dark },
         '& .image-full img': { cursor: 'zoom-in' },

@@ -62,8 +62,7 @@ export default function Login({ reason }) {
         justifyContent: 'center',
         gap: 1.5,
         p: 2,
-        background: (theme) =>
-          theme.palette.mode === 'dark' ? 'linear-gradient(180deg,#2b2b2b,#1c1c1c)' : 'linear-gradient(180deg,#e0e0e0,#f5f5f5)',
+        background: ({ palette: p }) => `linear-gradient(180deg,${p.mode === 'dark' ? p.surface.sheet : p.grey[300]},${p.background.default})`,
       }}
     >
       <Paper sx={{ p: 3, width: '100%', maxWidth: 400, borderRadius: '28px' }} elevation={0}>
@@ -71,7 +70,7 @@ export default function Login({ reason }) {
           <Box sx={{ bgcolor: 'accent.main', color: 'accent.contrastText', borderRadius: '20px', p: 1.5, display: 'flex' }}>
             <EditNoteRounded fontSize="large" />
           </Box>
-          <Typography component="h1" sx={{ fontWeight: 600 }} variant="h5">
+          <Typography component="h1" sx={{ fontWeight: 600, textAlign: 'center' }} variant="h5">
             Cloud Notepad
           </Typography>
           <Typography variant="body2" color={reason ? 'textPrimary' : 'textSecondary'} sx={{ textAlign: 'center', textWrap: 'balance' }}>

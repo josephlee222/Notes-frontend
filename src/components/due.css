@@ -10,7 +10,7 @@
   border-radius: 8px;
   font-size: 0.8em;
   font-weight: 500;
-  line-height: 1.6;
+  line-height: calc(1.6 * min(1, var(--note-leading, 1))); /* (no higher than a line, or it makes that higher, or touches the next date) */
   white-space: nowrap;
   text-decoration: none;
 }

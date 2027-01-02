@@ -3,6 +3,8 @@
 // A box takes the place of the bullet, or stands after the number. So the text of both kinds of item starts at the same
 // place in a list that has both.
 
+import { leading } from '../noteText';
+
 // (In em: as big as the text asks for, 24 px and a gap of 4 px in a note.)
 const SIZE = 1.5;
 const GAP = 0.25;
@@ -24,7 +26,7 @@ export const boxLook = (t) => ({
 });
 
 /** Where it goes in its item, which is position: relative: next to the first line. */
-export const boxPlace = { position: 'absolute', left: `${-(SIZE + GAP)}em`, top: `${0.825 - SIZE / 2}em` }; // (0.825em: the middle of a line)
+export const boxPlace = { position: 'absolute', left: `${-(SIZE + GAP)}em`, top: `calc(${leading('0.825em')} - ${SIZE / 2}em)` }; // (0.825em: the middle of a line)
 /** In a numbered list: after the number, with the text moved on. */
 export const boxAfterNumber = { left: 0 };
 export const textAfterNumber = { pl: `${SIZE + GAP}em` };

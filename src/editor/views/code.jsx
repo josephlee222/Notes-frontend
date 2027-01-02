@@ -107,7 +107,7 @@ function DiagramBlockView({ node, editor, getPos, selected }) {
       )}
       <Box contentEditable={false} className="code-lang" data-own-events="">
         {editor.isEditable ? (
-          <Button size="small" onMouseDown={(e) => e.preventDefault()} onClick={toggle} sx={{ minWidth: 0, py: 0, fontSize: 12 }}>
+          <Button size="small" onMouseDown={(e) => e.preventDefault()} onClick={toggle} sx={{ minWidth: 0, py: 0, fontSize: '0.75rem' }}>
             {open ? t('Show diagram') : t('Edit diagram')}
           </Button>
         ) : (

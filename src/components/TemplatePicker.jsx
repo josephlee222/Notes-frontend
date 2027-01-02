@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { useNotes } from '../hooks';
 import { BUILT_IN_TEMPLATES } from '../templates';
 import { noteColor } from '../notes';
+import { NOTE_FONT } from '../noteText';
 import { useModule } from '../modules/useModules';
 import { t } from '../i18n';
 import FullScreenDialog from './FullScreenDialog';
@@ -17,7 +18,7 @@ export function TemplateCard({ template, onClick }) {
   return (
     <Card sx={{ breakInside: 'avoid', mb: 1.5, ...(tint ? { bgcolor: tint, borderColor: 'transparent' } : {}) }}>
       <CardActionArea onClick={onClick} sx={{ p: 1.75, display: 'block' }}>
-        <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
+        <Typography variant="subtitle2" sx={{ fontFamily: NOTE_FONT, fontWeight: 600, mb: 0.5, overflowWrap: 'break-word' }}>
           {template.title || t('Untitled template')}
         </Typography>
         <Box

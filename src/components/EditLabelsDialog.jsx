@@ -50,6 +50,7 @@ import { takes, useLabelDrag } from './useLabelDrag';
 import { useShell } from './shell';
 import { canAnimate, chevronTransition, foldProps, showRow, toggleFold, useRowMotion } from '../motion';
 import { isEnter, isEscape } from '../keys';
+import { CLAMPED_TAILS } from '../noteText';
 import { msg, num, sentences, t } from '../i18n';
 
 const INDENT = 14; // px per level, as in the sidebar
@@ -140,7 +141,7 @@ function DropHint({ label, left }) {
   return (
     <Box sx={{ position: 'absolute', inset: `0 0 0 ${left}px`, pr: 1, borderRadius: '0 24px 24px 0', overflow: 'hidden', display: 'flex', flexFlow: 'row-reverse wrap', justifyContent: 'flex-end', bgcolor: 'primaryContainer.main', color: 'primaryContainer.contrastText', pointerEvents: 'none' }}>
       <Box sx={{ ...item, maxWidth: '100%' }}>
-        <Typography variant="body2" sx={{ fontWeight: 500, lineHeight: 1.3, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+        <Typography variant="body2" sx={{ ...CLAMPED_TAILS, fontWeight: 500, lineHeight: 1.3, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
           {t('Move into {label}', { label })}
         </Typography>
       </Box>
@@ -220,7 +221,7 @@ function Row({ node, field, focused, checking, open, onToggle, onEdit, onMenu, d
             aria-label={t('Label {name}, rename', { name: node.path })}
             sx={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: '8px', px: 1, gap: 1, scrollMargin: '72px 0 16px', '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' } }}
           >
-            <Typography component="span" sx={{ flex: 1, minWidth: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', lineHeight: 1.3 }}>
+            <Typography component="span" sx={{ ...CLAMPED_TAILS, flex: 1, minWidth: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', lineHeight: 1.3 }}>
               {node.leaf}
             </Typography>
             {pinned && <PushPin aria-label={t('Pinned', { ctx: 'label' })} sx={{ fontSize: 16, color: 'primary.dark', flexShrink: 0 }} />}

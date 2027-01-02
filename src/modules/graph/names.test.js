@@ -42,6 +42,11 @@ describe('which names there is room for', () => {
     expect(place(all).has('hub')).toBe(true);
     expect([...place({ ...all, selected: 'away', near: new Set(['close']) }).keys()]).toEqual(['away', 'close']);
   });
+  it('takes up more of it in a font with wide letters', () => {
+    const near = { hub: { x: 0, y: 0 }, close: { x: 90, y: 0 }, away: { x: 0, y: 200 } };
+    const sideOf = (wider) => place({ at: (id) => near[id], wider }).get('close');
+    expect([sideOf(1), sideOf(1.7)]).toEqual(['below', 'above']);
+  });
   it('leaves the names of quiet notes out while many are far away', () => {
     const many = Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, degree: i ? 1 : 4 }));
     const far = { nodes: many, names: new Map(many.map((n) => [n.id, n.id])), at: (id) => ({ x: Number(id.slice(1)) * 100, y: 0 }) };

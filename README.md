@@ -9,6 +9,7 @@ A self-hostable Markdown notepad that feels like a native Android app. Built wit
 - MCP to connect to your preferred GPTs/agents
 - PWA installable for offline use except for extensions
 - Toggleable features (Enable/Disable features)
+- Appearance settings: accent colour, tinted and black backgrounds, fonts, text size and line spacing, synced across devices
 - Extendable with custom modules using the mini SDK (Can be human or AI created/Several examples available in this repo)
 
 Backend: [Notes-backend](https://github.com/josephlee222/Notes-backend).
@@ -57,7 +58,22 @@ Where more is written down:
 - `src/i18n/README.md`: the app is in English, Japanese and Chinese (Simplified and Traditional). `npm run i18n` says which texts have no translation yet, and `src/i18n/GLOSSARY.md` which words to use.
 - `src/modules/README.md`: the features that can be switched off (Tasks, Graph, Reminders...), and how to add one.
 - `module-sdk/README.md`: custom modules, which an admin installs as a zip under Admin › Features. They run in frames of their own, apart from the app.
-- `index.html` has a small script that runs before the app: it sets the theme of the first frame and asks for the sign-in page early. The Content-Security-Policy in `nginx.conf` lets it run by its hash, and `npm test` gives the new one when it changes.
+- `index.html` has a small script that runs before the app: it sets the theme, colours and text size of the first frame (from `notes.look`, which `src/paint.js` keeps) and asks for the sign-in page early. The Content-Security-Policy in `nginx.conf` lets it run by its hash, and `npm test` gives the new one when it changes.
+
+### Appearance
+
+Settings › Appearance (`/settings?page=appearance`). What is chosen lives in `src/appearance.js`, and for the account on the server. The later change wins, and only touches the settings that it is about.
+
+| | Kept |
+| --- | --- |
+| Accent colour, tinted background, black background, fonts, line spacing | Account (on the device alone with sync off) |
+| Theme, text size, the sync switch | Device |
+
+- **Colours:** `src/palette.js` makes every colour of the app from one accent, with enough contrast for text in light, dark and black. Take colours from the theme (`primary.main`, `theme.look`), never as a hex code. A new preset is a line in `ACCENTS`, and its name in `COLOR_NAMES` (`src/labels.js`).
+- **Fonts:** a new one takes a package from `@fontsource`, a line in `src/fonts/list.js` and one in `src/fonts/load.js`, then `python3 scripts/fontNames.py`. A font is downloaded when it is chosen, and works offline from then on. The build puts the licences of all fonts into `font-licences.txt`.
+- **Text size:** sizes are in `rem` or from the theme, so that they follow the setting. What is made of pixels asks `src/textScale.js`.
+- **Notes:** text of a note uses `NOTE_FONT` and `leading()` from `src/noteText.js`.
+- **Installed app:** nginx answers `/manifest-<colour>.webmanifest` with the page's colour, for the start screen and status bar on Android.
 
 ## Deploy
 

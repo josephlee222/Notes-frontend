@@ -1,6 +1,6 @@
 /* How the plain parts of the kit look (menu.js, dialog.js, fields.js, snack.js, popover.js), and the ground for your own. It is in a layer, so whatever
    your own styles say wins, however simple their selector. Colours, font, radius and timing come from the app (applyTheme in the SDK); the ones here are
-   there until it has told them. Text, and what is as tall as text, is in rem: it follows the text size that someone set in the browser, as the app does. */
+   there until it has told them. Text, and what is as tall as text, is in rem: it follows the text size that someone chose in the app or set in the browser. */
 @layer notes-kit {
   :root {
     --notes-background: #f5f5f5;
@@ -17,6 +17,9 @@
     --notes-primary-container: #ffe082;
     --notes-on-primary-container: #261900;
     --notes-error: #d32f2f;
+    --notes-snack: #322f28;
+    --notes-on-snack: #f6f0e4;
+    --notes-snack-action: #ffd75e;
     --notes-font: system-ui, sans-serif;
     --notes-radius: 16px;
     --notes-ease: cubic-bezier(0.2, 0, 0, 1);
@@ -27,6 +30,9 @@
     --shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.16);
   }
   [data-theme='dark'] {
+    --notes-snack: #e8e4dc;
+    --notes-on-snack: #1d1b16;
+    --notes-snack-action: #6b4700;
     --fill: rgba(255, 255, 255, 0.06);
     --shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
   }
@@ -530,14 +536,10 @@
     min-height: 3rem;
     padding: 6px 16px;
     border-radius: 14px;
-    background: #322f28;
-    color: #f6f0e4;
+    background: var(--notes-snack);
+    color: var(--notes-on-snack);
     box-shadow: var(--shadow);
     overflow-wrap: anywhere;
-  }
-  [data-theme='dark'] .snack {
-    background: #e8e4dc;
-    color: #1d1b16;
   }
   .snack button {
     flex: none;
@@ -547,12 +549,9 @@
     border: 0;
     border-radius: 99px;
     background: none;
-    color: #ffd75e;
+    color: var(--notes-snack-action);
     font-weight: 600;
     cursor: pointer;
-  }
-  [data-theme='dark'] .snack button {
-    color: #6b4700;
   }
   @media (hover: hover) {
     .snack button:hover {

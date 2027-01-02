@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { ButtonBase, Grow, Paper, Popper } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import { useScroller } from '../../components/pane';
@@ -13,11 +13,11 @@ const ROOM = [
 ];
 
 // Moves the line being written up from under the row, so that what a choice does to it can be seen.
-function showLine(anchorEl, scroller) {
+function showLine(anchorEl, scroller, row) {
   const node = window.getSelection()?.focusNode;
   const line = (node?.nodeType === Node.TEXT_NODE ? node.parentElement : node)?.getBoundingClientRect();
   if (!line) return;
-  const under = line.bottom + 76 - anchorEl.getBoundingClientRect().top;
+  const under = line.bottom + row.offsetHeight + 24 - anchorEl.getBoundingClientRect().top;
   if (under > 0) scroller.scrollBy({ top: Math.min(under, Math.max(0, line.top - 72)), behavior: reducedMotion() ? 'auto' : 'smooth' });
 }
 
@@ -30,7 +30,6 @@ export default function ToolChoices({ anchorEl, open, byKey, label, choices, onC
   const scroller = useScroller();
   useEffect(() => {
     if (!open) return undefined;
-    showLine(anchorEl, scroller);
     const away = (e) => !anchorEl.contains(e.target) && !e.target.closest?.('[data-tool-choices]') && onClose();
     const key = (e) => {
       const here = e.target === anchorEl || e.target.closest?.('[data-tool-choices]');
@@ -49,12 +48,13 @@ export default function ToolChoices({ anchorEl, open, byKey, label, choices, onC
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('input', onClose, true);
     };
-  }, [open, anchorEl, scroller, onClose]);
+  }, [open, anchorEl, onClose]);
+  const shown = useCallback((row) => row && showLine(anchorEl, scroller, row), [anchorEl, scroller]);
   return (
     <Popper open={open} anchorEl={anchorEl} placement="top" transition sx={{ zIndex: 'modal' }} modifiers={ROOM}>
       {({ TransitionProps }) => (
         <Grow {...TransitionProps} timeout={reducedMotion() ? 0 : TIMING.menu} style={{ transformOrigin: 'bottom' }}>
-          <Paper data-tool-choices="" role="group" aria-label={label} elevation={4} onKeyDown={alongRow} onMouseDown={(e) => e.preventDefault()} sx={{ display: 'flex', p: 0.5, borderRadius: '16px' }}>
+          <Paper ref={shown} data-tool-choices="" role="group" aria-label={label} elevation={4} onKeyDown={alongRow} onMouseDown={(e) => e.preventDefault()} sx={{ display: 'flex', flexWrap: 'wrap', maxWidth: 'calc(100vw - 16px)', p: 0.5, borderRadius: '16px' }}>
             {choices.map((c, i) => (
               <ButtonBase
                 key={c.id}

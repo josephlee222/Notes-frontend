@@ -60,10 +60,10 @@ function BlockNote({ of: { player, project, settings, set }, children }) {
           <Typography variant="h5" component="p" sx={{ fontWeight: 600, mb: 1 }}>{t('Sample note')}</Typography>
           <Box sx={text}>{t('Text before the block')}</Box>
           <Box sx={{ my: '0.9em', border: 1, borderColor: 'divider', borderRadius: '12px', overflow: 'hidden' }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: 36, pl: 1.5, pr: 0.5, color: 'text.secondary' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 36, pl: 1.5, pr: 0.5, color: 'text.secondary' }}>
               <Icon of={icon(project)} sx={{ fontSize: 18 }} />
               <Typography variant="caption" noWrap sx={{ flex: 1, minWidth: 0, fontWeight: 500, lineHeight: 1.4 }}>{player.label}</Typography>
-              <Button size="small" color="inherit" aria-expanded={open} onClick={() => setOpen(!open)} sx={{ minWidth: 0, px: 1, py: 0.25, fontSize: 12, borderRadius: '99px' }}>{open ? t('Hide code') : t('Show code')}</Button>
+              <Button size="small" color="inherit" aria-expanded={open} onClick={() => setOpen(!open)} sx={{ minWidth: 0, px: 1, py: 0.25, fontSize: '0.75rem', borderRadius: '99px' }}>{open ? t('Hide code') : t('Show code')}</Button>
             </Box>
             {open && (
               <InputBase

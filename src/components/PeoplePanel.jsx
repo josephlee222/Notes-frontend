@@ -86,7 +86,7 @@ export default function PeoplePanel({ open, note, onCount, onLeft }) {
       {isOwner && (
         <Stack spacing={1.5} component="form" onSubmit={add}>
           <TextField label={t('Username')} value={username} onChange={(e) => setUsername(e.target.value)} fullWidth autoComplete="off" autoCapitalize="none" />
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
             <Select size="small" value={permission} onChange={(e) => setPermission(e.target.value)} inputProps={{ 'aria-label': t('Permission') }} sx={{ flex: 1 }}>
               <MenuItem value="edit">{t('Can edit')}</MenuItem>
               <MenuItem value="view">{t('Can view')}</MenuItem>

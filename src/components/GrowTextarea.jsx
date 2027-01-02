@@ -1,4 +1,6 @@
-import { forwardRef, useCallback, useLayoutEffect, useRef } from 'react';
+import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useTheme } from '@mui/material/styles';
+import { watchText } from '../textScale';
 
 // A textarea that grows with its text, for InputBase's inputComponent (see GROW_SX). MUI's multiline
 // input measures a hidden copy of the whole text on every keystroke, which in a long note cost most of each key press on phones. This one reads the
@@ -46,6 +48,23 @@ const GrowTextarea = forwardRef(function GrowTextarea({ minRows = 1, type: _type
     });
     ro.observe(t);
     return () => ro.disconnect();
+  }, [fit]);
+  // So may another text size, font or line spacing.
+  useEffect(() => watchText(() => fit(true)), [fit]);
+  const { fontFamily } = useTheme().typography;
+  const fitted = useRef(fontFamily);
+  useLayoutEffect(() => {
+    if (fitted.current !== fontFamily) fit(true);
+    fitted.current = fontFamily;
+  }, [fontFamily, fit]);
+  // And the file of its font, when it comes after the text.
+  useEffect(() => {
+    const arrived = ({ fontfaces }) => {
+      const { fontFamily } = getComputedStyle(el.current);
+      if (fontfaces.some(({ family }) => fontFamily.includes(family.replace(/["']/g, '')))) fit(true);
+    };
+    document.fonts.addEventListener('loadingdone', arrived);
+    return () => document.fonts.removeEventListener('loadingdone', arrived);
   }, [fit]);
   return <textarea {...props} ref={setRef} rows={minRows} style={{ ...style, overflow: 'hidden', resize: 'none' }} />;
 });

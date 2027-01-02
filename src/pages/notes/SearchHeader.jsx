@@ -122,7 +122,7 @@ export function SearchHeader({ inputRef, q, setQ, rail, sortButton, user, onAvat
           }}
           onFocus={() => onFocusChange?.(true)}
           placeholder={title ? t('Search') : t('Search notes')}
-          sx={{ flex: 1, minWidth: 56, fontSize: 'max(16px, 1rem)', ml: 0.5 }}
+          sx={{ flex: 1, minWidth: 56, ml: 0.5 }}
           inputProps={{ 'aria-label': title ? t('Search {name}', { name: title.label }) : t('Search notes'), type: 'text', enterKeyHint: 'search', autoComplete: 'off' }}
         />
         {q ? (

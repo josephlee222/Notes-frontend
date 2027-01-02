@@ -7,9 +7,11 @@
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, useMediaQuery } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
+import { useAppearance } from '../../appearance';
 import { nodeRadius, shapeOf, simulation } from '../../graph';
 import { DUR, transition } from '../../motion';
 import { num, t, tn } from '../../i18n';
+import { fontWidth, textScale } from '../../textScale';
 import { useLatest } from '../../useLatest';
 import { halfWidth, OFFSET, placeNames, shortName } from './names';
 
@@ -61,9 +63,12 @@ export default function GraphMap({ ref, graph: { nodes, edges }, selected, near,
   // Computers get bigger names and a more compact layout, centred, instead of dots spread to the edges.
   const wide = useMediaQuery('(min-width:900px)');
   const tall = useMediaQuery('(orientation: portrait)');
-  const fontSize = wide ? 14 : 12;
-  // Shorter names on phones so more of them fit side by side.
-  const names = useMemo(() => new Map(nodes.map((n) => [n.id, shortName(n.title, phone ? 16 : 28)])), [nodes, phone]);
+  const look = useAppearance();
+  const fontSize = (wide ? 14 : 12) * textScale(look);
+  const wider = fontWidth(look.font);
+  // Shorter names on phones, and in a font with wide letters, so more of them fit side by side.
+  const most = Math.round((phone ? 16 : 28) / Math.max(1, wider));
+  const names = useMemo(() => new Map(nodes.map((n) => [n.id, shortName(n.title, most)])), [nodes, most]);
   const [sides, setSides] = useState(NO_NAMES); // the names there is room for: id -> side of the dot
   const [size, setSize] = useState({ w: 0, h: 0 });
   const svg = useRef(null);
@@ -110,7 +115,7 @@ export default function GraphMap({ ref, graph: { nodes, edges }, selected, near,
     });
   };
   const place = () => {
-    const next = placeNames({ nodes, edges, at, view: view.current, names, fontSize, width: wide ? size.w : 0, selected, near });
+    const next = placeNames({ nodes, edges, at, view: view.current, names, fontSize, wider, width: wide ? size.w : 0, selected, near });
     setSides((was) => (same(was, next) ? was : next));
   };
   const latest = useLatest({ draw, place });
@@ -169,7 +174,7 @@ export default function GraphMap({ ref, graph: { nodes, edges }, selected, near,
       return;
     }
     // Names keep their on-screen size at any zoom, so they're measured in screen pixels, centred under the dot.
-    const half = pts.map((p) => halfWidth(names.get(p.id), fontSize) + 4);
+    const half = pts.map((p) => halfWidth(names.get(p.id), fontSize * wider) + 4);
     // Phones stack the zoom buttons at the bottom right, so keep the bottom clear there instead.
     const [left, right, top, bottom] = phone ? [12, 12, 24, 216] : [16, 96, 24, 40];
     const areaW = size.w - left - right;
@@ -231,7 +236,7 @@ export default function GraphMap({ ref, graph: { nodes, edges }, selected, near,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sim, size]);
   // A note that was selected shows its neighbours' names at once.
-  useLayoutEffect(() => latest.current.place(), [latest, nodes, edges, sim, selected, near, names, size, fontSize]);
+  useLayoutEffect(() => latest.current.place(), [latest, nodes, edges, sim, selected, near, names, size, fontSize, wider]);
 
   // Pan, pinch and tap.
   const pointers = useRef(new Map());

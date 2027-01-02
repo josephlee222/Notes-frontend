@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, Button, CircularProgress, Dialog, Typography } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined';
+import { useAppearance } from '../../appearance';
 import { useShell } from '../../components/shell';
+import { noteFamilies } from '../../fonts/list';
 import { useOnline } from '../../hooks';
-import { t } from '../../i18n';
+import { language, t } from '../../i18n';
 import { DUR, EASE, Morph, scrollerOf, transition } from '../../motion';
 import { onTyping } from '../../unsaved';
 import { useLatest } from '../../useLatest';
@@ -19,10 +22,11 @@ const DEFAULT_HEIGHT = 320;
 const HEIGHT_WAIT = 700;
 // Typing in the block's code reaches the module this long after the last key.
 const TYPING = 200;
+const SMALL = { minWidth: 0, px: 1, py: 0.25, fontSize: '0.75rem', borderRadius: '99px' }; // (a button)
 
 // How tall a block was the last time it was drawn, so the note doesn't move when it is drawn again.
 const heights = new Map();
-const heightKey = ({ info, slot }, code) => `${info.base}:${slot.language}:${window.innerWidth}:${code}`;
+const heightKey = ({ info, slot }, look, font, code) => `${info.base}:${slot.language}:${window.innerWidth}:${look?.size}:${font}:${code}`;
 function remember(key, height) {
   heights.delete(key);
   heights.set(key, height);
@@ -64,7 +68,10 @@ export default function ModuleBlock({ renderer, code, open = false, onOpen, labe
     if (!run) setState({ phase: 'loading', height: null });
   }
 
-  const key = heightKey(renderer, text);
+  // (It is in the note, so it has the note's font.)
+  const { look, typography } = useTheme();
+  const font = noteFamilies(useAppearance().noteFont, language()) || typography.fontFamily;
+  const key = heightKey(renderer, look, font, text);
   const known = heights.get(key) || null;
   const onHeight = useCallback((height) => setState((s) => (s.height === height ? s : { ...s, height })), []);
   const onPhase = useCallback((phase) => setState((s) => (s.phase === phase ? s : { ...s, phase, height: phase === 'ready' ? s.height : null })), []);
@@ -98,8 +105,8 @@ export default function ModuleBlock({ renderer, code, open = false, onOpen, labe
       data-state={drawn ? 'drawn' : run ? 'loading' : 'code'}
       sx={{ my: '0.6em', border: 1, borderColor: 'divider', borderRadius: '12px', overflow: 'hidden', '&& .module-code pre': { m: 0, borderRadius: 0 } }}
     >
-      <Box contentEditable={false} data-own-events="" sx={{ display: 'flex', alignItems: 'center', gap: 1, height: 36, pl: 1.5, pr: 0.5, color: 'text.secondary', userSelect: 'none' }}>
-        <CustomIcon info={info} fallback={ExtensionOutlined} sx={{ fontSize: 18 }} />
+      <Box contentEditable={false} data-own-events="" sx={{ display: 'flex', alignItems: 'center', gap: 1, height: '2.25rem', pl: 1.5, pr: 0.5, color: 'text.secondary', userSelect: 'none' }}>
+        <CustomIcon info={info} fallback={ExtensionOutlined} sx={{ fontSize: '1.125rem' }} />
         <Typography variant="caption" noWrap sx={{ flex: 1, minWidth: 0, fontWeight: 500, lineHeight: 1.4 }}>
           {slot.title || info.name}
         </Typography>
@@ -113,7 +120,7 @@ export default function ModuleBlock({ renderer, code, open = false, onOpen, labe
           />
         )}
         {(drawn || open) && onOpen && (
-          <Button size="small" color="inherit" onClick={() => onOpen(!open)} aria-expanded={open} sx={{ minWidth: 0, px: 1, py: 0.25, fontSize: 12, textTransform: 'none', borderRadius: '99px' }}>
+          <Button size="small" color="inherit" onClick={() => onOpen(!open)} aria-expanded={open} sx={SMALL}>
             {open ? labels[1] : labels[0]}
           </Button>
         )}
@@ -149,7 +156,7 @@ export default function ModuleBlock({ renderer, code, open = false, onOpen, labe
               ...(drawn ? { position: 'relative', ...(open ? { boxSizing: 'content-box', borderTop: 1, borderColor: 'divider' } : {}) } : { position: 'absolute', insetInline: 0, top: 0, pointerEvents: 'none' }),
             }}
           >
-            <BlockFrame key={`${info.base}:${round}`} renderer={renderer} code={text} onHeight={onHeight} onPhase={onPhase} onChange={onChange} />
+            <BlockFrame key={`${info.base}:${round}`} renderer={renderer} code={text} font={font} onHeight={onHeight} onPhase={onPhase} onChange={onChange} />
           </Box>
         )}
       </Morph>
@@ -165,7 +172,7 @@ export default function ModuleBlock({ renderer, code, open = false, onOpen, labe
 }
 
 /** The block's frame, as tall as the module says it needs to be (within limits). */
-function BlockFrame({ renderer, code, onHeight, onPhase, onChange }) {
+function BlockFrame({ renderer, code, font, onHeight, onPhase, onChange }) {
   const { language } = renderer.slot;
   const editable = !!onChange && !!renderer.info.granted?.includes('notes.write');
   const context = useMemo(() => ({ code, language, editable }), [code, language, editable]);
@@ -196,7 +203,7 @@ function BlockFrame({ renderer, code, onHeight, onPhase, onChange }) {
     }),
     [onHeight, editable, change],
   );
-  const { phase, question, frameKey, frameRef, frameProps } = useModuleFrame({ module: renderer, context, ui, needsHello: true });
+  const { phase, question, frameKey, frameRef, frameProps } = useModuleFrame({ module: renderer, context, ui, font, needsHello: true });
   useEffect(() => onPhase(phase), [phase, onPhase]);
   return (
     <>
@@ -245,7 +252,7 @@ function Note({ text, action, onAction }) {
       <Typography variant="caption" color="textSecondary" sx={{ flex: 1, minWidth: 0 }}>
         {text}
       </Typography>
-      <Button size="small" onClick={onAction} sx={{ minWidth: 0, px: 1, py: 0.25, fontSize: 12, textTransform: 'none', borderRadius: '99px' }}>
+      <Button size="small" onClick={onAction} sx={SMALL}>
         {action}
       </Button>
     </Box>

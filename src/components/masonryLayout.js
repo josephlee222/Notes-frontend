@@ -1,9 +1,10 @@
 // Masonry layout helpers: row-order placement and rendering a long list a batch at a time
 // (Masonry.jsx draws the grid).
 import { startTransition, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAppearance } from '../appearance';
 import { NotesPausedContext } from '../hooks';
 import { forgetScroll } from '../motion/transitions';
-import { columnsForText } from '../textScale';
+import { cardText, columnsForText } from '../textScale';
 import { beforeLeaving } from '../trail';
 import { useLatest } from '../useLatest';
 import { useShell } from './shell';
@@ -22,13 +23,13 @@ export function placeInColumns(items, columns, estimate) {
 }
 
 // What was on screen of a list when it was left, per history entry: { first, last } by index, what the list was of
-// (scope), and how tall its cards were. Coming back draws those on its first frame, so the saved scroll position and
-// the card a closing note shrinks into are there at once.
+// (scope), and how tall its cards were, with which text. Coming back draws those on its first frame, so the saved scroll
+// position and the card a closing note shrinks into are there at once.
 const visits = new Map();
 const historyKey = () => (typeof history !== 'undefined' && history.state?.key) || 'default';
 
 function remember(key, scope, root) {
-  const visit = { scope, first: Infinity, last: -1, heights: new Map() };
+  const visit = { scope, first: Infinity, last: -1, heights: new Map(), text: cardText() };
   for (const el of root?.querySelectorAll('[data-masonry-index]') || []) {
     const r = el.getBoundingClientRect();
     const i = Number(el.dataset.masonryIndex);
@@ -62,7 +63,7 @@ export function useProgressiveCount(total, { initial = 40, step = 60, atLeast = 
     const known = revisit && visits.get(key)?.scope === scope && visits.get(key);
     const [first, last] = known ? [known.first, known.last] : [atLeast, atLeast];
     const from = gaps && first > 2 * AROUND ? first - AROUND : 0;
-    return { key, scope, total, from, count: Math.max(initial, from, last + 1 + (gaps ? AROUND : step)), heights: known?.heights };
+    return { key, scope, total, from, count: Math.max(initial, from, last + 1 + (gaps ? AROUND : step)), heights: known?.text === cardText() ? known.heights : undefined };
   };
   const [now, setNow] = useState(() => start(historyKey()));
   if (now.scope !== scope || (total && !now.total)) setNow(start(historyKey()));
@@ -111,6 +112,7 @@ export const columnsFor = (width) => Math.min(6, Math.max(width < 620 ? 2 : 3, M
  *  on the page: a scrollbar that comes and goes would change it.) */
 export function useColumns() {
   const { taken = 0 } = useShell();
+  const look = useAppearance();
   const [width, setWidth] = useState(windowWidth);
   useEffect(() => {
     const resized = () => setWidth(windowWidth());
@@ -118,6 +120,6 @@ export function useColumns() {
     window.addEventListener('resize', resized);
     return () => window.removeEventListener('resize', resized);
   }, []);
-  return columnsForText(columnsFor(width - taken));
+  return columnsForText(columnsFor(width - taken), look);
 }
 const windowWidth = () => document.documentElement.clientWidth;

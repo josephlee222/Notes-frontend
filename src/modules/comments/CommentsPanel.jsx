@@ -90,7 +90,7 @@ function Comment({ c, onEdit, onResolve, onDelete }) {
           <Typography variant="caption" color="textSecondary" sx={{ flexShrink: 0 }} title={dateTime(c.created_at)}>
             {timeAgo(c.created_at)}
           </Typography>
-          {c.resolved && <Chip size="small" label={t('Resolved')} icon={<CheckCircleOutline />} sx={{ height: 20, '& .MuiChip-label': { px: 0.75, fontSize: 11 } }} />}
+          {c.resolved && <Chip size="small" label={t('Resolved')} icon={<CheckCircleOutline />} sx={{ height: '1.25rem', '& .MuiChip-label': { px: 0.75, fontSize: '0.6875rem' } }} />}
         </Stack>
         {quote && (
           <Box sx={{ display: 'flex', gap: 0.5, mt: 0.5, pl: 1, borderLeft: 3, borderColor: 'primary.main', color: 'text.secondary' }}>
@@ -345,7 +345,7 @@ export default function CommentsPanel({ open, onClose, noteId, quote: initialQuo
               }
             }}
             inputProps={{ 'aria-label': t('Add comment'), maxLength: 5000, enterKeyHint: 'enter' }}
-            sx={{ px: 2, py: 1.25, borderRadius: '24px', bgcolor: alpha(theme.palette.text.primary, 0.06), fontSize: 'max(16px, 1rem)' }}
+            sx={{ px: 2, py: 1.25, borderRadius: '24px', bgcolor: alpha(theme.palette.text.primary, 0.06) }}
           />
           <Tooltip title={t('Send')}>
             <span>

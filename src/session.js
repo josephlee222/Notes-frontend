@@ -33,7 +33,7 @@ function cancelInFlight() {
 // ---- Account-scoped storage ----
 
 // localStorage keys that hold one account's data. Device preferences (theme, rail items, sort, tips,
-// panel open states) are left alone. Keep this list next to the code that adds a new key.
+// panel open states) are left alone, and so is the look of the app, which signed-out pages keep (appearance.js). Keep this list next to the code that adds a new key.
 const ACCOUNT_KEYS = [
   'notes.labelPrefs',
   'notes.labelPrefs.dirty',
@@ -46,6 +46,7 @@ const ACCOUNT_KEYS = [
   'notes.pushRegistered',
   'notes.pushEndpoint',
   'notes.bioCredential',
+  'notes.pref.ownAccent', // the last custom colour (Appearance.jsx)
 ];
 /** Text not stored yet, one key per note and page (src/unsaved.js). */
 export const DRAFT_PREFIX = 'notes.draft.';

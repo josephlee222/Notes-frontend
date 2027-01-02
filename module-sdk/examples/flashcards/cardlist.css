@@ -4,15 +4,15 @@
 }
 .search .icon {
   position: absolute;
-  top: 11px;
+  top: 0.6875rem;
   left: 12px;
-  width: 22px;
-  height: 22px;
+  width: 1.375rem;
+  height: 1.375rem;
   color: var(--notes-text-muted);
   pointer-events: none;
 }
 .search input {
-  padding-left: 42px;
+  padding-left: calc(20px + 1.375rem);
 }
 .filters {
   display: flex;
@@ -31,7 +31,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 34px;
+  min-height: 2.125rem;
   padding: 4px 14px;
   border: 0;
   border-radius: 10px;
@@ -44,7 +44,7 @@
 }
 .filter span {
   color: var(--notes-text-muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 .filter[aria-pressed='true'] {
@@ -82,7 +82,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 52px;
+  min-height: 3.25rem;
   padding: 10px 14px 10px 18px;
   border: 0;
   background: none;
@@ -125,12 +125,12 @@
   display: flex;
   justify-content: flex-end;
   gap: 4px;
-  min-width: 84px;
+  min-width: 5.25rem;
 }
 .both svg {
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
   color: var(--notes-text-muted);
 }
 .cards li.in {

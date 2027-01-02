@@ -8,7 +8,9 @@ import { Api } from '../api';
 import Markdown from '../components/Markdown';
 import { dateTime } from '../format';
 import { t } from '../i18n';
+import { NOTE_FONT, PAGE_TITLE } from '../noteText';
 import EmptyState from '../components/EmptyState';
+import { TIGHT, tightButton } from '../components/edges';
 import { usePageTitle } from '../usePageTitle';
 
 // Why there is nothing to read behind a link, and what can be done about it.
@@ -34,14 +36,14 @@ export default function SharedNote() {
   };
   return (
     <Box sx={{ minHeight: '100dvh', bgcolor: 'background.paper' }}>
-      <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)' }}>
-        <Toolbar>
+      <AppBar position="sticky" sx={{ pt: 'env(safe-area-inset-top)', containerType: 'inline-size' }}>
+        <Toolbar sx={{ [TIGHT]: { py: 0.5 } }}>
           <EditNoteRounded sx={{ color: 'primary.main', mr: 1.5 }} />
           {/* The page's heading, until the note brings its own. */}
-          <Typography component={note ? 'div' : 'h1'} variant="h6" sx={{ flex: 1, fontWeight: 500 }} noWrap>
+          <Typography component={note ? 'div' : 'h1'} variant="h6" sx={{ flex: 1, fontWeight: 500, [TIGHT]: { clipPath: 'inset(50%)' } }} noWrap>
             {t('Shared note')}
           </Typography>
-          <Button variant="contained" size="small" href="/">
+          <Button variant="contained" size="small" href="/" sx={tightButton}>
             {t('Open Cloud Notepad')}
           </Button>
         </Toolbar>
@@ -59,7 +61,7 @@ export default function SharedNote() {
         )}
         {note && (
           <>
-            <Typography component="h1" variant="h4" sx={{ fontWeight: 600, mb: 0.5 }}>
+            <Typography component="h1" variant="h4" sx={{ fontFamily: NOTE_FONT, fontSize: PAGE_TITLE, fontWeight: 600, mb: 0.5, overflowWrap: 'break-word' }}>
               {note.title || t('Untitled')}
             </Typography>
             <Typography variant="body2" color="textSecondary" sx={{ mb: 3 }}>

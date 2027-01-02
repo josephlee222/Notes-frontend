@@ -132,7 +132,7 @@ export function BlockBoundary({ resetKey, plain, children }) {
         <>
           <Box contentEditable={false} data-own-events="" sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, pt: 0.5, color: 'text.secondary', userSelect: 'none' }}>
             <Typography variant="caption">{titleOf(download)}</Typography>
-            <Button size="small" onClick={retry} sx={{ minWidth: 0, px: 1, py: 0.25, fontSize: 12, borderRadius: 99 }}>
+            <Button size="small" onClick={retry} sx={{ minWidth: 0, px: 1, py: 0.25, fontSize: '0.75rem', borderRadius: 99 }}>
               {t('Try again')}
             </Button>
           </Box>

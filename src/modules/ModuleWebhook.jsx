@@ -16,7 +16,7 @@ import { DUR, EASE } from '../motion';
 import { useLoad } from '../useReset';
 import { hookStatus } from './activity';
 
-const MONO = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 14 };
+const MONO = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '0.875rem' };
 const EVENT_WORDS = { 'note.created': msg('Created', 'event'), 'note.updated': msg('Changed', 'event'), 'note.deleted': msg('Deleted', 'event') };
 const fadeIn = {
   '@keyframes hookIn': { from: { opacity: 0, transform: 'translateY(6px)' }, to: { opacity: 1, transform: 'none' } },

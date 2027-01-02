@@ -15,6 +15,7 @@ import { aside, t } from '../../i18n';
 import { isComposing, isEnter, isEscape } from '../../keys';
 import { DUR, EASE, transition } from '../../motion';
 import { usedLast } from '../../motion/focus';
+import { TAILS } from '../../noteText';
 import { useLatest } from '../../useLatest';
 import { useResetOn } from '../../useReset';
 import { PAGE_TITLE } from '../../usePageTitle';
@@ -76,7 +77,7 @@ function Face({ bar, name, menuOpen, onMenu, inset, hidden }) {
         </Typography>
       )}
       {subtitle && (
-        <Typography variant="body2" color="textSecondary" sx={{ lineHeight: 1.3 }} noWrap>
+        <Typography variant="body2" color="textSecondary" sx={{ ...TAILS, lineHeight: 1.3 }} noWrap>
           {subtitle}
         </Typography>
       )}
@@ -109,7 +110,7 @@ function Action({ action, open, onPress }) {
             component="span"
             aria-hidden
             className="anim-pop-in"
-            sx={{ position: 'absolute', top: 4, right: 4, minWidth: 18, height: 18, px: 0.5, borderRadius: '9px', bgcolor: 'primary.main', color: 'primary.contrastText', fontSize: 11, fontWeight: 600, lineHeight: '18px', textAlign: 'center' }}
+            sx={{ position: 'absolute', top: 4, right: 4, minWidth: '1.125rem', height: '1.125rem', px: 0.5, borderRadius: '99px', bgcolor: 'primary.main', color: 'primary.contrastText', fontSize: '0.6875rem', fontWeight: 600, lineHeight: '1.125rem', textAlign: 'center' }}
           >
             {badge}
           </Box>
@@ -212,7 +213,7 @@ function Search({ search, value, type, inputRef, wide, open, covered, buttons, o
           e.stopPropagation();
         }}
         placeholder={placeholder}
-        sx={{ flex: 1, minWidth: 0, fontSize: 'max(16px, 1rem)' }}
+        sx={{ flex: 1, minWidth: 0 }}
         inputProps={{ 'aria-label': placeholder, type: 'text', enterKeyHint: 'search', autoComplete: 'off', 'data-testid': 'module-bar-search' }}
       />
       {value && (

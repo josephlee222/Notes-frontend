@@ -46,6 +46,16 @@ Use these everywhere, so a thing has one name in the app. Add a row when a new t
 | feature | 機能 | 功能 | 功能 |
 | custom module | カスタムモジュール | 自定义模块 | 自訂模組 |
 | sidebar | サイドバー | 侧边栏 | 側邊欄 |
+| appearance | 外観 | 外观 | 外觀 |
+| theme: System / Light / Dark | システム / ライト / ダーク | 跟随系统 / 浅色 / 深色 | 系統 / 淺色 / 深色 |
+| black background / tinted background | 黒い背景 / 色付きの背景 | 纯黑背景 / 背景着色 | 純黑背景 / 背景著色 |
+| accent colour / custom colour | アクセントカラー / カスタムカラー | 强调色 / 自定义颜色 | 強調色 / 自訂顏色 |
+| hue / saturation / hex code | 色相 / 彩度 / カラーコード | 色相 / 饱和度 / 颜色代码 | 色相 / 飽和度 / 色碼 |
+| font / App font / Note font | フォント / アプリのフォント / ノートのフォント | 字体 / 应用字体 / 笔记字体 | 字型 / 應用程式字型 / 筆記字型 |
+| sans serif / serif / monospace | ゴシック体 / 明朝体 / 等幅 | 无衬线体 / 衬线体 / 等宽 | 無襯線體 / 襯線體 / 等寬 |
+| text size / line spacing | 文字サイズ / 行間 | 文字大小 / 行距 | 文字大小 / 行距 |
+| Compact / Default / Relaxed | コンパクト / デフォルト / ゆったり | 紧凑 / 默认 / 宽松 | 緊湊 / 預設 / 寬鬆 |
+| reset (settings) | リセット | 重置 | 重設 |
 | editor | エディター | 编辑器 | 編輯器 |
 | rich text / Markdown source | リッチテキスト / Markdownソース | 富文本 / Markdown 源码 | 格式化文字 / Markdown 原始碼 |
 | heading, bold, italic, strikethrough | 見出し、太字、斜体、取り消し線 | 标题、粗体、斜体、删除线 | 標題、粗體、斜體、刪除線 |
@@ -198,4 +208,4 @@ Plain and neutral, like the English (see "What a text says" in `README.md`): say
   may be in Chinese, so it stands in quotes, also in a text that an AI app's name can be in too (由“{name}”添加).
 - A question that asks before something is done: 削除しますか? / 要删除…吗？ / 要刪除…嗎？
 - A full stop where the English has one; labels, buttons and titles have none. "…" stays "…". " · " stays " · ".
-- Names stay as they are: Cloud Notepad, Markdown, Claude, Mermaid, LaTeX, PDF, URL, MCP, key names (Ctrl, Enter).
+- Names stay as they are: fonts (Roboto, Inter), Cloud Notepad, Markdown, Claude, Mermaid, LaTeX, PDF, URL, MCP, key names (Ctrl, Enter).

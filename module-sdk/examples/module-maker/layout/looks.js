@@ -1,9 +1,9 @@
 // How a made module looks on the canvas: the styles it will have, in a shadow root so that they and the maker's own stay apart, and the app's colours, light or dark.
-import { theme } from 'notes-sdk';
+import { useMemo } from 'react';
 import kit from '../../../kit/kit.css?inline';
 import made from '../made/made.css?inline';
 import more from '../made/more.css?inline';
-import { lookOf } from '../../../../src/look.js';
+import { tokensIn, useTold } from '../preview/look.js';
 
 // What is the page for the module is a <div> here.
 const inside = (css) => css.replace(/:root/g, ':host').replace(/(^|[\s,}])(body)(?=[\s,{[])/g, '$1.$2').replace(/(^|[\s,}])(main)(?=[\s,{])/g, '$1.$2').replace(/(^|[\s,}])html(?=[\s,{])/g, '$1.html');
@@ -31,22 +31,20 @@ let text = '';
 export const styles = () => (text ||= `${inside(kit)}\n${inside(made)}\n${inside(more)}\n${PLANNED}`);
 
 const kebab = (key) => `--notes-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
-/** The colours and the rest as CSS variables for a style={…}, as applyTheme() of the SDK sets them for a module. mode: 'light' or 'dark'. */
-export function varsOf(mode) {
-  const told = theme() || {};
-  const { palette: p, typography, shape } = lookOf({ mode });
-  const own = {
-    ...{ primary: p.primary.main, onPrimary: p.primary.contrastText, accent: p.accent.main, onAccent: p.accent.contrastText, primaryContainer: p.primaryContainer.main, onPrimaryContainer: p.primaryContainer.contrastText },
-    ...{ background: p.background.default, surface: p.surface.main, paper: p.background.paper, text: p.text.primary, textMuted: p.text.secondary, divider: p.divider, hover: p.action.hover, error: p.error.main },
-  };
-  const colors = told.mode === mode ? { ...own, ...told.colors } : own;
-  const still = told.motion?.reduced;
+/** The colours and the rest as CSS variables for a style={…}, as applyTheme() of the SDK sets them for a module. told: what the app told; mode: 'light' or 'dark'. */
+export function varsOf(told, mode) {
+  const { colors, font, radius, motion } = tokensIn(told, mode);
+  const still = motion?.reduced;
   return {
     ...Object.fromEntries(Object.entries(colors).map(([key, value]) => [kebab(key), value])),
-    '--notes-font': told.font || typography.fontFamily,
-    '--notes-radius': `${told.radius ?? shape.borderRadius}px`,
+    '--notes-font': font,
+    '--notes-radius': `${radius}px`,
     '--notes-short': still ? '0ms' : '200ms',
     '--notes-medium': still ? '0ms' : '300ms',
     colorScheme: mode,
   };
+}
+export function useVars(mode) {
+  const told = useTold();
+  return useMemo(() => varsOf(told, mode), [told, mode]);
 }

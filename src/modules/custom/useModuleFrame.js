@@ -38,9 +38,10 @@ export const GIVE_UP = 15000;
  *              the frame; or null when there is no module to show it for
  *   before     async (method, params), run before a server call (save the open note, say)
  *   after      (method, params, result), run after a server call that changed something
+ *   font       a list of families, where the slot has another font than the app
  *   needsHello true for slots that only make sense with the SDK (a page without it is shown anyway)
  */
-export function useModuleFrame({ module, context, ui, before, after, needsHello = false }) {
+export function useModuleFrame({ module, context, ui, before, after, font, needsHello = false }) {
   const { id, info, slot } = module;
   const theme = useTheme();
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
@@ -58,7 +59,7 @@ export function useModuleFrame({ module, context, ui, before, after, needsHello 
   const [slow, setSlow] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [question, setQuestion] = useState(null); // what it asked for last (permissions.ask): { n, open, names, done, answer }
-  const tokens = useMemo(() => themeTokens(theme, reduced), [theme, reduced]);
+  const tokens = useMemo(() => themeTokens(theme, reduced, font), [theme, reduced, font]);
   const latest = useLatest({ user, server, slot, tokens, granted: info.granted, optional: info.optional, context, ui, before, after, toast, nav, motionNav });
 
   useEffect(() => {
