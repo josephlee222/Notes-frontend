@@ -146,7 +146,7 @@ function useLongPress(onLong) {
       onLong(e.currentTarget);
     },
     onClickCapture: (e) => {
-      if (fired.current) {
+      if (fired.current && e.detail) { // (not from the keyboard)
         e.preventDefault();
         e.stopPropagation();
         fired.current = false;

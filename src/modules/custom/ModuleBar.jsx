@@ -374,6 +374,7 @@ export default function ModuleBar({ name, bar, onLeave }) {
     toModule();
     return bar.press(id);
   };
+  const uncover = () => tell('cover', () => setLifted(true));
   // (An open search is a step too, over the page and under what covers it.)
   useBackSteps(depth + (searching ? 1 : 0) + (cover ? covers : 0), () => (searching && !cover ? closeSearch() : bar.press('back')), bar);
   const [moved, setMoved] = useState(false); // (the first time it is there, the button just is)
@@ -393,9 +394,10 @@ export default function ModuleBar({ name, bar, onLeave }) {
           <>
             {!wide && searchBox}
             <Progress value={progress} />
-            {/* While the module has a menu or a dialog open, a press on the bar closes that, and nothing else. */}
+            {/* While the module has a menu or a dialog open, a press on the bar closes that, and nothing else. A right click closes menus only. */}
             <Box
-              onClick={() => tell('cover', () => setLifted(true))}
+              onClick={uncover}
+              onContextMenu={(e) => cover === 'clear' && (e.preventDefault(), uncover())}
               data-testid="module-bar-cover"
               sx={{ position: 'absolute', inset: 0, zIndex: 2, bgcolor: 'rgba(0,0,0,.4)', opacity: cover === 'dim' ? 1 : 0, pointerEvents: cover ? 'auto' : 'none', transition: transition('opacity', DUR.short4, EASE.linear), ...still }}
             />

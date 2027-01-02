@@ -27,24 +27,43 @@ const rightClick = async (on, press = true) => {
 };
 
 it('closes a menu, and keeps the browser’s away', async () => {
-  await draw(Menu, createElement(MenuItem, { key: 1 }, 'Pin label'), createElement('input', { key: 2 }));
+  await draw(Menu, createElement(MenuItem, { key: 1 }, 'Pin label'), createElement('input', { key: 2 }), createElement(MenuItem, { key: 3, component: 'a', href: '/a.pdf' }, 'Download'));
   expect(await rightClick('.MuiBackdrop-root', false)).toEqual(['ours', 0]);
   expect(await rightClick('[role="menuitem"]')).toEqual(['ours', 0]);
   expect(await rightClick('input')).toEqual(['the browser’s', 0]);
+  expect(await rightClick('a')).toEqual(['the browser’s', 0]);
   expect(await rightClick('.MuiBackdrop-root')).toEqual(['ours', 1]);
 });
 
-it('stays when the finger is let go that held a label until its menu came', async () => {
-  await draw(Menu, createElement(MenuItem, { key: 1 }, 'Pin label'));
-  const backdrop = document.querySelector('.MuiBackdrop-root');
-  await act(async () => backdrop.click());
+it('takes nothing from the finger that held a label until its menu came', async () => {
+  const onClick = vi.fn();
+  const click = (on, detail = 1) => act(async () => document.querySelector(on).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail })));
+  const press = (on) => act(async () => document.querySelector(on).dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })));
+  const menu = (key) => draw(Menu, createElement(MenuItem, { key, onClick }, 'Pin label'));
+  await menu(1);
+  await click('.MuiBackdrop-root');
   expect(onClose).not.toHaveBeenCalled();
-  await act(async () => backdrop.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })) && backdrop.click());
+  await press('.MuiBackdrop-root');
+  await click('.MuiBackdrop-root');
   expect(onClose).toHaveBeenCalledOnce();
+
+  await act(async () => root.render(null));
+  await menu(2);
+  await click('[role="menuitem"]'); // the menu came up under the finger
+  expect(onClick).not.toHaveBeenCalled();
+  await press('[role="menuitem"]');
+  await click('[role="menuitem"]');
+  expect(onClick).toHaveBeenCalledOnce();
+
+  await act(async () => root.render(null));
+  await menu(3);
+  await click('[role="menuitem"]', 0); // Enter
+  expect(onClick).toHaveBeenCalledTimes(2);
 });
 
 it('leaves the browser’s where there is text to copy', async () => {
-  await draw(Popover, createElement('p', { key: 1 }, 'Variable not found'));
+  await draw(Popover, createElement('p', { key: 1 }, 'Variable not found'), createElement('button', { key: 2 }, 'Work'));
   expect(await rightClick('p')).toEqual(['the browser’s', 0]);
+  expect(await rightClick('button')).toEqual(['ours', 0]);
   expect(await rightClick('.MuiBackdrop-root')).toEqual(['ours', 1]);
 });

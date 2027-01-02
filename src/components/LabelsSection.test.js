@@ -16,7 +16,7 @@ beforeEach(async () => {
   await act(async () => root.render(createElement(MemoryRouter, null, createElement(LabelsSection, { onGo, onEdit: () => {} }))));
 });
 afterEach(() => act(async () => root.unmount()));
-const press = (type, button = 0) => act(async () => document.querySelector('[title="Work"]').dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, button }), { pointerType: 'mouse' })));
+const press = (type, button = 0, detail = 1) => act(async () => document.querySelector('[title="Work"]').dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, button, detail }), { pointerType: 'mouse' })));
 
 it('opens a label with the first click after its menu', async () => {
   await press('pointerdown', 2);
@@ -24,5 +24,11 @@ it('opens a label with the first click after its menu', async () => {
   expect(document.querySelector('[role="menu"]')).toBeTruthy();
   await press('pointerdown');
   await press('click');
+  expect(onGo).toHaveBeenCalledWith('/?tag=Work');
+});
+
+it('and with the first Enter', async () => {
+  await press('contextmenu', 2);
+  await press('click', 0, 0); // (MUI makes this out of Enter)
   expect(onGo).toHaveBeenCalledWith('/?tag=Work');
 });
