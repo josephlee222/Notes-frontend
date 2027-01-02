@@ -140,7 +140,7 @@ function LowSheet({ open, title, away, onClose, children }) {
       onClose={onClose}
       slotProps={{ backdrop: { sx: { transition: 'opacity 150ms', ...gone } }, paper: { role: 'dialog', 'aria-modal': true, 'aria-label': title, sx: { maxHeight: '82dvh', borderRadius: '24px 24px 0 0', transition: 'opacity 150ms', ...gone } } }}
     >
-      <Grip onClose={onClose} />
+      <Grip open={open} onClose={onClose} />
       <Box sx={{ display: 'flex', alignItems: 'center', px: 2, pb: 0.5, flex: 'none' }}>
         <Typography component="h2" sx={{ flex: 1, fontSize: '1.125rem', fontWeight: 600 }}>{shown.title}</Typography>
         <ToolButton icon={CloseRounded} label={t('Close')} onClick={onClose} />
